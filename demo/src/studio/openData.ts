@@ -15,7 +15,7 @@ import type SlButton from "@shoelace-style/shoelace/dist/components/button/butto
 import type {WebGLMap} from "@luciad/ria/view/WebGLMap.js";
 import {RasterDataType} from "@luciad/ria/model/tileset/RasterDataType.js";
 import {fromText} from "ogc-cql2/parse";
-import {GeoTiffTileSetModel, identifySource, RiaGeoTiffError, toManifest, type IdentifiedSource} from "ria-geotiff";
+import {autoStyle, GeoTiffTileSetModel, identifySource, RiaGeoTiffError, toManifest, type IdentifiedSource} from "ria-geotiff";
 import {
     assetFormat, coverageOf, cql2Predicate, splitFilter, type Cql2Json, type SearchPlan, dedupeItems, elevationHint, formatsFilter, isDataAsset, itemKey, SELECT_SCAN_LIMIT, selectionToRequest, StacClient, toBandInputs, toCql2Text, type Bbox, type CollectionDetails, type CollectionSummary, type Pick,
     type Period, type StacCandidate, type StacItemJson, type StacProgress, type StacSelection,
@@ -149,7 +149,8 @@ function opened(title: string, subtitle: string, story: string, create: (scene: 
         start: {render: {type: "rgb", red: "b1", green: "b2", blue: "b3"}},
         async create() {
             const model = await create(scene);
-            scene.start = model.getStyle() ?? scene.start;   // the style the source chose
+            // The style the source chose; a terrain has none, so its imagery twin starts from autoStyle.
+            scene.start = model.getStyle() ?? autoStyle(model.getBandNames());
             return model;
         },
         ...extra,

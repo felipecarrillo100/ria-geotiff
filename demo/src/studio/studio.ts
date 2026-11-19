@@ -338,7 +338,8 @@ async function showAs(entry: Entry, terrain: boolean) {
     const next = traceSync("4 Layer", `const layer = new RasterTileSetLayer(twin, ${code({label: old.label})})`,
         () => new RasterTileSetLayer(twin, {label: old.label}));
     next.visible = old.visible;
-    entries.set(next, {...entry, model: twin, layer: next, elevation: terrain});
+    // The imagery twin keeps the style it was made with, so activating it does not fall back to the scene's start.
+    entries.set(next, {...entry, model: twin, layer: next, elevation: terrain, style: terrain ? entry.style : twin.getStyle() ?? entry.style});
     traceSync("4 Layer", 'map.layerTree.addChild(layer, "above", old)', () => map.layerTree.addChild(next, "above", old));
     // LuciadRIA draws one terrain: the new one replaces the others (they stay in the list, switched off).
     if (terrain && next.visible) for (const other of map.layerTree.children) if (other !== next && isElevation(other)) other.visible = false;
