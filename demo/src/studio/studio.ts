@@ -4,6 +4,7 @@ import {setBasePath} from "@shoelace-style/shoelace/dist/utilities/base-path.js"
 import "@shoelace-style/shoelace/dist/components/button/button.js";
 import "@shoelace-style/shoelace/dist/components/checkbox/checkbox.js";
 import "@shoelace-style/shoelace/dist/components/color-picker/color-picker.js";
+import type SlButton from "@shoelace-style/shoelace/dist/components/button/button.js";
 import type SlColorPicker from "@shoelace-style/shoelace/dist/components/color-picker/color-picker.js";
 import "@shoelace-style/shoelace/dist/components/copy-button/copy-button.js";
 import "@shoelace-style/shoelace/dist/components/dialog/dialog.js";
@@ -54,7 +55,7 @@ import type {Handle} from "@luciad/ria/util/Evented.js";
 import {FeatureLayer} from "@luciad/ria/view/feature/FeatureLayer.js";
 
 import {
-    compileExpression, compileStyle, cssGradient, expressionBands, isColorTable, resolveRamp, reverseRamp, sampleRamp, formatColor, parseColor,
+    autoStyle, compileExpression, compileStyle, cssGradient, expressionBands, isColorTable, resolveRamp, reverseRamp, sampleRamp, formatColor, parseColor,
     toExpressionNode, type BandStatistics, type BandStyle, type ColorMapSpec, type GeoTiffTileSetModel, type RampJSON,
     type StretchSpec,
 } from "ria-geotiff";
@@ -294,8 +295,56 @@ function renderLayerInfo() {
     more.className = "info-more";
     more.append(el("p", "", s.story));
     if (s.details) more.append(el("div", "details", s.details));
-    body.append(el("h2", "", s.title), el("div", "sub", s.subtitle), more);
+    body.append(el("h2", "", s.title), el("div", "sub", s.subtitle));
+    const kinds = showAsControl(entry);
+    if (kinds) body.append(kinds);
+    body.append(more);
     $("credits").textContent = `${s.credit} Basemap: Esri, Maxar, Earthstar Geographics. Terrain: LuciadFusion sample service.`;
+}
+
+/**
+ * Shown as Imagery / Terrain, for the active layer when it can be both: a terrain, or imagery of one band of plain
+ * numbers. Switching replaces the layer in place (same position, label and visibility) with its twin over the same
+ * files (asElevation / withStyle), so nothing is read again. To have both at once, add the file twice in Add a layer.
+ */
+function showAsControl(entry: Entry): HTMLElement | null {
+    const info = entry.model.getModelInfo();
+    if (!entry.elevation && !(info.bands === 1 && info.canBeElevation)) return null;
+    const row = document.createElement("div");
+    row.className = "show-as";
+    row.append(Object.assign(document.createElement("span"), {className: "hint", textContent: "Shown as"}));
+    for (const [terrain, label] of [[false, "Imagery"], [true, "Terrain (3D)"]] as const) {
+        const b = Object.assign(document.createElement("sl-button"), {size: "small", textContent: label}) as SlButton;
+        const current = entry.elevation === terrain;
+        b.variant = current ? "primary" : "default";
+        b.disabled = current;
+        b.addEventListener("click", async () => {
+            b.loading = true;
+            try { await showAs(entry, terrain); } catch (e) { toast(`Could not show ${entry.layer.label} as ${label}: ${(e as Error).message}`); } finally { b.loading = false; }
+        });
+        row.append(b);
+    }
+    return row;
+}
+
+/** Replaces an entry's layer by the terrain or imagery twin of its model, in place, and makes it current. */
+async function showAs(entry: Entry, terrain: boolean) {
+    const before = entry.model;
+    if (!entry.elevation && entry.layer === layer) entry.style = style;   // keep the style for the way back
+    const twin = await trace("4 Layer", terrain ? "const twin = await model.asElevation()"
+        : `const twin = await model.withStyle(${entry.style ? "style" : "autoStyle(model.getBandNames())"})`,
+        () => (terrain ? before.asElevation() : before.withStyle(entry.style ?? autoStyle(before.getBandNames()))));
+    const old = entry.layer;
+    const next = traceSync("4 Layer", `const layer = new RasterTileSetLayer(twin, ${code({label: old.label})})`,
+        () => new RasterTileSetLayer(twin, {label: old.label}));
+    next.visible = old.visible;
+    entries.set(next, {...entry, model: twin, layer: next, elevation: terrain});
+    traceSync("4 Layer", 'map.layerTree.addChild(layer, "above", old)', () => map.layerTree.addChild(next, "above", old));
+    // LuciadRIA draws one terrain: the new one replaces the others (they stay in the list, switched off).
+    if (terrain && next.visible) for (const other of map.layerTree.children) if (other !== next && isElevation(other)) other.visible = false;
+    if (currentNode === old) currentNode = next;   // so that removing the old layer keeps this one current
+    traceSync("4 Layer", "map.layerTree.removeChild(old)", () => map.layerTree.removeChild(old));
+    await activate(next);
 }
 
 function initLayerInfo() {

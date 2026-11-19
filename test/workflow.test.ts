@@ -279,8 +279,20 @@ describe("OGC API - Features without item search", () => {
             expect(result.items.map((i) => i.id)).toEqual(["cog"]);
             expect(result).toMatchObject({found: 1, skipped: 3});
             expect(result.candidates.map((c) => c.item.id)).toEqual(["cog"]);
+            expect(result).toMatchObject({scanned: 4, truncated: false});
+            // maxScanned stops the search before the COG: said in the error, with advice in its problems.
+            const stopped = await client.select({collection: "s2", area: [15, 45, 15.1, 45.1], maxScanned: 2}).catch((e: StacError) => e);
+            expect((stopped as StacError).message).toMatch(/stopped after reading 2 items \(maxScanned\)/);
+            expect((stopped as StacError).problems).toContainEqual(expect.objectContaining({path: "formats", message: expect.stringMatching(/narrow the area or the period/)}));
+            // formats: ["COG"] skips a GeoTIFF without the COG profile; an unopenable format is refused.
+            const plain = {...boxItem("plain", [14.9, 44.9, 15.2, 45.2], "2024-05-29T00:00:00Z"),
+                assets: {data: {href: "https://x.test/plain.tif", type: "image/tiff; application=geotiff"}}};
+            items.splice(0, items.length, plain, boxItem("cog", [14.9, 44.9, 15.2, 45.2], "2024-05-28T00:00:00Z"));
+            const cogs = await client.select({collection: "s2", area: [15, 45, 15.1, 45.1], formats: ["COG"], pick: {coverage: "best"}});
+            expect(cogs).toMatchObject({found: 1, skipped: 1});
+            await expect(client.select({collection: "s2", formats: ["ZIP" as "COG"]})).rejects.toThrow(/formats must list "COG", "GeoTIFF" or both/);
             items.splice(0, items.length, zipped("z1"), zipped("z2"));
-            await expect(client.select({collection: "s2", area: [15, 45, 15.1, 45.1]})).rejects.toThrow(/2 more had no GeoTIFF data asset/);
+            await expect(client.select({collection: "s2", area: [15, 45, 15.1, 45.1]})).rejects.toThrow(/2 more had no COG or GeoTIFF asset/);
         } finally {
             items.splice(0, items.length, ...original);
         }

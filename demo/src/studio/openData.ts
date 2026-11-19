@@ -14,9 +14,10 @@ import type SlCheckbox from "@shoelace-style/shoelace/dist/components/checkbox/c
 import type SlButton from "@shoelace-style/shoelace/dist/components/button/button.js";
 import type {WebGLMap} from "@luciad/ria/view/WebGLMap.js";
 import {RasterDataType} from "@luciad/ria/model/tileset/RasterDataType.js";
+import {fromText} from "ogc-cql2/parse";
 import {GeoTiffTileSetModel, identifySource, RiaGeoTiffError, toManifest, type IdentifiedSource} from "ria-geotiff";
 import {
-    assetFormat, coverageOf, dedupeItems, elevationHint, isDataAsset, itemKey, selectionToRequest, StacClient, toBandInputs, type Bbox, type CollectionDetails, type CollectionSummary, type Pick,
+    assetFormat, coverageOf, cql2Predicate, splitFilter, type Cql2Json, type SearchPlan, dedupeItems, elevationHint, formatsFilter, isDataAsset, itemKey, SELECT_SCAN_LIMIT, selectionToRequest, StacClient, toBandInputs, toCql2Text, type Bbox, type CollectionDetails, type CollectionSummary, type Pick,
     type Period, type StacCandidate, type StacItemJson, type StacProgress, type StacSelection,
 } from "ria-geotiff/stac";
 import {referenceWkt} from "../references.js";
@@ -98,6 +99,8 @@ const EXAMPLES: { group: string; label: string; url: string }[] = [
     {group: "STAC APIs", label: "Microsoft Planetary Computer", url: "https://planetarycomputer.microsoft.com/api/stac/v1"},
     {group: "STAC APIs", label: "INPE Brazil Data Cube (files through the dev relay)", url: "https://data.inpe.br/bdc/stac/v1"},
     {group: "STAC APIs", label: "swisstopo", url: "https://data.geo.admin.ch/api/stac/v1"},
+    {group: "STAC APIs", label: "Copernicus Data Space Ecosystem (CQL2)", url: "https://stac.dataspace.copernicus.eu/v1"},
+    {group: "STAC APIs", label: "eoAPI demo, pgstac (CQL2)", url: "https://stac.eoapi.dev"},
     {group: "STAC APIs", label: "Collection of an API: Earth Search Sentinel-2 L2A", url: "https://earth-search.aws.element84.com/v1/collections/sentinel-2-c1-l2a"},
     {group: "Local examples (test fixtures)", label: "Static catalog", url: "/fixtures/static-catalog/catalog.json"},
     {group: "Local examples (test fixtures)", label: "Static collection", url: "/fixtures/static-catalog/s2-sample/collection.json"},
@@ -125,6 +128,19 @@ export interface AddLayerHooks {
 }
 
 let counter = 0;
+
+/**
+ * Why a GeoTIFF looks like elevation, or null: one band of plain numbers and a name that says so. One band alone
+ * is not enough: a single Landsat or Sentinel band is one band of numbers too.
+ */
+function elevationFileHint(name: string, model: GeoTiffTileSetModel): string | null {
+    const info = model.getModelInfo();
+    if (info.bands !== 1 || !info.canBeElevation) return null;
+    // Short codes stand alone (dem, not "academic"); distinctive stems match anywhere ("swissALTIregio").
+    const word = /(?:^|[^a-z])(dem|dtm|dsm|mnt|mns|dgm)(?![a-z])/i.exec(name)
+        ?? /(alti|elev|height|hoehe|terrain|srtm|gebco|topo|bathy|relief)/i.exec(name);
+    return word ? `one band of numbers, and its name says "${word[1]}"` : null;
+}
 
 /** A scene for something opened here, listed in the Gallery as "Opened: …". */
 function opened(title: string, subtitle: string, story: string, create: (scene: Scene) => Promise<GeoTiffTileSetModel>, extra: Partial<Scene> = {}): Scene {
@@ -241,7 +257,39 @@ export function initOpenData(hooks: AddLayerHooks) {
         await hooks.load(scene);
     };
 
+    // A single source waits for Add to map, once its options are set; each press adds one more layer.
+    let pending: (() => Promise<string>) | null = null;
+    let added = 0;
+    /** Shows the options of a single source and Add layer: disabled until `add` is known (detection running). */
+    function offer(geotiff: boolean, add: (() => Promise<string>) | null, note = "") {
+        pending = add;
+        added = 0;
+        $("add-as-wrap").hidden = !geotiff;
+        $("add-as-note").textContent = note;
+        $<SlSelect>("add-as").disabled = !add;
+        $<SlButton>("add-add").disabled = !add;
+        $("add-added").textContent = "";
+        $("add-single").hidden = false;
+    }
+    $("add-add").addEventListener("click", async () => {
+        if (!pending) return;
+        const button = $<SlButton>("add-add");
+        button.loading = true;
+        showError(null);
+        try {
+            const what = await pending();
+            added++;
+            $("add-added").textContent = `Added as ${what}${added > 1 ? ` (${added} layers so far)` : ""}. Press again to add another layer.`;
+        } catch (e) {
+            showError(e);
+        } finally {
+            button.loading = false;
+        }
+    });
+
     async function open(source: string | File) {
+        pending = null;
+        $("add-single").hidden = true;
         const token = ++opening;
         showError(null);
         resetStepper();
@@ -271,22 +319,45 @@ export function initOpenData(hooks: AddLayerHooks) {
             switch (found.kind) {
                 case "geotiff": {
                     const f = found;
-                    await openScene(opened(name, `GeoTIFF${cogNote?.startsWith("✓") ? " · COG" : " · not a COG"}`,
-                        `A single GeoTIFF; bands named by its descriptions or b1…bN.${cogWarning}`,
-                        () => create(f.url ? {url: f.url} : {file: f.file!})));
+                    const cog = cogNote?.startsWith("✓") ? " · COG" : " · not a COG";
+                    const given = f.url ? {url: f.url} : {file: f.file!};
+                    // Detection: the headers say how many bands and of what (nothing else is read). It preselects
+                    // Add as; the user may switch it before pressing Add layer.
+                    offer(true, null, "Detecting what the file holds…");
+                    const probe = await create(given);
+                    if (token !== opening) return;
+                    const hint = elevationFileHint(name, probe);
+                    const info = probe.getModelInfo();
+                    probe.dispose();
+                    $<SlSelect>("add-as").value = hint ? "terrain" : "imagery";
+                    offer(true, async () => {
+                        const terrain = $<SlSelect>("add-as").value === "terrain";
+                        await openScene(opened(name, `GeoTIFF${cog}${terrain ? " · terrain" : ""}`,
+                            terrain ? `A single GeoTIFF added as terrain.${cogWarning}` : `A single GeoTIFF; bands named by its descriptions or b1…bN.${cogWarning}`,
+                            () => create(terrain ? {...given, dataType: RasterDataType.ELEVATION} : given)));
+                        return terrain ? "terrain" : "imagery";
+                    }, hint ? `Detected as terrain: ${hint}.`
+                        : info.bands === 1 && info.canBeElevation ? "Detected as imagery: one band of numbers, but nothing says they are heights (switch to Terrain if they are)."
+                            : `Detected as imagery: ${info.bands} band(s).`);
                     break;
                 }
                 case "manifest": {
                     const f = found;
-                    await openScene(opened(f.manifest.title ?? name, "Manifest", f.manifest.description ?? "Opened from a ria-geotiff manifest.",
-                        // The manifest was read by identifySource: pass it with its URL as the base of relative files.
-                        () => create({manifest: f.manifest, base: f.url, rewriteUrl: relay})));
+                    offer(false, async () => {
+                        await openScene(opened(f.manifest.title ?? name, "Manifest", f.manifest.description ?? "Opened from a ria-geotiff manifest.",
+                            // The manifest was read by identifySource: pass it with its URL as the base of relative files.
+                            () => create({manifest: f.manifest, base: f.url, rewriteUrl: relay})));
+                        return "manifest";
+                    });
                     break;
                 }
                 case "stac-item": {
                     const item = found.item;
-                    await openScene(opened(item.id, `STAC item · ${dateOf(item)}`, `STAC item of ${item.collection ?? "no collection"}.`,
-                        () => create({stac: {items: [item]}, rewriteUrl: relay})));
+                    offer(false, async () => {
+                        await openScene(opened(item.id, `STAC item · ${dateOf(item)}`, `STAC item of ${item.collection ?? "no collection"}.`,
+                            () => create({stac: {items: [item]}, rewriteUrl: relay})));
+                        return "STAC item";
+                    });
                     break;
                 }
                 case "stac-item-collection":
@@ -313,7 +384,10 @@ export function initOpenData(hooks: AddLayerHooks) {
                     break;
             }
         } catch (e) {
-            if (token === opening) showError(e);
+            if (token === opening) {
+                showError(e);
+                if (!pending) $("add-single").hidden = true;   // detection failed: nothing to add
+            }
         }
     }
 
@@ -407,8 +481,16 @@ export function initOpenData(hooks: AddLayerHooks) {
         $("stepper").hidden = false;
         $("add-collection-info").textContent = client.capabilities.staticCatalog ? "Crawling the catalog for collections…" : "Listing collections…";
         // 1. Capabilities: the collections (a static catalog is crawled through its child links).
-        catalog = {client, collections: await trace("1 Capabilities", "const collections = await client.collections()", () => client.collections(),
-            (r) => ({count: r.length, ids: r.slice(0, 20).map((c) => c.id), crawlProblems: client.crawlProblems}))};
+        try {
+            catalog = {client, collections: await trace("1 Capabilities", "const collections = await client.collections()", () => client.collections(),
+                (r) => ({count: r.length, ids: r.slice(0, 20).map((c) => c.id), crawlProblems: client.crawlProblems}))};
+        } catch (e) {
+            // A server whose collection list fails (Digital Earth Africa answers some requests with an HTML error page):
+            // say so; a collection URL of the same API still opens.
+            $("add-collection-info").textContent = `✗ The collections could not be listed: ${describeError(e)}\n`
+                + "Paste the URL of one collection (…/collections/{id}) to open it directly.";
+            return;
+        }
         await fillCollections(preselect);
     }
 
@@ -588,7 +670,49 @@ export function initOpenData(hooks: AddLayerHooks) {
         bands.replaceChildren(...d.bands.map((b) => Object.assign(document.createElement("sl-option"), {value: b, textContent: b})));
         bands.value = ["red", "green", "blue", "nir"].filter((b) => d.bands.includes(b));
         $("add-problems").textContent = "";
+        void previewCql2();
     }
+
+    // The CQL2 filter: CQL2-text read with ogc-cql2, and a preview of what this server is sent and what the
+    // browser tests (splitFilter: the server's declared CQL2 classes and the collection's queryables).
+    const cql2Box = $<SlTextarea>("add-cql2");
+    /** The filter as CQL2-JSON: undefined when the box is empty, null when it does not read. */
+    function cql2Filter(): Cql2Json | undefined | null {
+        const text = cql2Box.value.trim();
+        if (!text) return undefined;
+        try { return fromText(text) as Cql2Json; } catch { return null; }
+    }
+    let previewRun = 0;
+    async function previewCql2() {
+        const note = $("add-cql2-note");
+        const text = cql2Box.value.trim();
+        if (!text || !catalog || !details) { note.textContent = ""; return; }
+        let filter: Cql2Json;
+        try {
+            filter = fromText(text) as Cql2Json;
+        } catch (e) {
+            note.textContent = `✗ ${(e as Error).message}`;
+            return;
+        }
+        const run = ++previewRun;
+        const client = catalog.client, f = client.capabilities.filter;
+        if (!f || client.capabilities.search !== "item-search") {
+            note.textContent = `✓ ${toCql2Text(filter)} · this server declares no CQL2: all of it is tested in the browser`;
+            return;
+        }
+        const schema = await client.queryablesSchema(details.id);
+        if (run !== previewRun) return;
+        const split = splitFilter(filter, f.conformance, schema ?? undefined, !f.cql2Json);
+        note.textContent = "✓ " + [split.server !== undefined ? `server: ${toCql2Text(split.server)}` : "",
+            split.client !== undefined ? `browser: ${toCql2Text(split.client)} (${split.reason})` : ""].filter(Boolean).join(" · ");
+    }
+    let previewTimer = 0;
+    cql2Box.addEventListener("sl-input", () => { clearTimeout(previewTimer); previewTimer = window.setTimeout(() => void previewCql2(), 250); });
+
+    /** Where the filter ran: the server part and the browser part of the plan. */
+    const filterLine = (plan: SearchPlan) => (plan.serverFilter !== undefined ? ` · server: ${toCql2Text(plan.serverFilter)}` : "")
+        + (plan.clientFilter !== undefined ? ` · browser: ${toCql2Text(plan.clientFilter)}` : "")
+        + (plan.serverFilter === undefined && plan.clientFilter === undefined && plan.filterEncoding === "query" ? " · server: Query extension" : "");
 
     /** The selection of step 2, or null with a message. */
     function selection(): (StacSelection & { pick?: Pick }) | null {
@@ -600,8 +724,15 @@ export function initOpenData(hooks: AddLayerHooks) {
         const pick = $<SlSelect>("add-pick").value as string;
         const months = ($<SlSelect>("add-months").value as string[]).map(Number);
         const bands = $<SlSelect>("add-bands").value as string[];
+        // The Formats filter reaches the items too: select keeps items with an asset in these formats (a CQL2 filter
+        // on asset_formats, tested in the browser) and reads past the ones it skips.
+        const formats = (["COG", "GeoTIFF"] as const).filter((f) => formatFilter.has(f));
+        const cql2 = cql2Filter();
+        if (cql2 === null) { $("add-problems").textContent = "Fix the CQL2 filter first (see below it), or clear it."; return null; }
         return {
+            ...(cql2 !== undefined ? {filter: cql2} : {}),
             collection: details.id, area, datetime: from || to ? [from, to] : undefined,
+            ...(formats.length ? {formats: [...formats]} : {}),
             ...(!$("add-cloud-wrap").hidden && cloud < 100 ? {maxCloud: cloud} : {}),
             ...(bands.length ? {bands} : {}),
             ...(pick === "all" ? {} : {pick: {
@@ -639,10 +770,13 @@ export function initOpenData(hooks: AddLayerHooks) {
         const cancel = $<SlButton>("add-cancel");
         cancel.hidden = false;
         // Progress of the search: one line, updated per page.
+        const formatsText = (s.formats ?? ["COG", "GeoTIFF"]).join(" or ");
+        const wanted = s.pick ? undefined : cql2Predicate(formatsFilter(s.formats ?? ["COG", "GeoTIFF"]));
+        let found = 0;
         const onProgress = (p: StacProgress) => {
             $("add-problems").textContent = p.step === "collection" ? "Reading the collection…"
                 : p.step === "pick" ? `Picking among ${p.kept} item(s)…`
-                    : `Page ${p.pages}: ${p.scanned} item(s) read, ${p.kept} kept${p.matched !== undefined ? ` of ${p.matched} matched` : ""}…`;
+                    : `Page ${p.pages}: ${p.scanned} item(s) read${p.matched !== undefined ? ` of ${p.matched} matched` : ""}${wanted ? `, ${found} with ${formatsText}` : ""}…`;
         };
         try {
             let items: StacItemJson[], note: string, candidates: StacCandidate[] | undefined;
@@ -656,17 +790,36 @@ export function initOpenData(hooks: AddLayerHooks) {
                 items = result.items;
                 candidates = result.candidates;
                 note = `${result.found} found, ${items.length} picked`
-                    + (result.skipped ? ` · ${result.skipped} without a GeoTIFF skipped (zipped or vector downloads)` : "")
-                    + ` · filter: ${result.plan.filterEncoding}`
+                    + (result.skipped ? ` · ${result.skipped} without ${formatsText} skipped (of ${result.scanned} read)` : "")
+                    + (result.truncated ? ` · stopped after ${result.scanned} items: narrow the area or the period to read further` : "")
+                    + filterLine(result.plan)
                     + (result.plan.degradations.length ? ` · ${result.plan.degradations.map((d) => d.kind).join(", ")}` : "")
                     + (result.problems.length ? `\n${result.problems.map((p) => `⚠ ${p.path}: ${p.message}`).join("\n")}` : "");
             } else {
-                // No pick: the items the selection's search returns, at most 50.
-                const request = {...selectionToRequest(s), maxItems: 50};
+                // No pick: the items the selection's search returns in the chosen formats, at most 50. The format test is
+                // a CQL2 filter run in the browser (no server filters on asset formats), so the search reads past the
+                // items it skips, up to SELECT_SCAN_LIMIT.
+                const request = {...selectionToRequest(s), maxItems: SELECT_SCAN_LIMIT, maxScanned: SELECT_SCAN_LIMIT};
                 const run = client.search(request, {signal: controller.signal, onProgress});
-                items = await trace("2 Choose", `const items = await client.search(${code(request)}, {signal, onProgress}).collect()`, () => run.collect(),
-                    (r) => ({count: r.length, ids: r.map((i) => i.id), filterEncoding: run.plan.filterEncoding, degradations: run.plan.degradations}));
-                note = `${items.length} found (first 50 at most) · filter: ${run.plan.filterEncoding}`
+                const filter = formatsFilter(s.formats ?? ["COG", "GeoTIFF"]);
+                let skipped = 0, scanned = 0;
+                items = await trace("2 Choose",
+                    `const wanted = cql2Predicate(${code(filter)});   // ${toCql2Text(filter)}\n`
+                    + `for await (const item of client.search(${code(request)}, {signal, onProgress}).items()) if (wanted(item) && items.push(item) >= 50) break;`,
+                    async () => {
+                        const kept: StacItemJson[] = [];
+                        for await (const item of run.items()) {
+                            scanned++;
+                            if (!wanted!(item)) skipped++;
+                            else if ((found = kept.push(item)) >= 50) break;
+                        }
+                        return kept;
+                    },
+                    (r) => ({count: r.length, skipped, ids: r.map((i) => i.id), filterEncoding: run.plan.filterEncoding, degradations: run.plan.degradations}));
+                note = `${items.length} found (first 50 at most)`
+                    + (skipped ? ` · ${skipped} without ${formatsText} skipped (of ${scanned} read)` : "")
+                    + (items.length < 50 && scanned >= SELECT_SCAN_LIMIT ? ` · stopped after ${scanned} items: narrow the area or the period to read further` : "")
+                    + filterLine(run.plan)
                     + (run.plan.degradations.length ? ` · ${run.plan.degradations.map((d) => d.kind).join(", ")}` : "");
             }
             $("add-problems").textContent = "";

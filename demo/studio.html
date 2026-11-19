@@ -56,6 +56,7 @@
         #layer-info.collapsed .info-more { display: none; }
         #layer-info h2 { margin: 0; font-size: 15px; }
         #layer-info .sub { color: var(--accent); font-size: 12px; margin-top: 1px; }
+        #layer-info .show-as { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
         #layer-info p { margin: 6px 0 0; color: rgb(255 255 255 / 0.8); }
         #layer-info .details { font: 11px var(--sl-font-mono); color: var(--text-dim); margin-top: 6px; word-break: break-all; }
         .hint { font-size: 11.5px; color: var(--text-dim); margin: 4px 0 0; }
@@ -198,8 +199,24 @@
                     <input id="add-file-input" type="file" accept=".tif,.tiff,.json,image/tiff,application/json" hidden>
                     <div class="spacer"></div>
                     <sl-select id="add-try" size="small" placeholder="Try an example URL…" hoist></sl-select>
+
                     <sl-checkbox id="add-log" size="small" checked style="margin-top:6px">Log library calls to the console</sl-checkbox>
                     <div id="add-identity" class="identity"></div>
+                    <!-- A single source (GeoTIFF, manifest, STAC item): its options, then Add to map; Add again adds another layer. -->
+                    <div id="add-single" class="step" hidden>
+                        <div id="add-as-wrap">
+                            <sl-select id="add-as" size="small" value="imagery" hoist label="Add as">
+                                <sl-option value="imagery">Imagery (styled bands)</sl-option>
+                                <sl-option value="terrain">Terrain (3D heights)</sl-option>
+                            </sl-select>
+                            <div id="add-as-note" class="hint"></div>
+                            <div class="spacer"></div>
+                        </div>
+                        <div class="row">
+                            <sl-button id="add-add" size="small" variant="primary" style="flex:none" disabled>Add layer</sl-button>
+                            <span id="add-added" class="hint"></span>
+                        </div>
+                    </div>
                     <div id="add-error" class="error-text" hidden></div>
 
                     <div id="stepper" hidden>
@@ -211,7 +228,7 @@
                                       spellcheck="false"><sl-icon slot="prefix" name="search"></sl-icon></sl-input>
                             <div class="spacer"></div>
                             <sl-select id="add-formats" size="small" label="Formats (of their items)" multiple clearable hoist placeholder="Any format"
-                                       max-options-visible="3" help-text="COG and GeoTIFF are the ones a model opens; clear to list every collection."></sl-select>
+                                       max-options-visible="3" help-text="COG and GeoTIFF are the ones a model opens. It filters the collections and their items; clear to list every collection."></sl-select>
                             <div class="spacer"></div>
                             <sl-select id="add-collection" size="small" hoist placeholder="Choose a collection"></sl-select>
                             <div id="add-collection-info" class="hint"></div>
@@ -251,6 +268,10 @@
                                 <sl-option value="5">May</sl-option><sl-option value="6">Jun</sl-option><sl-option value="7">Jul</sl-option><sl-option value="8">Aug</sl-option>
                                 <sl-option value="9">Sep</sl-option><sl-option value="10">Oct</sl-option><sl-option value="11">Nov</sl-option><sl-option value="12">Dec</sl-option>
                             </sl-select>
+                            <div class="spacer"></div>
+                            <sl-textarea id="add-cql2" size="small" rows="2" resize="auto" label="CQL2 filter (optional, CQL2-text)"
+                                         placeholder="eo:cloud_cover < 20 AND platform LIKE 'sentinel-2%'"></sl-textarea>
+                            <div id="add-cql2-note" class="hint"></div>
                             <div class="spacer"></div>
                             <div class="row">
                                 <sl-button id="add-check" size="small" style="flex:none">Check</sl-button>

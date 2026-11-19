@@ -14,7 +14,7 @@ import {presetStyle} from "../src/rs/presets.js";
 import {compileStyle, GeoTiffTileSetModel, StyleError, toManifest, validateManifest} from "../src/index.js";
 import {getReferenceFromPrjFile} from "../src/fileutils.js";
 import {
-    collectionBands, describeCollectionJson, evaluateCql2, footprintOf, bboxOf, groupItems, itemBandNames, periodOf,
+    collectionBands, cql2Predicate, describeCollectionJson, evaluateCql2, formatsFilter, itemFormats, toCql2Text, footprintOf, bboxOf, groupItems, itemBandNames, periodOf,
     assetFormat, elevationHint, resolveAsset, solarLongitude, StacClient, StacError, toBandInputs, type StacCollectionJson, type StacItemJson,
 } from "../src/stac/index.js";
 import {bboxesIntersect} from "../src/stac/geometry.js";
@@ -367,12 +367,29 @@ describe("STAC helpers", () => {
         expect((await catalog.collections({area: [-179, 0, -178, 1]})).map((c) => c.id)).toEqual(["pacific"]);
     });
 
-    it("17. throws for an unsupported CQL2 operator, also when the property is missing", () => {
-        const item = boxItem("i", [0, 0, 1, 1], "EPSG:4326");
-        expect(() => evaluateCql2({op: "a_contains", args: [{property: "missing"}, ["x"]]}, item)).toThrow(/a_contains/);
-        expect(() => evaluateCql2({op: "t_during", args: [{property: "datetime"}, {interval: ["2024-01-01", "2025-01-01"]}]},
-            {...item, properties: {}})).toThrow(/t_during/);
+    it("17. evaluates CQL2 with ogc-cql2: arrays and temporal functions, a Spatial Function refused", () => {
+        const item = {...boxItem("i", [0, 0, 1, 1], "EPSG:4326"), properties: {datetime: "2024-06-01T00:00:00Z", tags: ["a", "b"]}};
+        expect(evaluateCql2({op: "a_contains", args: [{property: "tags"}, ["a"]]}, item)).toBe(true);
+        expect(evaluateCql2({op: "a_contains", args: [{property: "missing"}, ["x"]]}, item)).toBe(false);
+        expect(evaluateCql2({op: "t_intersects", args: [{property: "datetime"}, {interval: ["2024-01-01T00:00:00Z", "2025-01-01T00:00:00Z"]}]}, item)).toBe(true);
+        expect(evaluateCql2({op: "t_before", args: [{property: "datetime"}, {timestamp: "2024-01-01T00:00:00Z"}]}, item)).toBe(false);
         expect(evaluateCql2({op: "=", args: [{property: "missing"}, 1]}, item)).toBe(false);
+        expect(() => evaluateCql2({op: "s_within", args: [{property: "geometry"}, {bbox: [0, 0, 2, 2]}]}, item)).toThrow(/unsupported|Spatial/i);
+    });
+
+    it("17b. filters items by asset format with CQL2: asset_formats, formatsFilter and itemFormats", () => {
+        const cog = boxItem("cog", [0, 0, 1, 1], "EPSG:4326");
+        const zipped = {...cog, id: "zip", assets: {xyz: {href: "https://x.test/t.xyz.zip", type: "application/x.ascii-xyz+zip"},
+            thumbnail: {href: "https://x.test/t.png", type: "image/png", roles: ["thumbnail"]}}};
+        const plain = {...cog, id: "tif", assets: {data: {href: "https://x.test/t.tif", type: "image/tiff; application=geotiff"}}};
+        expect(itemFormats(cog)).toEqual(["COG"]);
+        expect(itemFormats(zipped)).toEqual(["XYZ (zipped)"]);
+        const cogOnly = cql2Predicate(formatsFilter(["COG"]));
+        expect([cog, zipped, plain].filter(cogOnly).map((i) => i.id)).toEqual(["cog"]);
+        expect([cog, zipped, plain].filter(cql2Predicate(formatsFilter(["COG", "GeoTIFF"]))).map((i) => i.id)).toEqual(["cog", "tif"]);
+        expect(toCql2Text(formatsFilter(["COG"]))).toBe("A_OVERLAPS(asset_formats, ('COG'))");
+        // An item property of that name wins over the derived one.
+        expect(cogOnly({...zipped, properties: {...zipped.properties, asset_formats: ["COG"]}})).toBe(true);
     });
 
     it("19. names the bands of a collection as the bridge names an item's", () => {

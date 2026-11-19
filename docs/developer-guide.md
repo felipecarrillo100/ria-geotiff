@@ -484,6 +484,13 @@ sensitive. Invalid expressions throw `ExpressionError`, synchronously, from `par
   `candidates` lists every item found as a `StacCandidate`: `{item, picked, reason?, coverage?, period?}`, where
   `reason` is `"months"`, `"coverage"`, `"reference"` or `"rank"`. With an area the default `pick.coverage` is
 `"full"` (one item containing the whole area); for a view larger than a scene use `"best"`, a mosaic.
+- **Formats**: `select` keeps only items with an asset in `selection.formats` (`["COG", "GeoTIFF"]` by default,
+  `["COG"]` for COGs only). No server can filter on asset formats, so this is a CQL2 filter run in the browser,
+  `A_OVERLAPS(asset_formats, ('COG', 'GeoTIFF'))` (`formatsFilter(formats)`), on `asset_formats`, which
+  `itemFormats(item)` derives from the item's assets. Items without one are counted in `skipped` and do not use up
+  `maxItems`: the search reads on, up to `selection.maxScanned` items (`SELECT_SCAN_LIMIT`, 10000). The result's
+  `scanned` counts the items read, and `truncated` says the search stopped at `maxScanned`, when more may lie beyond.
+  swisstopo's swissALTIRegio lists about 2,400 zipped tiles in front of its one COG: `select` finds it.
 - A collection's `bands` are named as its item_assets allow: `bandNaming` is `"common-names"` (presets fit),
   `"asset-keys"` or `"none"`. The model names bands from the items, which may say more: `getBandNames()` decides.
 
@@ -553,6 +560,53 @@ request into a plan for the server (CQL2-JSON, CQL2-text, the Query extension, o
 first page, and falls back when a filter was ignored. `plan.degradations` lists every compromise; what the client
 learns is a JSON profile you can save and restore. Power users use `catalog.search(request)` and `catalog.plan(request)`
 directly, and the selection helpers (`coverArea`, `bestPerPeriod`, `itemsCovering`, `groupItems`, …).
+
+Client-side CQL2 is the [`ogc-cql2`](https://www.npmjs.com/package/ogc-cql2) package (OGC 21-065r2, a dependency):
+`cql2Predicate(filter)` compiles a CQL2-JSON filter once to a test on STAC items, `evaluateCql2(filter, item)` tests
+one, and `toCql2Text(filter)` writes CQL2-text for GET-only servers. Properties are read from `item.properties`
+(`id`, `collection` and `geometry` from the item, `asset_formats` derived); `datetime` and the other STAC instants
+are instants, so `T_INTERSECTS(datetime, INTERVAL(...))` works, and an instant is not compared with a date, as CQL2
+requires. Every CQL2 class is evaluated but the Spatial Functions beyond `s_intersects`.
+
+```ts
+const cogOnly = cql2Predicate(formatsFilter(["COG"]));            // A_OVERLAPS(asset_formats, ('COG'))
+const recent = cql2Predicate({op: "t_after", args: [{property: "datetime"}, {timestamp: "2024-01-01T00:00:00Z"}]});
+const kept = page.features.filter((item) => cogOnly(item) && recent(item));   // items returned by a server
+```
+
+**CQL2 on the server.** `StacClient.connect` reads the CQL2 classes a server declares into
+`capabilities.filter.conformance` (CQL2 1.0 URIs; older names such as `spatial-operators` are read as their 1.0
+class). A search with `where`, `maxCloud` or `filter` then sends the server what it can apply and tests the rest in
+the browser:
+
+1. The filter is split at its top-level `AND` (`splitFilter`): each part goes to the server when `ogc-cql2`'s
+   `validate` accepts it against the declared classes and, for one collection, its queryables
+   (`client.queryablesSchema(id)`, read once before the first page). A property the queryables do not list stays on
+   the server unless the schema says `additionalProperties: false`; a part using a class the server lacks (`LIKE` on
+   a Basic-only server, `T_INTERSECTS`, `A_OVERLAPS(asset_formats, …)`) stays in the browser.
+2. `plan.serverFilter` is what the server is sent (CQL2-JSON by POST, else CQL2-text), `plan.clientFilter` what the
+   browser tests, and a `filter-split` degradation names the browser part and why.
+3. The first page is checked against the server part only. A server that ignores it is remembered (the profile's
+   `filterApplied`), and the search falls back to the Query extension, then to the browser.
+4. A server that answers the filter with HTTP 400 gets a `filter-refused` degradation, and the next encoding is
+   tried, ending in the browser.
+
+A server without CQL2 (swisstopo, Earth Search) gets the Query extension when it has one, else everything is
+tested in the browser, as before: the same items, at the cost of reading more of them (up to `maxScanned`).
+
+```ts
+const search = client.search({collections: ["sentinel-2-l2a"], area, datetime: "2024-07",
+    filter: fromText("eo:cloud_cover < 30 AND s2:mgrs_tile LIKE '32TLT'")});   // fromText: ogc-cql2/parse
+await search.collect();
+toCql2Text(search.plan.serverFilter!);   // "eo:cloud_cover < 30" on Planetary Computer (Basic CQL2 only)
+toCql2Text(search.plan.clientFilter!);   // "s2:mgrs_tile LIKE '32TLT'", tested in the browser
+```
+
+Servers tested live (`npm run test:live`, which compares each server's filtered search with the same search filtered
+in the browser): Microsoft Planetary Computer, Copernicus Data Space Ecosystem and the eoAPI demo (Basic CQL2, JSON
+and text), USGS LandsatLook (Basic CQL2, JSON only), Digital Earth Africa (advanced comparison). Digital Earth
+Australia answers scripts with an AWS bot check (HTTP 202, an empty page), so neither Node nor a web page can search
+it.
 
 ### 4.9 Manifests
 
@@ -961,7 +1015,8 @@ at all: they go to read error listeners.
 | `ManifestError` | `GeoTiffTileSetModel.create({manifest})`, `readManifest` | `problems`: `[{path, severity: "error", message}]`, `path` a JSON path such as `inputs[0].url` |
 | `StacError` | `StacClient` methods, `GeoTiffTileSetModel.create({stac})` | `status` (HTTP status; undefined for network errors, timeouts and selection problems), `url`, `body` (parsed JSON or text), `problems` (for selections that do not fit or find nothing; empty for request errors) |
 | `RangeError` | `GeoTiffTileSetModel.create`, `setStyle` on an elevation model, `asElevation`, `resolveAsset`, `toBandInputs`, `ramp`, `presetStyle`, `bboxOf` | `message` names the problem: not exactly one source, invalid band locations or names, missing `elevation.height`, a style with elevation, an invalid `tileSize`, `elevation.tileSize` or `byteCacheSize`, unreadable STAC assets, an unknown ramp or preset (the message lists the names), a geometry without positions |
-| `Error` | `GeoTiffTileSetModel.create` (a manifest URL with an HTTP error, a relative manifest URL without a base), `toManifest`, `evaluateCql2` (an unsupported operator) | `message` |
+| `Error` | `GeoTiffTileSetModel.create` (a manifest URL with an HTTP error, a relative manifest URL without a base), `toManifest` | `message` |
+| `Cql2Error` (from `ogc-cql2`) | `cql2Predicate`, `evaluateCql2`, `toCql2Text` (an invalid filter, a Spatial Function other than `s_intersects`) | `code`, `path`, `message` |
 
 **Causes** of `GeoTiffModelError` (`error.cause`):
 

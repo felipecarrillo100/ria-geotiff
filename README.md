@@ -24,6 +24,8 @@ troubleshooting), the API reference site (`npm run docs`, then open `build/docs/
 
 - LuciadRIA 2024.1 or later (peer dependency; built and tested with 2026.1.2).
 - An ES module bundler (Vite, webpack, ...) or TypeScript.
+- Dependencies installed with it: [`geotiff`](https://www.npmjs.com/package/geotiff) and, for STAC filters evaluated in
+  the browser, [`ogc-cql2`](https://www.npmjs.com/package/ogc-cql2).
 
 ## Install
 
@@ -180,6 +182,7 @@ npm test            # unit tests (Vitest), offline, with small COG fixtures in t
 npm run typecheck   # library, tests and demo
 npm run build       # lib/ with tsc (no bundler: LuciadRIA and geotiff.js stay external imports)
 npm run verify      # all of the above + check that lib/ contains no LuciadRIA code + publint
+npm run test:live   # CQL2 against live STAC APIs (network; not part of verify)
 npm run demo        # the demo app, see demo/README.md
 ```
 

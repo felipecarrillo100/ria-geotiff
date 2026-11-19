@@ -49,6 +49,7 @@
     "build": "npm run clean && tsc -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:live": "vitest run --config vitest.live.config.ts",
     "check:no-ria": "node scripts/check-no-ria.mjs",
     "lint": "publint",
     "verify": "npm run typecheck && npm test && npm run build && npm run check:no-ria && npm run lint",
@@ -85,7 +86,8 @@
     "@luciad/ria": ">=2024.1"
   },
   "dependencies": {
-    "geotiff": "~3.0.5"
+    "geotiff": "~3.0.5",
+    "ogc-cql2": "^1.7.0"
   },
   "devDependencies": {
     "@luciad/ria": "2026.1.2",

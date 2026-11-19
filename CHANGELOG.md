@@ -20,6 +20,24 @@ one file, several files, mosaics, STAC items or a manifest. Compared with 0.0.3,
 See the developer guide, "Migrating from 0.0.x", for the full table.
 
 ### Added
+- **CQL2 on the server, split by what it declares**: a search sends the server the parts of its filter (`where`,
+  `maxCloud`, `filter`, split at the top-level `AND`) that `ogc-cql2`'s `validate` accepts against the server's CQL2
+  classes (new `capabilities.filter.conformance`, older class names read as CQL2 1.0) and the collection's
+  queryables (new `client.queryablesSchema(id)`), and tests the rest in the browser. New `SearchPlan.serverFilter`
+  and `clientFilter`, degradations `filter-split` and `filter-refused` (a 400 on the filter falls back to the next
+  encoding), `splitFilter` and `StacSelection.filter`. Before, a filter went to the server whole or not at all.
+- **Live tests** (`npm run test:live`, not part of `verify`): Planetary Computer, Copernicus Data Space, USGS
+  LandsatLook, Digital Earth Africa and the eoAPI demo filter on the server and must return the items the browser
+  finds with the same filter.
+- **CQL2 with [`ogc-cql2`](https://www.npmjs.com/package/ogc-cql2)** (a new dependency): client-side filtering and
+  CQL2-text writing follow OGC 21-065r2 in full (arrays, temporal functions, `casei`, arithmetic…), instead of a
+  small in-house subset. New `cql2Predicate(filter)` compiles a filter once for many items; `evaluateCql2` and
+  `toCql2Text` keep their signatures and throw `Cql2Error` for an invalid filter (`BETWEEN` on dates, for example,
+  which CQL2 does not allow: use `T_INTERSECTS` with timestamps).
+- **Item filtering by asset format**: `StacSelection.formats` (`["COG"]`, `["GeoTIFF"]` or both, the default),
+  tested with the CQL2 filter `formatsFilter(formats)`, `A_OVERLAPS(asset_formats, (...))`, on the derived property
+  `asset_formats`; `itemFormats(item)` lists an item's asset formats. The studio's Formats filter now selects items,
+  not only collections.
 - **`identifySource(urlOrBlob, options)`**: what a URL or file is (GeoTIFF, manifest, STAC item, item collection,
   collection, static catalog, STAC API, or unknown with a reason), with one range request; the document read is
   returned, and a GeoTIFF comes with `cog`, its COG analysis from the same bytes. **`probeCog(urlOrBlob, options)`**:
@@ -136,9 +154,13 @@ See the developer guide, "Migrating from 0.0.x", for the full table.
   STAC sources set it from `proj:code` / `proj:epsg` of the asset, else the item, and manifests keep it. The
   `BoundsMissing` message now names `crsName`.
 - `StacClient.select` counted items without any GeoTIFF data asset towards `maxItems` (300): on swisstopo's
-  swissALTIRegio, 300 zipped XYZ tiles filled the result and hid the one COG. They are now skipped (new
+  swissALTIRegio, zipped XYZ tiles filled the result and hid the one COG. They are now skipped (new
   `StacSelectionResult.skipped`; the empty-result error names them) and the search reads on, up to
-  `SELECT_SCAN_LIMIT` (2000) items.
+  `selection.maxScanned` items (`SELECT_SCAN_LIMIT`, 10000): the COG comes after about 2,150 zipped tiles over
+  Switzerland. `scanned` and `truncated` say how far the search read, and an empty result caused by the limit says
+  so, with advice to narrow the area or the period rather than widen it.
+- A STAC response that is not JSON (an HTML error page answering 200, a bot check answering 202) is an error that
+  says so, instead of being read as an empty landing page or collection list.
 - A STAC source whose items have no GeoTIFF asset now says what the items hold (`routes.xtf.zip
   (application/x.interlis+zip)`): zipped and vector downloads are not COGs.
 

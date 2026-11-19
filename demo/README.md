@@ -28,12 +28,21 @@ temperature (12 bands). The WorldClim COG is local: build it once with `./demo/p
 
 The studio starts with only the basemap and the terrain. The panel on the left has two tabs. **Add a layer** takes
 any URL or file (also dropped on the map): `identifySource` says what it is, a COG, manifest or STAC item opens at
-once (with "✓ COG" or "⚠ not a COG" from `probeCog`), and a STAC API, static catalog or collection opens a stepper:
+once (with "✓ COG" or "⚠ not a COG" from `probeCog`). **Open** only identifies a source. A single source (a GeoTIFF, a manifest, a STAC item) then shows its options
+and **Add layer**, which adds one layer per press: for a GeoTIFF, **Add as** Imagery or Terrain is preselected by a
+detection (terrain when it has one band of plain numbers and a name that says so: dem, dtm, alti, height, srtm, …),
+and can be switched before adding. Add a DEM once as Terrain and once as Imagery for its styled values draped on its
+own relief. The Active layer panel switches a layer that can be both (**Shown as** Imagery or Terrain) in place,
+with its twin over the same files (`asElevation()` / `withStyle()`), so nothing is read again, and a STAC API, static catalog or collection opens a stepper:
 collection, requirements with Check, items with their footprints on the map, Show on map. The collection list can be
 searched (any part of the title or id) and filtered by format: each collection shows the formats of its items
 (from `item_assets`, else one item from `StacClient.sampleItem`), and the filter starts on COG and GeoTIFF, the ones
-a model opens. Each found item shows its assets by format (`assetFormat`); items without a GeoTIFF are listed but
-cannot be chosen. Show on map makes a mosaic, a time series, or a **terrain** (one height mosaic from an asset of
+a model opens. The filter reaches the items too: Find items keeps only items with an asset in the chosen formats
+(`StacSelection.formats`, a CQL2 filter on `asset_formats` run in the browser with `ogc-cql2`) and reads past the
+others, so swissALTIRegio's one COG is found behind its zipped tiles. Each found item shows its assets by format
+(`assetFormat`); items without a GeoTIFF are listed but cannot be chosen. A **CQL2 filter** box (CQL2-text, read with
+`ogc-cql2/parse`) previews what the server is sent and what the browser tests (`splitFilter`), and the found items
+say where each part ran. The Try menu adds two CQL2 servers: Copernicus Data Space Ecosystem and the eoAPI demo. Show on map makes a mosaic, a time series, or a **terrain** (one height mosaic from an asset of
 each item, the newest per tile, such as swissALTI3D at 2 m or 0.5 m): collections that look like elevation
 (`elevationHint`) default to it, and a note warns when the chosen tiles cover only part of the view. Its Try menu has example URLs, including local
 test fixtures (a static catalog, a collection, an item, an item collection, a COG, a GeoTIFF in strips, a manifest)
