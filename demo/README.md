@@ -34,7 +34,7 @@ detection (terrain when it has one band of plain numbers and a name that says so
 and can be switched before adding. Add a DEM once as Terrain and once as Imagery for its styled values draped on its
 own relief. The Active layer panel switches a layer that can be both (**Shown as** Imagery or Terrain) in place,
 with its twin over the same files (`asElevation()` / `withStyle()`), so nothing is read again, and a STAC API, static catalog or collection opens a stepper:
-collection, requirements with Check, items with their footprints on the map, Show on map. The collection list can be
+collection, requirements with Check, items with their footprints on the map, Show on map. Find items searches the whole world, and the map then moves to the footprints found; **Only items in the map view** limits the search to the part of the map between the panels, and shows the Coverage of the view choice. The collection list can be
 searched (any part of the title or id) and filtered by format: each collection shows the formats of its items
 (from `item_assets`, else one item from `StacClient.sampleItem`), and the filter starts on COG and GeoTIFF, the ones
 a model opens. The filter reaches the items too: Find items keeps only items with an asset in the chosen formats

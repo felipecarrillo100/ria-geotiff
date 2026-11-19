@@ -120,6 +120,8 @@ export interface AddLayerHooks {
     register(scene: Scene): void;
     /** The current view in longitude/latitude, when it shows ground. */
     viewBbox(): Bbox | null;
+    /** Moves the map to a longitude/latitude box (animated). */
+    flyTo(bbox: Bbox): void;
     /** The model of the current layer. */
     model(): GeoTiffTileSetModel | null;
     /** Title of the current layer. */
@@ -718,8 +720,10 @@ export function initOpenData(hooks: AddLayerHooks) {
     /** The selection of step 2, or null with a message. */
     function selection(): (StacSelection & { pick?: Pick }) | null {
         if (!catalog || !details) { $("add-problems").textContent = "Choose a collection first."; return null; }
-        const area = hooks.viewBbox();
-        if (!area) { $("add-problems").textContent = "The view shows no ground: zoom to an area first."; return null; }
+        // The whole world unless the user limits the search to the map view.
+        const inMap = $<SlCheckbox>("add-in-map").checked;
+        const area = inMap ? hooks.viewBbox() : undefined;
+        if (inMap && !area) { $("add-problems").textContent = "The view shows no ground: zoom to an area, or clear \"Only items in the map view\"."; return null; }
         const from = $<SlInput>("add-from").value || null, to = $<SlInput>("add-to").value || null;
         const cloud = Number($<SlRange>("add-cloud").value);
         const pick = $<SlSelect>("add-pick").value as string;
@@ -732,12 +736,12 @@ export function initOpenData(hooks: AddLayerHooks) {
         if (cql2 === null) { $("add-problems").textContent = "Fix the CQL2 filter first (see below it), or clear it."; return null; }
         return {
             ...(cql2 !== undefined ? {filter: cql2} : {}),
-            collection: details.id, area, datetime: from || to ? [from, to] : undefined,
+            collection: details.id, ...(area ? {area} : {}), datetime: from || to ? [from, to] : undefined,
             ...(formats.length ? {formats: [...formats]} : {}),
             ...(!$("add-cloud-wrap").hidden && cloud < 100 ? {maxCloud: cloud} : {}),
             ...(bands.length ? {bands} : {}),
             ...(pick === "all" ? {} : {pick: {
-                coverage: $<SlSelect>("add-coverage").value as "full" | "best",
+                ...(area ? {coverage: $<SlSelect>("add-coverage").value as "full" | "best"} : {}),
                 rank: $<SlSelect>("add-rank").value as "least-cloud",
                 ...(pick !== "single" ? {per: pick as Period} : {}),
                 ...(months.length ? {months} : {}),
@@ -754,6 +758,12 @@ export function initOpenData(hooks: AddLayerHooks) {
         $("add-problems").textContent = problems.length
             ? problems.map((p) => `${p.severity === "error" ? "✗" : "⚠"} ${p.path}: ${p.message}`).join("\n")
             : "✓ The requirements fit the collection.";
+    });
+
+    $("add-in-map").addEventListener("sl-change", () => {
+        const inMap = $<SlCheckbox>("add-in-map").checked;
+        $("add-area-hint").textContent = inMap ? "(area: the map view)" : "(area: the whole world)";
+        $("add-coverage-wrap").hidden = !inMap;
     });
 
     $("add-find").addEventListener("click", async () => {
@@ -781,6 +791,7 @@ export function initOpenData(hooks: AddLayerHooks) {
         };
         try {
             let items: StacItemJson[], note: string, candidates: StacCandidate[] | undefined;
+            let capped = false, listed = 0;   // capped: the search stopped at its maximum, more items match
             if (s.pick) {
                 // Search and pick; Cancel aborts the requests.
                 const result = await trace("2 Choose", `const found = await client.select(${code(s)}, {signal, onProgress})`,
@@ -796,6 +807,8 @@ export function initOpenData(hooks: AddLayerHooks) {
                     + filterLine(result.plan)
                     + (result.plan.degradations.length ? ` · ${result.plan.degradations.map((d) => d.kind).join(", ")}` : "")
                     + (result.problems.length ? `\n${result.problems.map((p) => `⚠ ${p.path}: ${p.message}`).join("\n")}` : "");
+                capped = result.found >= (s.maxItems ?? 300);
+                listed = result.found;
             } else {
                 // No pick: the items the selection's search returns in the chosen formats, at most 50. The format test is
                 // a CQL2 filter run in the browser (no server filters on asset formats), so the search reads past the
@@ -803,16 +816,22 @@ export function initOpenData(hooks: AddLayerHooks) {
                 const request = {...selectionToRequest(s), maxItems: SELECT_SCAN_LIMIT, maxScanned: SELECT_SCAN_LIMIT};
                 const run = client.search(request, {signal: controller.signal, onProgress});
                 const filter = formatsFilter(s.formats ?? ["COG", "GeoTIFF"]);
-                let skipped = 0, scanned = 0;
+                let skipped = 0, scanned = 0, failed = "";
                 items = await trace("2 Choose",
                     `const wanted = cql2Predicate(${code(filter)});   // ${toCql2Text(filter)}\n`
                     + `for await (const item of client.search(${code(request)}, {signal, onProgress}).items()) if (wanted(item) && items.push(item) >= 50) break;`,
                     async () => {
                         const kept: StacItemJson[] = [];
-                        for await (const item of run.items()) {
-                            scanned++;
-                            if (!wanted!(item)) skipped++;
-                            else if ((found = kept.push(item)) >= 50) break;
+                        try {
+                            for await (const item of run.items()) {
+                                scanned++;
+                                if (!wanted!(item)) skipped++;
+                                else if ((found = kept.push(item)) >= 50) break;
+                            }
+                        } catch (e) {
+                            // A later page failing keeps the items of the pages before it.
+                            if (controller.signal.aborted || !kept.length) throw e;
+                            failed = (e as Error).message.slice(0, 160);
                         }
                         return kept;
                     },
@@ -821,10 +840,20 @@ export function initOpenData(hooks: AddLayerHooks) {
                     + (skipped ? ` · ${skipped} without ${formatsText} skipped (of ${scanned} read)` : "")
                     + (items.length < 50 && scanned >= SELECT_SCAN_LIMIT ? ` · stopped after ${scanned} items: narrow the area or the period to read further` : "")
                     + filterLine(run.plan)
-                    + (run.plan.degradations.length ? ` · ${run.plan.degradations.map((d) => d.kind).join(", ")}` : "");
+                    + (run.plan.degradations.length ? ` · ${run.plan.degradations.map((d) => d.kind).join(", ")}` : "")
+                    + (failed ? `\n⚠ search: a later page failed (${failed}): the items of the pages before it` : "");
             }
             $("add-problems").textContent = "";
-            showItems(s.pick?.per, items, note + crawlNote(), s.area as Bbox, candidates);
+            if (s.pick === undefined) { capped = items.length >= 50; listed = items.length; }
+            // A whole-world search that stopped at its maximum holds the first items in the server's order (by id on
+            // Planetary Computer: ALOS starts at 84° S), not the best nor the nearest: said, and the map stays put.
+            const worldCapped = !s.area && capped;
+            if (worldCapped) {
+                note += `\n⚠ More items match worldwide: these are the first ${listed} in the server's own order, not the best `
+                    + "nor the nearest. Turn on \"Only items in the map view\" over your area, or narrow the dates or the filter.";
+            }
+            showItems(s.pick?.per, items, note + crawlNote(), s.area as Bbox | undefined, candidates);
+            if (!s.area && !worldCapped) fitToItems(items);
         } catch (e) {
             if (!controller.signal.aborted) {
                 $("add-problems").textContent = "";
@@ -846,6 +875,17 @@ export function initOpenData(hooks: AddLayerHooks) {
         months: "other month", coverage: "covers part of the view", reference: "other projection", rank: "ranked lower",
     };
     /** The items to list: every candidate of a selection (picked ones ticked), or the items of a search. */
+    /** After a whole-world search: the map moves to the footprints, since the user may not know where the data is. */
+    function fitToItems(items: StacItemJson[]) {
+        const boxes = items.map((i) => i.bbox).filter((b): b is NonNullable<typeof b> => !!b && b.length >= 4);
+        if (!boxes.length) return;
+        const [w, s, e, n] = boxes.reduce((u, b) => {
+            const [bw, bs, be, bn] = b.length === 6 ? [b[0], b[1], b[3], b[4]] : b;
+            return [Math.min(u[0], bw), Math.min(u[1], bs), Math.max(u[2], be), Math.max(u[3], bn)];
+        }, [Infinity, Infinity, -Infinity, -Infinity]);
+        hooks.flyTo([w, s, e, n]);
+    }
+
     function showItems(per: Period | undefined, picked: StacItemJson[], note: string, area?: Bbox, candidates?: StacCandidate[]) {
         // Keys are collection/id: some catalogs return a scene twice, so duplicates are dropped first.
         const items = dedupeItems(candidates ? [...picked, ...candidates.filter((c) => !c.picked).map((c) => c.item)] : picked);
@@ -855,7 +895,7 @@ export function initOpenData(hooks: AddLayerHooks) {
             $("step-collection").hidden = true;
             $("step-requirements").hidden = true;
         }
-        found = {items, per, area: area ?? hooks.viewBbox() ?? undefined};
+        found = {items, per, area};
         chosen.clear();
         unusable.clear();
         const groupsOf = new Map(items.map((item) => [itemKey(item), formatGroups(item.assets)]));

@@ -1429,6 +1429,12 @@ initOpenData({
     load: (s) => loadScene(s, true),
     register: (s) => SCENES.push(s),
     viewBbox: viewBoundsLonLat,
+    flyTo: ([w, south, e, n]) => {
+        // A margin around small boxes, so that one tile is not filling the whole view.
+        const dx = Math.max(e - w, 0.05) * 0.15, dy = Math.max(n - south, 0.05) * 0.15;
+        const box = [Math.max(-180, w - dx), Math.max(-90, south - dy), Math.min(180, e + dx), Math.min(90, n + dy)];
+        void map.mapNavigator.fit({bounds: createBounds(crs84, [box[0], box[2] - box[0], box[1], box[3] - box[1]]), animate: {duration: 1600}}).catch(() => undefined);
+    },
     model: () => model,
     title: () => scene.title,
     map,

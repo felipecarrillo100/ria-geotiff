@@ -143,6 +143,11 @@ See the developer guide, "Migrating from 0.0.x", for the full table.
 - The license field is MIT, matching the LICENSE file.
 
 ### Fixed
+- `StacClient.select` asks for pages of `SELECT_PAGE_SIZE` (1000) items instead of 100, and when a page after the
+  first fails (Planetary Computer's `alos-dem` answers 504 after 15 s on every page past the first) it picks among
+  the items already read, with `interrupted` and a `"search"` warning, instead of failing.
+- `coverArea` no longer skips small items that each cover less than `minGain` of the area (1° tiles over a wide
+  view were all skipped, so a best-covering pick returned nothing); only slivers, mostly covered already, are.
 - `credentials: true` sends credentials cross-origin (`include`); `requestParameters` are applied.
 - `infoFromURL` stores the CRS found in a `.prj` file.
 - Files without an EPSG code reported the reference `EPSG:undefined`; they now fail with `BoundsMissing` (pass

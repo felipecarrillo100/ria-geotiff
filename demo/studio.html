@@ -235,9 +235,13 @@
                             <div id="add-formats-note" class="hint"></div>
                         </div>
                         <div class="step" id="step-requirements" hidden>
-                            <div class="step-title"><span class="step-n">2</span>Requirements <span class="hint">(area: the current view)</span></div>
+                            <div class="step-title"><span class="step-n">2</span>Requirements <span class="hint" id="add-area-hint">(area: the whole world)</span></div>
                             <sl-input id="add-from" size="small" type="date" label="From"></sl-input>
                             <sl-input id="add-to" size="small" type="date" label="To"></sl-input>
+                            <div class="spacer"></div>
+                            <sl-checkbox id="add-in-map" size="small">Only items in the map view</sl-checkbox>
+                            <div class="hint">Off: the search covers the whole world, and the map then moves to what it found. On: only the part of
+                                the map between the panels. Picking reads every item in the area before it lists any, so a wide view can take minutes.</div>
                             <div class="spacer"></div>
                             <div id="add-cloud-wrap">
                                 <sl-range id="add-cloud" label="Maximum cloud cover (%)" min="0" max="100" step="1" value="100"></sl-range>
@@ -253,11 +257,13 @@
                                 <sl-option value="month">One per month (time series)</sl-option>
                             </sl-select>
                             <div class="spacer"></div>
-                            <sl-select id="add-coverage" size="small" label="Coverage of the view" value="best" hoist>
-                                <sl-option value="full">Must contain the whole view</sl-option>
-                                <sl-option value="best">Best covering (mosaic when needed)</sl-option>
-                            </sl-select>
-                            <div class="spacer"></div>
+                            <div id="add-coverage-wrap" hidden>
+                                <sl-select id="add-coverage" size="small" label="Coverage of the view" value="best" hoist>
+                                    <sl-option value="full">Must contain the whole view</sl-option>
+                                    <sl-option value="best">Best covering (mosaic when needed)</sl-option>
+                                </sl-select>
+                                <div class="spacer"></div>
+                            </div>
                             <sl-select id="add-rank" size="small" label="Best means" value="least-cloud" hoist>
                                 <sl-option value="least-cloud">Least cloud</sl-option><sl-option value="newest">Newest</sl-option>
                                 <sl-option value="oldest">Oldest</sl-option>
