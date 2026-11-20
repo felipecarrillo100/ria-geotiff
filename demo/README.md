@@ -26,34 +26,48 @@ WorldCover (Planetary Computer, tokens fetched automatically), NAIP (one 4-band 
 temperature (12 bands). The WorldClim COG is local: build it once with `./demo/prepare-worldclim.sh` (GDAL, about
 40 MB download). Shoelace and Chart.js are demo-only dev dependencies.
 
-The studio starts with only the basemap and the terrain. The panel on the left has two tabs. **Add a layer** takes
+The studio starts with only the basemap and the terrain. The panel on the left has three tabs. **Add a layer** takes
 any URL or file (also dropped on the map): `identifySource` says what it is, a COG, manifest or STAC item opens at
 once (with "✓ COG" or "⚠ not a COG" from `probeCog`). **Open** only identifies a source. A single source (a GeoTIFF, a manifest, a STAC item) then shows its options
 and **Add layer**, which adds one layer per press: for a GeoTIFF, **Add as** Imagery or Terrain is preselected by a
 detection (terrain when it has one band of plain numbers and a name that says so: dem, dtm, alti, height, srtm, …),
 and can be switched before adding. Add a DEM once as Terrain and once as Imagery for its styled values draped on its
 own relief. The Active layer panel switches a layer that can be both (**Shown as** Imagery or Terrain) in place,
-with its twin over the same files (`asElevation()` / `withStyle()`), so nothing is read again, and a STAC API, static catalog or collection opens a stepper:
-collection, requirements with Check, items with their footprints on the map, Show on map. Find items searches the whole world, and the map then moves to the footprints found; **Only items in the map view** limits the search to the part of the map between the panels, and shows the Coverage of the view choice. The collection list can be
-searched (any part of the title or id) and filtered by format: each collection shows the formats of its items
+with its twin over the same files (`asElevation()` / `withStyle()`), so nothing is read again. A STAC API, static catalog, collection or item collection given there opens in the
+**STAC** tab, and a COG, manifest or item given to the STAC tab opens in Add a layer.
+
+**STAC** has its own **STAC endpoint URL** box, with Connect and a Try menu of endpoints, and a stepper that stays
+while the map is used, so several layers can be added from one search:
+collection, requirements with Check, items with their footprints on the map, Show on map. **Maximum items**, beside Find items (any whole number from 1 to 1000, − and + or the arrow keys step by 200, 400 at first, `SELECT_MAX_ITEMS`), is where the search stops, for picking and for "All items found" alike. Find items searches the whole world, and the map then moves to the footprints found; **Only items in the map view** limits the search to the part of the map between the panels, and shows the Coverage of the view choice. The collection list is filtered
+by the map view (on at first), **Hide global collections** (drops the ones whose extent is the whole world) and a
+period (**Data from** / **Data to**, empty at first: any period). When the server declares STAC Collection Search,
+the map view and the period go to its `/collections` first; every filter then runs in the browser on what it
+returns, so a server that ignores a parameter gives the same list, and a server that cannot filter (Planetary
+Computer, Earth Search) or fails gets the full list filtered in the browser. The note under the filters says which
+happened. The text search (any part of the id, title, description or a keyword) stays in the browser, as you type:
+servers search whole words, so "sent" would find nothing there. The list is also filtered by format: each collection shows the formats of its items
 (from `item_assets`, else one item from `StacClient.sampleItem`), and the filter starts on COG and GeoTIFF, the ones
 a model opens. The filter reaches the items too: Find items keeps only items with an asset in the chosen formats
 (`StacSelection.formats`, a CQL2 filter on `asset_formats` run in the browser with `ogc-cql2`) and reads past the
 others, so swissALTIRegio's one COG is found behind its zipped tiles. Each found item shows its assets by format
 (`assetFormat`); items without a GeoTIFF are listed but cannot be chosen. A **CQL2 filter** box (CQL2-text, read with
 `ogc-cql2/parse`) previews what the server is sent and what the browser tests (`splitFilter`), and the found items
-say where each part ran. The Try menu adds two CQL2 servers: Copernicus Data Space Ecosystem and the eoAPI demo. Show on map makes a mosaic, a time series, or a **terrain** (one height mosaic from an asset of
+say where each part ran. The STAC Try menu adds two CQL2 servers: Copernicus Data Space Ecosystem and the eoAPI demo. Show on map makes a mosaic, a time series, or a **terrain** (one height mosaic from an asset of
 each item, the newest per tile, such as swissALTI3D at 2 m or 0.5 m): collections that look like elevation
-(`elevationHint`) default to it, and a note warns when the chosen tiles cover only part of the view. Its Try menu has example URLs, including local
-test fixtures (a static catalog, a collection, an item, an item collection, a COG, a GeoTIFF in strips, a manifest)
-and two error examples. **Gallery** adds a ready-made scene when one is picked.
+(`elevationHint`) default to it, and a note warns when the chosen tiles cover only part of the view. Its Try menu has the endpoints: STAC APIs, local
+test fixtures (a static catalog, a collection, an item collection) and GEM-15, Google's 15 m global elevation, a
+static catalog on Cloud Storage. Its 13,485 items are crawled one by one, so a whole-world search is slow and returns the first ones in catalog
+order; with **Only items in the map view**, the studio reads a GEM-15 search's block and cell extents from their
+names (`crawl.linkBbox`) and reads only those of the view. The Try menu of Add a layer has the single sources: the
+GEM-15 Grand Canyon item, which opens at once, local fixtures (an item, a COG, a GeoTIFF in strips, a manifest), and
+two error examples. **Gallery** adds a ready-made scene when one is picked.
 
 Layers accumulate: the **Layers** panel (top right) shows them top first, with visibility, order, zoom and delete;
 clicking one makes it the active layer. The **Active layer** panel below it holds the layer's description and its
 style; the legend and histogram are under the left panel. "Save the current layer as a manifest…" is in the Style
 JSON tab.
 
-With "Log library calls to the console" ticked (the default), every library and LuciadRIA call of Add a layer and of
+With "Log library calls to the console" ticked (the default, one switch shown in both tabs), every library and LuciadRIA call of Add a layer, STAC and
 the layer list is logged in the browser console as copy-pasteable TypeScript, under its workflow step ("1
 Capabilities", "2 Choose", "3 Create", "4 Layer", "5 Style"), with a summary of the result and its duration; secrets
 are shown as `<redacted>`.

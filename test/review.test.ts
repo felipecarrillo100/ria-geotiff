@@ -18,7 +18,8 @@ import {
     assetFormat, elevationHint, resolveAsset, solarLongitude, StacClient, StacError, toBandInputs, type StacCollectionJson, type StacItemJson,
 } from "../src/stac/index.js";
 import {bboxesIntersect} from "../src/stac/geometry.js";
-import {openFixture, startRangeServer, tileData} from "./helpers.js";
+import {fixtureBytes, openFixture, startRangeServer, tileData} from "./helpers.js";
+import type {GeoTiffModelError, GeoTiffReadError} from "../src/errors.js";
 
 const UTM33 = `PROJCS["WGS 84 / UTM zone 33N",GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563]],
 PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]],PROJECTION["Transverse_Mercator"],PARAMETER["latitude_of_origin",0],
@@ -493,5 +494,35 @@ describe("styles and expressions", () => {
         expect(lut[3]).toBe(packRGBA(1, 1, 1, 255));
         expect(lut[511]).toBe(packRGBA(127, 127, 127, 255));
         expect(lut[512]).toBe(packRGBA(128, 128, 128, 255));
+    });
+});
+
+describe("maxReadSize: no read decodes more than the limit", () => {
+    const file = () => new File([fixtureBytes("not-cog-no-overviews.tif")], "not-cog-no-overviews.tif");
+
+    it("reports READ_TOO_LARGE and shows no data zoomed out, then reads zoomed in", async () => {
+        const received: GeoTiffReadError[] = [];
+        const options = {pool: null, tileSize: 16, style: {render: {type: "pseudocolor" as const, band: "b1", stretch: [0, 255] as [number, number]}}};
+        const plain = await GeoTiffTileSetModel.create({file: file(), ...options});
+        const info = plain.getModelInfo();
+        expect(info.zoomedOutBytes).toBe(info.width * info.height * info.bytesPerPixel);
+        // A limit of a fraction of the image: the whole-file read of level 0 is refused, a deepest-level tile is not.
+        const limit = info.zoomedOutBytes / 4 / 1048576;
+        const model = await GeoTiffTileSetModel.create({file: file(), ...options, maxReadSize: limit, onReadError: (e) => received.push(e)});
+        const zoomedOut = await tileData(model, {level: 0, x: 0, y: 0});
+        expect(received[0]).toMatchObject({cause: "READ_FAILED", recovery: "nodata", image: 0});
+        expect((received[0].originalError as GeoTiffModelError).cause).toBe("READ_TOO_LARGE");
+        expect(Array.from(new Uint8Array(zoomedOut.data as ArrayBuffer)).every((v, i) => i % 4 !== 3 || v === 0)).toBe(true);
+        // The deepest level's north-west tile (the quadtree is aligned with that corner; row 0 is the south).
+        const deepest = model.levelCount - 1;
+        const zoomedIn = await tileData(model, {level: deepest, x: 0, y: model.getTileRowCount(deepest)! - 1});
+        expect(Array.from(new Uint8Array(zoomedIn.data as ArrayBuffer)).some((v, i) => i % 4 === 3 && v !== 0)).toBe(true);
+        expect(received).toHaveLength(1);   // reported once per file and image
+    });
+
+    it("rejects a maxReadSize that is not a positive number", async () => {
+        await expect(GeoTiffTileSetModel.create({file: file(), pool: null, maxReadSize: 0})).rejects.toBeInstanceOf(RangeError);
+        await expect(GeoTiffTileSetModel.create({file: file(), pool: null, maxReadSize: Number.NaN})).rejects.toBeInstanceOf(RangeError);
+        await expect(GeoTiffTileSetModel.create({file: file(), pool: null, maxReadSize: Infinity})).resolves.toBeDefined();
     });
 });

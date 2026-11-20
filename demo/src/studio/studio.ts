@@ -112,7 +112,7 @@ let terrainLayer: RasterTileSetLayer | null = null;
 // ------------------------------------------------------------------------------------------------ state
 
 /**
- * A layer the studio opened (from the Gallery or Add a layer), with the style state it had when it was last the
+ * A layer the studio opened (from the Gallery, Add a layer or STAC), with the style state it had when it was last the
  * current layer. Layers accumulate on the map; the styling area edits the current one.
  */
 interface Entry {
@@ -250,7 +250,7 @@ async function activate(node: LayerTreeNode | null) {
     renderLayerInfo();
     if (!model || !entry) {
         $("timebar").classList.remove("visible");
-        styleNote(!node ? "No layer to style: add one with Add a layer, or pick a scene in the Gallery."
+        styleNote(!node ? "No layer to style: add one with Add a layer or STAC, or pick a scene in the Gallery."
             : entry?.elevation || isElevation(node) ? `${node.label} is a terrain (elevation) layer: it has heights, not a style.`
                 : `${node.label} is not a GeoTIFF layer of the studio: it has no style here.`);
         return;
@@ -1442,7 +1442,7 @@ initOpenData({
 initColorMaps();
 wireControls();
 wireTimebar();
-// Nothing is loaded at start: a Gallery scene is added when it is picked, any other data with Add a layer.
+// Nothing is loaded at start: a Gallery scene is added when it is picked, any other data with Add a layer or STAC.
 void activate(null);
 
 Object.assign(window, {studio: {map, get model() { return model; }, get style() { return style; }, loadScene, SCENES}});

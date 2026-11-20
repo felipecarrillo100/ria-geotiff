@@ -20,6 +20,31 @@ one file, several files, mosaics, STAC items or a manifest. Compared with 0.0.3,
 See the developer guide, "Migrating from 0.0.x", for the full table.
 
 ### Added
+- `maxReadSize` (MiB, default 256): no read decodes more than this. A GeoTIFF without overviews is read at full
+  resolution even zoomed out, so a large one could decode all of it at once and crash the browser tab; such a read
+  is now skipped, its area shown as no data and reported as a `GeoTiffReadError` whose `originalError` has the new
+  cause `READ_TOO_LARGE`, and the data appears once zoomed in. `GeoTiffTileSetModelInfo.zoomedOutBytes` says
+  beforehand what the zoomed-out view would decode; the studio warns when it is over the limit.
+- **Static catalog searches skip what lies outside the area**: a child whose declared extent misses the area is not
+  followed, and the new `StacClientOptions.crawl.linkBbox` lets an application give the extent of a link without
+  reading it, so a catalog that names its parts after their tiles (GEM-15: `p30_m120`, `wm112s36`) is searched by
+  reading only the tiles of the area. `StacProgress.pruned` counts what was left unread. Before, every item was
+  read in catalog order up to `maxScanned`, so an area far down the catalog was found late or not at all.
+- **`SELECT_MAX_ITEMS`**: the default `StacSelection.maxItems`, now 400 items (was 300, written out in three
+  places). `maxItems` must be a whole number from 1 to 1000 (new `SELECT_MAX_ITEMS_LIMIT`): `check` reports
+  another value as an error, and `select` rejects. The studio's step 2 gains **Maximum items** beside Find items (any whole number from 1 to 1000, − and + step
+  by 200, 400 at first), which also sets how many
+  items "All items found" lists (was 50).
+- **Collection filter in two steps**: `findCollections` and `collections` send the bbox and the period to a server
+  that declares STAC Collection Search (`/collections?bbox=…&datetime=…&limit=1000`, new `COLLECTION_PAGE_SIZE`,
+  asked again without `limit` on a 400), then apply every test in the browser to what it returns, so a server that
+  ignores a parameter gives the same list; without Collection Search, or when the request fails, the full list is
+  filtered in the browser. Such a server also lists all its collections in pages of 1000. `q` stays in the browser (servers search words: "sent" finds nothing there). New
+  `CollectionFilter` with `regional` (drop whole-world extents, new `isGlobalBbox`), `server` (default true) and
+  `onServer` (new `ServerCollectionSearch`: what was sent, how many came back, or why it failed). A date-only end
+  of the period means the end of that day. `CollectionSummary.description` is new. The studio's step 1 gains
+  **Hide global collections** and **Data from** / **Data to** (empty: any period), and its search box looks in
+  keywords and descriptions too.
 - **CQL2 on the server, split by what it declares**: a search sends the server the parts of its filter (`where`,
   `maxCloud`, `filter`, split at the top-level `AND`) that `ogc-cql2`'s `validate` accepts against the server's CQL2
   classes (new `capabilities.filter.conformance`, older class names read as CQL2 1.0) and the collection's
@@ -141,8 +166,15 @@ See the developer guide, "Migrating from 0.0.x", for the full table.
 - ES module package (`"type": "module"`), strict TypeScript, declarations with source maps. The decoder worker pool
   is created on first use, in browsers only.
 - The license field is MIT, matching the LICENSE file.
+- Studio: STAC has its own tab, with a STAC endpoint URL box and a Try menu of endpoints; the stepper (collection,
+  requirements, items, show on map) moved there from Add a layer, which keeps files, URLs and manifests. Each tab
+  hands the other what it does not handle. The code is split into `demo/src/studio/stac.ts` and `shared.ts`.
 
 ### Fixed
+- Studio: Show on map as terrain failed on items with several height assets of one resolution, such as GEM-15's
+  DSM and DTM (both 15 m): the choice took the first asset, the 5-band DSM, and the model asked which band holds
+  the heights. The Heights from choice now lists each such asset, single-band ones first (GEM-15: the DTM), and a
+  multi-band asset gives its first band, as its label says.
 - `StacClient.select` asks for pages of `SELECT_PAGE_SIZE` (1000) items instead of 100, and when a page after the
   first fails (Planetary Computer's `alos-dem` answers 504 after 15 s on every page past the first) it picks among
   the items already read, with `interrupted` and a `"search"` warning, instead of failing.

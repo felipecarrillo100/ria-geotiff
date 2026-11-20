@@ -305,6 +305,16 @@ export interface CreateModelOptions extends HttpAccessOptions {
      */
     byteCacheSize?: number;
     /**
+     * Largest amount of data one read may decode, in MiB: the window of an image times its bands and bytes per
+     * sample. Default 256. A file without overviews is read at full resolution even zoomed out, so a large one would
+     * decode all of it at once and can crash the browser tab. A read over the limit is not made: its area is shown
+     * as no data and reported as a {@link GeoTiffReadError} whose `originalError` has cause `READ_TOO_LARGE`, and it
+     * appears when zoomed in, where reads are smaller. `getModelInfo().zoomedOutBytes` says beforehand whether the
+     * whole file fits. A value that is not a positive number makes `GeoTiffTileSetModel.create` reject with a
+     * `RangeError`; `Infinity` turns the guard off.
+     */
+    maxReadSize?: number;
+    /**
      * Number of decoded file blocks kept in memory, shared by all inputs of the model and its twins. Default 96.
      * Tiles are usually smaller than the blocks of the files, so neighbouring tiles reuse a decoded block instead
      * of decoding it again. A block uses `blockWidth × blockHeight × bands × bytes per sample`: a 512 × 512 Float32
@@ -393,6 +403,12 @@ export interface GeoTiffTileSetModelInfo {
     samplingMode: RasterSamplingMode;
     /** Whether the bands hold plain numbers usable as elevation. */
     canBeElevation: boolean;
+    /**
+     * Bytes one read decodes to show the whole file zoomed out: its coarsest image (the full-resolution one when it
+     * has no overviews), every band. Over `maxReadSize` (256 MiB by default), zoomed-out tiles are shown as no
+     * data until the view is zoomed in: convert the file to a COG to see all of it at any scale.
+     */
+    zoomedOutBytes: number;
     /**
      * Images of the file (full resolution first, mask images left out). Only set by
      * {@link GeoTiffTileSetModel.infoFromURL}.
@@ -629,6 +645,8 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
     private readonly _pool: Pool | null | undefined;
     private readonly _statisticsSize: number;
     private readonly _cacheLimit: number;
+    /** {@link CreateModelOptions.maxReadSize}, in bytes. */
+    private readonly _maxReadBytes: number;
     private readonly _shared: Shared;
     private readonly _extent: [number, number, number, number];
     private readonly _elevation: ElevationMode | null;
@@ -657,6 +675,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         this._pool = init.options.pool;
         this._statisticsSize = init.options.statisticsSize ?? 512;
         this._cacheLimit = (init.options.cacheSize ?? 256) * 1024 * 1024;
+        this._maxReadBytes = (init.options.maxReadSize ?? DEFAULT_MAX_READ_MIB) * 1024 * 1024;
         this._httpOptions = init.options;
         this.modelDescriptor = {
             name: "GeoTiffTileSetModel",
@@ -723,7 +742,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      *   `url` or `file`, invalid or duplicate band locations, a band name that is not an identifier, no band named,
      *   a `style` with elevation, a missing `elevation.height` with several bands (the message lists the bands), a
      *   non-finite `elevation.noDataHeight`, an `elevation.tileSize` that is not an integer >= 2, an imagery
-     *   `tileSize` that is not an integer from 16 to 4096, a `byteCacheSize` that is not a positive number, STAC
+     *   `tileSize` that is not an integer from 16 to 4096, a `byteCacheSize` or `maxReadSize` that is not a positive number, STAC
      *   items without readable data assets or without the bands needed
      * @throws `Error` (rejection) for a manifest URL that answers with an HTTP error status, or a relative URL in a
      *   manifest without a base (see {@link CreateModelOptions.base})
@@ -777,6 +796,9 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         if (!elevationRequested) checkTileSize(options.tileSize);
         if (options.byteCacheSize !== undefined && !(Number.isFinite(options.byteCacheSize) && options.byteCacheSize > 0)) {
             throw new RangeError(`byteCacheSize must be a positive number of MiB, got ${options.byteCacheSize}`);
+        }
+        if (options.maxReadSize !== undefined && !(options.maxReadSize > 0)) {
+            throw new RangeError(`maxReadSize must be a positive number of MiB, got ${options.maxReadSize}`);
         }
         const blocks = new DecodedBlockCache(options.decodedBlocks ?? 96);
         const http: HttpState = {credentials: options.credentials, requestHeaders: options.requestHeaders, requestParameters: options.requestParameters};
@@ -1378,7 +1400,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      * @returns the information of the full-resolution image; `tileMatrix` is not set
      */
     getModelInfo(): GeoTiffTileSetModelInfo {
-        return describeImage(this._files[0].images[0], this._files[0].tiff);
+        return describeImage(this._files[0].images, this._files[0].tiff);
     }
 
     /**
@@ -1477,7 +1499,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         const tiff = await openURL(url, () => options);
         const images = await readImages(tiff);
         await probeOpened(tiff);
-        const info = describeImage(images[0], tiff);
+        const info = describeImage(images.filter((image) => !isMaskImage(image)), tiff);
         info.tileMatrix = images
             .filter((image) => !isMaskImage(image))
             .sort((a, b) => b.getWidth() * b.getHeight() - a.getWidth() * a.getHeight())
@@ -1741,6 +1763,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         let mask: NumericArray | null = null;
         try {
             const window = [left, top, right, bottom];
+            this.checkReadSize(file, k, window, samples.length);
             const maskImage = file.masks[k];
             [rasters, mask] = await Promise.all([
                 this.readWithRetry(file, k, window, samples, signal),
@@ -1843,13 +1866,34 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
                 return interpolate(grid, window, values, fx, fy, isNoData, Number.NaN);
             } catch (error) {
                 if (signal?.aborted || (error as Error)?.name === "AbortError") throw error;
-                this.reportReadFailure(file, level, error, level > 0);
+                // Too large: a finer image is larger still.
+                const tooLarge = (error as GeoTiffModelError)?.cause === "READ_TOO_LARGE";
+                this.reportReadFailure(file, level, error, level > 0 && !tooLarge);
+                if (tooLarge) return null;
             }
         }
         return null;
     }
 
+    /**
+     * Throws a `READ_TOO_LARGE` error when reading `window` of image `k` would decode more than `maxReadSize`: its
+     * pixels times `bands` (3 for colour models read as RGB) times the bytes per sample, plus a mask image's byte.
+     */
+    private checkReadSize(file: OpenFile, k: number, window: number[], bands: number): void {
+        const image = file.images[k];
+        const pixels = (window[2] - window[0]) * (window[3] - window[1]);
+        const bytes = pixels * ((file.colourModel ? 3 : bands) * Math.ceil(bitsPerSampleOf(image) / 8) + (file.masks[k] ? 1 : 0));
+        if (bytes <= this._maxReadBytes) return;
+        const mib = (n: number) => `${Math.round(n / 1048576).toLocaleString("en-US")} MiB`;
+        throw new GeoTiffModelError(
+            `reading ${window[2] - window[0]} × ${window[3] - window[1]} pixels of image ${k} would decode ${mib(bytes)}, over maxReadSize`
+            + ` (${mib(this._maxReadBytes)}): the file has no overview this coarse. Zoom in, convert it to a COG`
+            + " (gdal_translate -of COG), or raise maxReadSize",
+            "READ_TOO_LARGE");
+    }
+
     private async readWithRetry(file: OpenFile, k: number, window: number[], samples: number[], signal: AbortSignal | null): Promise<NumericArray[]> {
+        this.checkReadSize(file, k, window, samples.length);
         const read = async () => {
             const image = file.images[k];
             const options = {window, pool: this.pool() ?? undefined, signal: signal ?? undefined};
@@ -2196,7 +2240,11 @@ async function probeOpened(tiff: GeoTIFF): Promise<CogProbe | undefined> {
     }
 }
 
-function describeImage(main: GeoTIFFImage, tiff: GeoTIFF): GeoTiffTileSetModelInfo {
+/** The information of a file from its images (full resolution and overviews, no masks; the largest is the main one). */
+function describeImage(images: GeoTIFFImage[], tiff: GeoTIFF): GeoTiffTileSetModelInfo {
+    const size = (image: GeoTIFFImage) => image.getWidth() * image.getHeight();
+    const main = images.reduce((a, b) => (size(b) > size(a) ? b : a));
+    const coarsest = images.reduce((a, b) => (size(b) < size(a) ? b : a));
     const pixel = analyzePixelFormat(main);
     return {
         tileWidth: main.getTileWidth(),
@@ -2213,8 +2261,12 @@ function describeImage(main: GeoTIFFImage, tiff: GeoTIFF): GeoTiffTileSetModelIn
         crsName: referenceIdentifierFromGeoKeys(geoKeysOf(main)),
         samplingMode: detectSamplingMode(main),
         canBeElevation: canRepresentElevation(main),
+        zoomedOutBytes: size(coarsest) * coarsest.getBytesPerPixel(),
     };
 }
+
+/** Default of {@link CreateModelOptions.maxReadSize}, in MiB. */
+const DEFAULT_MAX_READ_MIB = 256;
 
 /** Default memory of the fetched bytes kept per file, in MiB: 256 x 64 KiB blocks. */
 const DEFAULT_BYTE_CACHE_MIB = 16;

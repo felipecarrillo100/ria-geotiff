@@ -119,7 +119,7 @@ or a catalog and a selection, searched when the manifest is opened:
 | `pick.rank` | `"least-cloud"` (default, then newest), `"newest"`, `"oldest"`, or `{"closestTo": "07-15"}` (a day of the year, or a date). |
 | `pick.per` | The best item per `day`, `solar-day` (the local day at each item's centre longitude), `week` (ISO 8601), `month`, `quarter` or `year`, in UTC: a time series. Only the items of one coordinate reference are used: the one covering most of the area, then the one with most items. |
 | `pick.months` | Keep items of these months only (1–12, UTC): a season. |
-| `maxItems` | Search budget, default 300 items, fetched 100 per page. |
+| `maxItems` | Search budget, default 400 items (`SELECT_MAX_ITEMS`), fetched up to 1000 per page. |
 
 Before searching, the selection is checked against the collection (extent, period, bands, described properties);
 errors stop with a list of problems. Model options of the manifest (`tileSize`, `bands`, …) apply to STAC sources too.

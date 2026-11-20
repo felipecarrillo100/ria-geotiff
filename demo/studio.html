@@ -104,6 +104,9 @@
         .format.usable { color: #86efac; border-color: rgb(134 239 172 / .4); opacity: 1; }
         .item-row.unusable { opacity: .6; }
         .item-row.unusable input { cursor: not-allowed; }
+        /* Above the list, lined up with the rows' boxes: select or unselect every item. */
+        .select-all { display: flex; align-items: center; gap: 6px; flex: none; padding: 0 4px; font-size: 12px; color: var(--text-dim); cursor: pointer; }
+        .select-all input:disabled { cursor: not-allowed; }
 
         /* Layers */
         .layers-title { display: flex; justify-content: space-between; align-items: baseline; }
@@ -182,6 +185,7 @@
     <div class="scroll">
         <sl-tab-group id="panel-tabs">
             <sl-tab slot="nav" panel="add">Add a layer</sl-tab>
+            <sl-tab slot="nav" panel="stac">STAC</sl-tab>
             <sl-tab slot="nav" panel="gallery">Gallery</sl-tab>
 
             <sl-tab-panel name="gallery">
@@ -192,7 +196,7 @@
             <sl-tab-panel name="add">
                 <div class="add-scroll">
                     <div class="row">
-                        <sl-input id="add-url" size="small" placeholder="Any URL: COG, manifest, STAC item, collection, catalog or API" clearable spellcheck="false" style="flex:1 1 auto; min-width:0"></sl-input>
+                        <sl-input id="add-url" size="small" placeholder="Any URL: COG, manifest or STAC item (STAC endpoints open in the STAC tab)" clearable spellcheck="false" style="flex:1 1 auto; min-width:0"></sl-input>
                         <sl-button id="add-open" size="small" variant="primary" style="flex:none">Open</sl-button>
                         <sl-button id="add-file" size="small" style="flex:none">File…</sl-button>
                     </div>
@@ -219,37 +223,55 @@
                     </div>
                     <div id="add-error" class="error-text" hidden></div>
 
+                </div>
+            </sl-tab-panel>
+
+            <sl-tab-panel name="stac">
+                <div class="add-scroll">
+                    <div class="row">
+                        <sl-input id="stac-url" size="small" label="STAC endpoint URL" placeholder="API, static catalog, collection or item collection" clearable spellcheck="false" style="flex:1 1 auto; min-width:0"></sl-input>
+                        <sl-button id="stac-connect" size="small" variant="primary" style="flex:none; align-self:flex-end">Connect</sl-button>
+                    </div>
+                    <div class="spacer"></div>
+                    <sl-select id="stac-try" size="small" placeholder="Try an endpoint…" hoist></sl-select>
+                    <sl-checkbox id="stac-log" size="small" checked style="margin-top:6px">Log library calls to the console</sl-checkbox>
+                    <div id="stac-status" class="identity"></div>
+                    <div id="stac-error" class="error-text" hidden></div>
+
                     <div id="stepper" hidden>
                         <div class="step" id="step-collection">
                             <div class="step-title"><span class="step-n">1</span>Collection</div>
-                            <sl-checkbox id="add-in-view" size="small" checked>Only collections covering the view</sl-checkbox>
+                            <sl-checkbox id="stac-in-view" size="small" checked>Only collections in the map view</sl-checkbox>
+                            <sl-checkbox id="stac-regional" size="small">Hide global collections</sl-checkbox>
+                            <div class="row">
+                                <sl-input id="stac-coll-from" size="small" type="date" label="Data from" clearable></sl-input>
+                                <sl-input id="stac-coll-to" size="small" type="date" label="Data to" clearable></sl-input>
+                            </div>
+                            <div class="hint">Empty: any period. The map view and the period go to the server when it can filter collections; every filter then runs here too.</div>
+                            <div id="stac-collections-found" class="hint"></div>
+                            <div id="stac-formats-note" class="hint"></div>
                             <div class="spacer"></div>
-                            <sl-input id="add-collection-search" size="small" placeholder="Search collections: any part of the title or id" clearable
-                                      spellcheck="false"><sl-icon slot="prefix" name="search"></sl-icon></sl-input>
-                            <div class="spacer"></div>
-                            <sl-select id="add-formats" size="small" label="Formats (of their items)" multiple clearable hoist placeholder="Any format"
+                            <sl-select id="stac-formats" size="small" label="Formats (of their items)" multiple clearable hoist placeholder="Any format"
                                        max-options-visible="3" help-text="COG and GeoTIFF are the ones a model opens. It filters the collections and their items; clear to list every collection."></sl-select>
                             <div class="spacer"></div>
-                            <sl-select id="add-collection" size="small" hoist placeholder="Choose a collection"></sl-select>
-                            <div id="add-collection-info" class="hint"></div>
-                            <div id="add-formats-note" class="hint"></div>
+                            <sl-input id="stac-collection-search" size="small" placeholder="Search collections: title, id, keywords, description" clearable
+                                      spellcheck="false"><sl-icon slot="prefix" name="search"></sl-icon></sl-input>
+                            <div class="spacer"></div>
+                            <sl-select id="stac-collection" size="small" hoist placeholder="Choose a collection"></sl-select>
+                            <div id="stac-collection-info" class="hint"></div>
                         </div>
                         <div class="step" id="step-requirements" hidden>
-                            <div class="step-title"><span class="step-n">2</span>Requirements <span class="hint" id="add-area-hint">(area: the whole world)</span></div>
-                            <sl-input id="add-from" size="small" type="date" label="From"></sl-input>
-                            <sl-input id="add-to" size="small" type="date" label="To"></sl-input>
+                            <div class="step-title"><span class="step-n">2</span>Requirements <span class="hint" id="stac-area-hint">(area: the whole world)</span></div>
+                            <sl-input id="stac-from" size="small" type="date" label="From"></sl-input>
+                            <sl-input id="stac-to" size="small" type="date" label="To"></sl-input>
                             <div class="spacer"></div>
-                            <sl-checkbox id="add-in-map" size="small">Only items in the map view</sl-checkbox>
-                            <div class="hint">Off: the search covers the whole world, and the map then moves to what it found. On: only the part of
-                                the map between the panels. Picking reads every item in the area before it lists any, so a wide view can take minutes.</div>
-                            <div class="spacer"></div>
-                            <div id="add-cloud-wrap">
-                                <sl-range id="add-cloud" label="Maximum cloud cover (%)" min="0" max="100" step="1" value="100"></sl-range>
+                            <div id="stac-cloud-wrap">
+                                <sl-range id="stac-cloud" label="Maximum cloud cover (%)" min="0" max="100" step="1" value="100"></sl-range>
                                 <div class="spacer"></div>
                             </div>
-                            <sl-select id="add-bands" size="small" label="Bands you need (checked against the collection)" multiple clearable hoist max-options-visible="5"></sl-select>
+                            <sl-select id="stac-bands" size="small" label="Bands you need (checked against the collection)" multiple clearable hoist max-options-visible="5"></sl-select>
                             <div class="spacer"></div>
-                            <sl-select id="add-pick" size="small" label="Pick" value="single" hoist>
+                            <sl-select id="stac-pick" size="small" label="Pick" value="single" hoist>
                                 <sl-option value="all">All items found (no pick)</sl-option>
                                 <sl-option value="single">The best single item</sl-option>
                                 <sl-option value="year">One per year (time series)</sl-option>
@@ -257,48 +279,57 @@
                                 <sl-option value="month">One per month (time series)</sl-option>
                             </sl-select>
                             <div class="spacer"></div>
-                            <div id="add-coverage-wrap" hidden>
-                                <sl-select id="add-coverage" size="small" label="Coverage of the view" value="best" hoist>
+                            <div id="stac-coverage-wrap" hidden>
+                                <sl-select id="stac-coverage" size="small" label="Coverage of the view" value="best" hoist>
                                     <sl-option value="full">Must contain the whole view</sl-option>
                                     <sl-option value="best">Best covering (mosaic when needed)</sl-option>
                                 </sl-select>
                                 <div class="spacer"></div>
                             </div>
-                            <sl-select id="add-rank" size="small" label="Best means" value="least-cloud" hoist>
+                            <sl-select id="stac-rank" size="small" label="Best means" value="least-cloud" hoist>
                                 <sl-option value="least-cloud">Least cloud</sl-option><sl-option value="newest">Newest</sl-option>
                                 <sl-option value="oldest">Oldest</sl-option>
                             </sl-select>
                             <div class="spacer"></div>
-                            <sl-select id="add-months" size="small" label="Months only" multiple clearable hoist max-options-visible="4">
+                            <sl-select id="stac-months" size="small" label="Months only" multiple clearable hoist max-options-visible="4">
                                 <sl-option value="1">Jan</sl-option><sl-option value="2">Feb</sl-option><sl-option value="3">Mar</sl-option><sl-option value="4">Apr</sl-option>
                                 <sl-option value="5">May</sl-option><sl-option value="6">Jun</sl-option><sl-option value="7">Jul</sl-option><sl-option value="8">Aug</sl-option>
                                 <sl-option value="9">Sep</sl-option><sl-option value="10">Oct</sl-option><sl-option value="11">Nov</sl-option><sl-option value="12">Dec</sl-option>
                             </sl-select>
                             <div class="spacer"></div>
-                            <sl-textarea id="add-cql2" size="small" rows="2" resize="auto" label="CQL2 filter (optional, CQL2-text)"
+                            <sl-textarea id="stac-cql2" size="small" rows="2" resize="auto" label="CQL2 filter (optional, CQL2-text)"
                                          placeholder="eo:cloud_cover < 20 AND platform LIKE 'sentinel-2%'"></sl-textarea>
-                            <div id="add-cql2-note" class="hint"></div>
+                            <div id="stac-cql2-note" class="hint"></div>
+                            <div class="spacer"></div>
+                            <sl-checkbox id="stac-in-map" size="small">Only items in the map view</sl-checkbox>
+                            <div class="hint">Off: the search covers the whole world, and the map then moves to what it found. On: only the part of
+                                the map between the panels. Picking reads every item in the area before it lists any, so a wide view can take minutes.</div>
+                            <div class="spacer"></div>
+                            <sl-input id="stac-max" size="small" type="number" label="Maximum items" min="1" max="1000" step="1" no-spin-buttons
+                                      help-text="Any whole number from 1 to 1000; − and + step by 200. The search stops at this many items in the chosen formats, and picks among them: more to choose from, slower to read and to score.">
+                                <sl-icon-button slot="prefix" id="stac-max-less" name="dash-lg" label="200 fewer"></sl-icon-button>
+                                <sl-icon-button slot="suffix" id="stac-max-more" name="plus-lg" label="200 more"></sl-icon-button>
+                            </sl-input>
                             <div class="spacer"></div>
                             <div class="row">
-                                <sl-button id="add-check" size="small" style="flex:none">Check</sl-button>
-                                <sl-button id="add-find" size="small" variant="primary" style="flex:none">Find items</sl-button>
-                                <sl-button id="add-cancel" size="small" style="flex:none" hidden>Cancel</sl-button>
+                                <sl-button id="stac-check" size="small" style="flex:none">Check</sl-button>
+                                <sl-button id="stac-find" size="small" variant="primary" style="flex:none">Find items</sl-button>
+                                <sl-button id="stac-cancel" size="small" style="flex:none" hidden>Cancel</sl-button>
                             </div>
-                            <pre id="add-problems" class="hint problems"></pre>
+                            <pre id="stac-problems" class="hint problems"></pre>
                         </div>
                         <div class="step" id="step-items" hidden>
                             <div class="step-title"><span class="step-n">3</span>Items</div>
-                            <div id="add-found" class="hint"></div>
+                            <div id="stac-found" class="hint"></div>
                             <div class="row" style="margin-top:4px">
-                                <sl-button id="add-all" size="small" variant="text" style="flex:none">All</sl-button>
-                                <sl-button id="add-none" size="small" variant="text" style="flex:none">None</sl-button>
-                                <span id="add-chosen" class="hint" style="text-align:right"></span>
+                                <label class="select-all" title="Select or unselect every item"><input type="checkbox" id="stac-all"> All</label>
+                                <span id="stac-chosen" class="hint" style="text-align:right"></span>
                             </div>
-                            <div id="add-items" class="item-list"></div>
+                            <div id="stac-items" class="item-list"></div>
                         </div>
                         <div class="step" id="step-show" hidden>
                             <div class="step-title"><span class="step-n">4</span>Show on map</div>
-                            <sl-select id="add-per" size="small" label="Chosen items as" value="auto" hoist>
+                            <sl-select id="stac-per" size="small" label="Chosen items as" value="auto" hoist>
                                 <sl-option value="auto">As picked (time series when picked per period)</sl-option>
                                 <sl-option value="mosaic">One mosaic</sl-option>
                                 <sl-option value="year">Time series per year</sl-option>
@@ -306,14 +337,14 @@
                                 <sl-option value="day">Time series per day</sl-option>
                                 <sl-option value="terrain">Terrain: one height mosaic (3D)</sl-option>
                             </sl-select>
-                            <div id="add-height-wrap" hidden>
+                            <div id="stac-height-wrap" hidden>
                                 <div class="spacer"></div>
-                                <sl-select id="add-height" size="small" label="Heights from" hoist
+                                <sl-select id="stac-height" size="small" label="Heights from" hoist
                                            help-text="One asset per item. Where items cover the same tile, the newest is used."></sl-select>
-                                <div id="add-terrain-note" class="hint"></div>
+                                <div id="stac-terrain-note" class="hint"></div>
                             </div>
                             <div class="spacer"></div>
-                            <sl-button id="add-show" size="small" variant="primary"><sl-icon slot="prefix" name="map"></sl-icon>Show on map</sl-button>
+                            <sl-button id="stac-show" size="small" variant="primary"><sl-icon slot="prefix" name="map"></sl-icon>Show on map</sl-button>
                         </div>
                     </div>
                 </div>

@@ -99,7 +99,7 @@ The API is built around one workflow:
 5. **Style** at creation, or later with `model.setStyle(...)`.
 
 To watch the workflow on real data, open the browser console in the studio (`npm run demo`, then `/studio.html`):
-with "Log library calls to the console" ticked in its Add a layer tab, each call it makes is logged as
+with "Log library calls to the console" ticked in its Add a layer or STAC tab, each call it makes is logged as
 copy-pasteable TypeScript under its step number, with a summary of the result and the time it took.
 
 ### From a STAC catalog
@@ -477,8 +477,8 @@ sensitive. Invalid expressions throw `ExpressionError`, synchronously, from `par
 - `catalog.collection(id)`: one collection with its queryables, data assets and JSON (at most two requests).
 - `catalog.check(selection, collection)`: problems before searching (area or period outside the collection, bands it
   lacks, filters on properties it does not describe). No requests; errors and warnings are returned, not thrown.
-- `catalog.select(selection, {signal, onProgress})`: reads the collection, checks the selection, searches (100 items
-  per page, up to `maxItems`, default 300) and picks items with `pick`: `months`, then `coverage`, then `per` or
+- `catalog.select(selection, {signal, onProgress})`: reads the collection, checks the selection, searches (1000 items
+  per page, `SELECT_PAGE_SIZE`, up to `maxItems`, default 400, `SELECT_MAX_ITEMS`) and picks items with `pick`: `months`, then `coverage`, then `per` or
   `rank`. `signal` (an `AbortSignal`) stops its requests; `onProgress` receives a `StacProgress` (`step`, `pages`,
   `scanned`, `kept`, `matched`) when the collection is read, after every page, and before picking. The result's
   `candidates` lists every item found as a `StacCandidate`: `{item, picked, reason?, coverage?, period?}`, where
@@ -678,7 +678,7 @@ if (model) map.layerTree.addChild(new RasterTileSetLayer(model, {label: "Opened"
 
 A `stac-catalog` (`search` says how: crawled, or through each collection's items endpoint), or a `stac-collection` whose root cannot be searched, is searched by the same `StacClient` (see
 section 4.8). A catalog or collection given as a `File` cannot be crawled (its relative links need its URL). The
-studio's Add a layer tab is this recipe with a user interface: a collection list, requirements with `check`, items with
+studio's STAC tab is this recipe with a user interface: a collection list, requirements with `check`, items with
 footprints on the map, then `GeoTiffTileSetModel.create({stac: {items}})`.
 
 ### Offer the styles that fit the bands
@@ -1226,6 +1226,13 @@ for one model are reused by the other.
 Yes, with `GeoTiffTileSetModel.create`: any GeoTIFF that geotiff.js reads, with georeferencing (or `reference`). A file without overviews
 is read at full resolution even when zoomed out, and a file in strips reads more per tile, so both are slower.
 `GeoTiffTileSetModel.infoFromURL` reports `isCog`. Convert large files to COGs with GDAL.
+
+How large is safe without overviews? Zoomed out, one read decodes the whole image: width × height × bands × bytes
+per sample, which `getModelInfo().zoomedOutBytes` gives. No read decodes more than `maxReadSize` (256 MiB by
+default): about 9,000 × 9,000 pixels of 8-bit RGB, 11,000 × 11,000 of one 16-bit band, 8,000 × 8,000 of one Float32
+band. A larger file still opens, but its zoomed-out tiles are shown as no data, reported as a `GeoTiffReadError`
+whose `originalError` has cause `READ_TOO_LARGE`, and it appears once zoomed in. Raising `maxReadSize` trades this
+for the risk of the browser tab running out of memory (a read needs 2 to 3 times its size at its peak).
 
 #### Is my file a COG?
 

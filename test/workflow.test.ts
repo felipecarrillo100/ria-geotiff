@@ -8,9 +8,10 @@ import {
     resolveRamp, RiaGeoTiffError, StyleError, compileStyle, type RiaGeoTiffRequest,
 } from "../src/index.js";
 import {
-    bboxesIntersect, itemFootprints, itemKey, selectionToRequest, StacClient, StacError, type StacCollectionJson, type StacItemJson,
+    bboxesIntersect, itemFootprints, itemKey, SELECT_MAX_ITEMS, SELECT_MAX_ITEMS_LIMIT, selectionToRequest, StacClient, StacError, type StacCollectionJson, type StacItemJson,
     type StacProgress,
 } from "../src/stac/index.js";
+import {checkSelection, type CollectionDetails} from "../src/stac/catalog.js";
 import {startRangeServer, tileData} from "./helpers.js";
 
 type Server = Awaited<ReturnType<typeof startRangeServer>>;
@@ -201,7 +202,16 @@ describe("item keys and footprints", () => {
 
     it("gives the search request of a selection", () => {
         expect(selectionToRequest({collection: "s2", area: [15, 45, 16, 46], datetime: "2024", maxCloud: 20, where: {platform: {eq: "a"}}, bands: ["red"]}))
-            .toEqual({collections: ["s2"], area: [15, 45, 16, 46], datetime: "2024", where: {platform: {eq: "a"}, "eo:cloud_cover": {lt: 20}}, limit: 100, maxItems: 300});
+            .toEqual({collections: ["s2"], area: [15, 45, 16, 46], datetime: "2024", where: {platform: {eq: "a"}, "eo:cloud_cover": {lt: 20}}, limit: 100, maxItems: SELECT_MAX_ITEMS});
+        expect(SELECT_MAX_ITEMS).toBe(400);
+        expect(selectionToRequest({collection: "s2", maxItems: 1000}).maxItems).toBe(1000);
+    });
+
+    it("accepts maxItems from 1 to 1000, whole numbers only", () => {
+        const details = {id: "s2", interval: [null, null], bands: [], properties: [], bandNaming: "none", queryables: [], assets: [], commonNames: [], raw: {}} as unknown as CollectionDetails;
+        const errors = (maxItems: number) => checkSelection({collection: "s2", maxItems}, details).filter((p) => p.path === "maxItems");
+        for (const ok of [1, 200, 437, SELECT_MAX_ITEMS_LIMIT]) expect(errors(ok)).toEqual([]);
+        for (const bad of [0, -5, 1001, 2.5, Number.NaN]) expect(errors(bad)[0]?.severity).toBe("error");
     });
 
     it("keeps included collections in a filtered list, without new requests", async () => {
