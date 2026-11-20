@@ -20,6 +20,21 @@ one file, several files, mosaics, STAC items or a manifest. Compared with 0.0.3,
 See the developer guide, "Migrating from 0.0.x", for the full table.
 
 ### Added
+- Band naming (evidence: the band naming spike of ria-stac (`spikes/BAND-NAMING.md`), nine real collections): names stay roles first (EO
+  common name when unique, else the asset key), which keeps styles portable across catalogs. New:
+  - Keys lose the item's id before naming (`stableAssetKey`): swisstopo's per-tile keys
+    (`swissalti3d_2019_2598-1198_0.5_2056_5728.tif`) gave every tile its own band; now the tiles of a mosaic share
+    one band per resolution (SWISSIMAGE: 6 tiles, 2 bands instead of 12).
+  - Aliases (`nameBands`, `resolveBandName`): each band also answers to its asset key, band name and common name, so a
+    style naming `B04` or `OLI_B4` finds `red`; resolving through an alias is reported. A common name several bands
+    share (`rededge`) is no alias.
+  - Each name says where it comes from (`BandNameSource`).
+  - A multiband band whose name a single-band asset already has gets the asset key as a prefix (Planetary
+    Computer's `visual` gives `visual_red`, not a second `red`).
+  - The rule is in `naming.ts`, identical in ria-stac and ria-geotiff, tested by both on the shared fixtures of real
+    items `test/fixtures/band-naming.json`.
+- STAC 1.1 band inheritance in `assetBands(asset, item?)` (fields on the asset itself, then the item), as in
+  ria-stac.
 - `maxReadSize` (MiB, default 256): no read decodes more than this. A GeoTIFF without overviews is read at full
   resolution even zoomed out, so a large one could decode all of it at once and crash the browser tab; such a read
   is now skipped, its area shown as no data and reported as a `GeoTiffReadError` whose `originalError` has the new

@@ -7,6 +7,7 @@ import {compileStyle} from "../rs/render.js";
 import type {BandStyle} from "../rs/style.js";
 import {DEFAULT_SIGNERS, resolveAsset, type AssetSigner} from "./assets.js";
 import {assetBands, bandIdentifier, isDataAsset, nameAssetBands} from "./bands.js";
+import {stableAssetKey} from "./naming.js";
 import type {StacItemJson} from "./json.js";
 
 /** Asset roles that mean class or mask values (STAC best-practice roles). */
@@ -99,14 +100,15 @@ export interface ItemBandsOptions {
 export function itemBandNames(item: StacItemJson, naming: "common-name" | "asset-key" = "common-name"): Record<string, string> {
     const named = nameItemAssets(item, naming);
     const out: Record<string, string> = {};
-    for (const [key, names] of Object.entries(named)) if (assetBands(item.assets[key]).length <= 1) out[key] = names[0];
+    for (const [key, names] of Object.entries(named)) if (assetBands(item.assets[key], item).length <= 1) out[key] = names[0];
     return out;
 }
 
 /** The names of every data asset of an item (single-band and multiband), in asset order. */
 function nameItemAssets(item: StacItemJson, naming: "common-name" | "asset-key" | undefined): Record<string, string[]> {
-    const assets = Object.keys(item.assets).filter((k) => isDataAsset(k, item.assets[k])).map((key) => ({key, bands: assetBands(item.assets[key])}));
-    return nameAssetBands(assets, naming);
+    const assets = Object.keys(item.assets).filter((k) => isDataAsset(k, item.assets[k])).map((key) => ({key, bands: assetBands(item.assets[key], item)}));
+    // Per-tile keys (swisstopo) lose the item id, so the tiles of a mosaic share band names.
+    return nameAssetBands(assets, naming, item.id);
 }
 
 /**
@@ -134,15 +136,15 @@ export function assetBandMap(item: StacItemJson, options: Omit<ItemBandsOptions,
     const named = nameItemAssets(item, options.naming);
     const rename = options.rename ?? ((b: string) => b);
     const dataKeys = Object.keys(named);
-    const multiband = (k: string) => assetBands(item.assets[k]).length > 1;
+    const multiband = (k: string) => assetBands(item.assets[k], item).length > 1;
     const keys = options.assets ?? [...dataKeys.filter((k) => !multiband(k)), ...dataKeys.filter(multiband),
         ...Object.keys(options.bandNames ?? {}).filter((k) => item.assets[k] && !(k in named))];
     const out: Record<string, string[]> = {};
     for (const key of [...new Set(keys)]) {
         const given = options.bandNames?.[key];
-        const bands = assetBands(item.assets[key] ?? {});
+        const bands = assetBands(item.assets[key] ?? {}, item);
         const names = given !== undefined ? (Array.isArray(given) ? given : [given]).map(bandIdentifier)
-            : named[key] ?? (bands.length > 1 ? nameAssetBands([{key, bands}], options.naming)[key] : [bandIdentifier(key)]);
+            : named[key] ?? (bands.length > 1 ? nameAssetBands([{key, bands}], options.naming, item.id)[key] : [bandIdentifier(stableAssetKey(key, item.id))]);
         out[key] = names.map((b) => rename(b, key));
     }
     return out;
