@@ -1,5 +1,5 @@
 {
- "description": "Band naming fixtures shared by ria-stac and ria-geotiff: real items (trimmed), with the band names, sources and aliases the naming rule must give. Recorded by spikes/record-naming-fixtures.spike.ts on 2026-11-20.",
+ "description": "Band naming fixtures shared by stac-finder and ria-geotiff: real items (trimmed), with the band names, sources and aliases the naming rule must give. Recorded by spikes/record-naming-fixtures.spike.ts on 2026-11-20.",
  "cases": [
   {
    "source": "Planetary Computer Sentinel-2",

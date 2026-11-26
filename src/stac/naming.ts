@@ -1,5 +1,5 @@
 /**
- * How the bands of STAC assets are named: one rule, the same in ria-stac and ria-geotiff (this file is identical in
+ * How the bands of STAC assets are named: one rule, the same in stac-finder and ria-geotiff (this file is identical in
  * both, and both run the shared fixtures of `test/fixtures/band-naming.json`).
  *
  * Names are roles first: an asset's EO common name (`red`, `nir`) when no other asset of the list has it, else its
@@ -12,7 +12,7 @@
  *   names `B04` (Planetary Computer) or `OLI_B4` (Landsat) finds the band named `red`. An alias never replaces a
  *   name; resolving through one is reported (see {@link resolveBandName}).
  *
- * Evidence: the band naming spike of ria-stac (`spikes/BAND-NAMING.md`), on nine real collections.
+ * Evidence: the band naming spike of stac-finder (`spikes/BAND-NAMING.md`), on nine real collections.
  */
 import type {BandDescriptor} from "./bands.js";
 
