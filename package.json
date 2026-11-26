@@ -73,12 +73,12 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/felipecarrillo100/geotifftilesetmodel.git"
+    "url": "git+https://github.com/felipecarrillo100/ria-geotiff.git"
   },
   "bugs": {
-    "url": "https://github.com/felipecarrillo100/geotifftilesetmodel/issues"
+    "url": "https://github.com/felipecarrillo100/ria-geotiff/issues"
   },
-  "homepage": "https://github.com/felipecarrillo100/geotifftilesetmodel#readme",
+  "homepage": "https://github.com/felipecarrillo100/ria-geotiff#readme",
   "engines": {
     "node": ">=18"
   },
