@@ -126,6 +126,8 @@ const ENDPOINTS: { group: string; label: string; url: string }[] = [
     {group: "STAC APIs", label: "Microsoft Planetary Computer", url: "https://planetarycomputer.microsoft.com/api/stac/v1"},
     {group: "STAC APIs", label: "INPE Brazil Data Cube (files through the dev relay)", url: "https://data.inpe.br/bdc/stac/v1"},
     {group: "STAC APIs", label: "swisstopo", url: "https://data.geo.admin.ch/api/stac/v1"},
+    // The trailing slash matters: without it the server answers with a redirect that has no CORS header.
+    {group: "STAC APIs", label: "Natural Resources Canada (CCMEO datacube)", url: "https://datacube.services.geo.ca/stac/api/"},
     {group: "STAC APIs", label: "Copernicus Data Space Ecosystem (CQL2)", url: "https://stac.dataspace.copernicus.eu/v1"},
     {group: "STAC APIs", label: "eoAPI demo, pgstac (CQL2)", url: "https://stac.eoapi.dev"},
     {group: "STAC APIs", label: "Collection of an API: Earth Search Sentinel-2 L2A", url: "https://earth-search.aws.element84.com/v1/collections/sentinel-2-c1-l2a"},

@@ -6,7 +6,7 @@ import type SlSelect from "@shoelace-style/shoelace/dist/components/select/selec
 import type {WebGLMap} from "@luciad/ria/view/WebGLMap.js";
 import {autoStyle, GeoTiffTileSetModel, RiaGeoTiffError, type IdentifiedSource} from "ria-geotiff";
 import type {Bbox, StacItemJson} from "ria-geotiff/stac";
-import {referenceWkt} from "../references.js";
+import {referenceFromStacWkt, referenceWkt} from "../references.js";
 import {code, logRequest, trace} from "./trace.js";
 import type {Scene} from "./scenes.js";
 
@@ -82,10 +82,27 @@ export function identityLine(found: IdentifiedSource, cog?: string): { text: str
 /** GeoTiffTileSetModel.create, logged (step 3). */
 export function create(given: Parameters<typeof GeoTiffTileSetModel.create>[0]): Promise<GeoTiffTileSetModel> {
     // resolveReference: definitions of references LuciadRIA does not ship (UTM zones of satellite data, LV95).
-    const options = {...given, resolveReference: referenceWkt, onRequest: logRequest};
-    return trace("3 Create", `const model = await GeoTiffTileSetModel.create(${code(options)})`, () => GeoTiffTileSetModel.create(options),
-        (m) => ({bands: m.getBandNames(), source: m.getSource().kind, periods: m.getSource().periods, reference: m.reference.identifier,
-            dataType: m.dataType, style: m.getStyle()}));
+    // reference: STAC items that give their projection only as WKT (proj:wkt2, no EPSG code), parsed by LuciadRIA.
+    // Only items given as JSON (not as URLs to fetch) can be read here.
+    const items = given.stac && "items" in given.stac ? given.stac.items : undefined;
+    const json = items?.every((i): i is StacItemJson => typeof i === "object") ? items : undefined;
+    const found = json && !given.reference ? referenceFromStacWkt(json) : undefined;
+    const fromWkt = found && "reference" in found ? found : undefined;
+    // WKT the items give but that cannot be used: said in the error, which otherwise only says "no EPSG code".
+    const problem = found && "problem" in found ? found.problem : undefined;
+    if (problem) console.warn(`[studio] ${problem}`);
+    const options = {...given, ...(fromWkt ? {reference: fromWkt.reference} : {}), resolveReference: referenceWkt, onRequest: logRequest};
+    const shown = code({...options, reference: undefined}).replace(/}$/, fromWkt
+        ? `, reference: getReference(${JSON.stringify(fromWkt.identifier)}) /* parsed from proj:wkt2 and registered */}` : given.reference ? ", reference: /* CoordinateReference */}" : "}");
+    return trace("3 Create", `const model = await GeoTiffTileSetModel.create(${shown})`, async () => {
+        try {
+            return await GeoTiffTileSetModel.create(options);
+        } catch (e) {
+            if (!problem) throw e;
+            throw new Error(`${problem}\n\n${describeError(e)}`, {cause: e});
+        }
+    }, (m) => ({bands: m.getBandNames(), source: m.getSource().kind, periods: m.getSource().periods, reference: m.reference.identifier,
+        dataType: m.dataType, style: m.getStyle()}));
 }
 
 /** Adds a scene to the Gallery's list and to the map, as the current layer. */
