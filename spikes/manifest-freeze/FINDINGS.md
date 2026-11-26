@@ -37,8 +37,38 @@ What would be hard to change once the style format is frozen.
 - Division by zero and 0/0 give NaN (missing data), and NaN is false in `where` and the logical operators.
 - `1 < x < 3` is `(1 < x) < 3`, as in C and JavaScript: legal but surprising; document it.
 
-## Spike 2: stretch determinism
+## Spike 2: stretch determinism (`stretch.spike.ts`, results in `stretch-results.md`)
 
-Not run yet. To measure: how far percentile 2–98 and stddev ranges drift with `statisticsSize`, the overview read
-and the area; and the 256-bin histogram error when the range has outliers (Sentinel-2 saturation at 65535 makes a
-bin about 256 units wide).
+Measured on real COGs: Earth Search Sentinel-2 red (10980 × 10980, reflectance) and a Copernicus DEM 30 m tile
+(3600 × 3600). Each range was computed with `statisticsSize` from 64 to 2048 points, and on a quarter of the
+extent, against a reference of 4096 points over the whole file. The drift is the largest change of either end of
+the range, as a percentage of the reference range. The Landsat asset of the run had no https href and was left out.
+
+| Stretch | Sentinel-2 red, 512 points | Sentinel-2 red, 2048 points | Sentinel-2 red, other area | DEM, 512 points | DEM, other area |
+|---|---|---|---|---|---|
+| percentile 2–98 | 17 % | 4 % | **524 %** | 0.3 % | 13 % |
+| percentile 0.5–99.5 | 19 % | 5 % | 405 % | 0.3 % | 13 % |
+| stddev 2 | 12 % | 3 % | 526 % | 0.1 % | 20 % |
+| minmax | 63 % | 41 % | 2 % | 3.5 % | 14 % |
+
+**What it means**
+
+1. **A saved statistics-based stretch is not reproducible from the rule alone.**
+   - On imagery the range moves by up to 17 % with the default sample size (512). Smaller samples read coarser
+     overviews, whose averaged pixels have another distribution. Across another area it moves by a factor of five.
+   - Smooth data (the DEM) is stable to under 1 % for the same area, but still 13–20 % across areas.
+2. **The histogram is not the problem.** At 256 bins a bin is 2.4 % of the range on Sentinel-2 (its maximum is a
+   bright outlier) and 0.6 % on the DEM: smaller than the drift from sampling.
+3. **minmax is unusable as a saved stretch on imagery:** one outlier sets it (41–81 % drift).
+
+**Decision for the style format**
+
+- A style keeps the rule (`{type: "percentile", low: 2, high: 98}`), and the writer also stores the range it
+  resolved to and where, as `resolved: {min, max, area, statisticsSize}`.
+- On reading, a style with `resolved` draws exactly that range by default: the same look on every machine and in
+  every release. The application can ask to recompute (for a view-adapted stretch), as QGIS does with its saved
+  min/max and its "accuracy" and "extent" settings.
+- A style without `resolved` (written by hand) is computed on open. The spec says the result is an estimate, with
+  the sampling rule written down.
+- Golden tests of statistics-based stretches compare `resolved` values exactly, and computed ones with a tolerance:
+  1 % for smooth data. Imagery is compared only on the same sample size and area.

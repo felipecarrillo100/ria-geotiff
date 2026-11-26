@@ -15,3 +15,4 @@ CLAUDE.local.md
 demo/dist/
 # Generated API reference pages (inserted into docs/developer-guide.md)
 build/
+spikes/**/*.log
