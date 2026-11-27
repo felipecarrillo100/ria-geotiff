@@ -231,9 +231,9 @@ The fixtures are generated with `test/fixtures/make-fixtures.py` (GDAL Python bi
 `devDependency` for building and testing only; `npm run check:no-ria` (part of `verify` and `prepublishOnly`) fails
 if any of its code ends up in `lib/`.
 
-**The library depends on no catalog library.** `npm run check:no-stac` (part of `verify`) fails if `src/` or `lib/`
-imports one. `stac-finder` is a `devDependency` only, for the test that runs STAC items through `cogSources` into a
-model (`test/handoff.test.ts`); it is installed from `vendor/` until it is on npm. The code in this README, the
+**The library depends on no catalog library.** `npm run check:no-stac` (part of `verify`) fails if `src/`, `lib/`
+or `test/` imports one. `stac-finder` is a `devDependency` for one thing only: the STAC demo (`demo/stac.html`). It
+is installed from `vendor/` until it is on npm. The code in this README, the
 developer guide and the manifest specification is type-checked by `test/docs.test.ts`.
 
 ## License

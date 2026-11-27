@@ -51,8 +51,9 @@ of files and never knows where the list came from. Use any catalog library, or y
 - **`identifySource`** reports JSON that is not a manifest as `{kind: "json", document}`, untouched, for the
   application to hand to the code that knows it. The `stac-*` kinds are gone.
 - **One optional way to build the list:** `cogSources(items)` of [`stac-finder`](https://github.com/felipecarrillo100/stac-finder)
-  (`stac-finder/cog`) turns STAC items into `sources`. It is not a dependency: `npm run check:no-stac` fails the
-  build if the library ever imports a catalog library. `test/handoff.test.ts` runs items → sources → model.
+  (`stac-finder/cog`) turns STAC items into `sources`. It is not a dependency, and only the STAC demo uses it:
+  `npm run check:no-stac` fails the build if the library or its tests ever import a catalog library.
+  `test/handoff.test.ts` runs items → sources → model with a source list written by hand.
 - **`create` with lazy sources:** the default style is made of the bands opened at once; a style given to `create`
   that reads bands of lazy sources opens them.
 - **Fixed:** a band whose files are all lazy by area (`lazy` with `extent`) had no statistics ("Unknown band") and
