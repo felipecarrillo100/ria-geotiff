@@ -1,7 +1,7 @@
 # The ria-geotiff manifest (version 1)
 
-A manifest is the options of `GeoTiffTileSetModel.create()` saved as a JSON file, so a dataset (its files, band
-names, data type and styles) can be shared, versioned and opened by an application in one call:
+A manifest is the options of `GeoTiffTileSetModel.create()` saved as a JSON file, so a dataset (its files, their bands,
+the data type and styles) can be shared, versioned and opened by an application in one call:
 
 ```ts
 import {RasterTileSetLayer} from "@luciad/ria/view/tileset/RasterTileSetLayer.js";
@@ -44,9 +44,8 @@ errors too, so typos are reported rather than ignored.
 | `version` | `1` | Required. Format version. |
 | `$schema` | string | Optional. URL of the JSON Schema, for editors. |
 | `title`, `description`, `attribution` | string | Optional, for user interfaces. |
-| `sources` | array of sources | The GeoTIFFs (or `stac`, not both). The same band name in several sources is a mosaic. |
-| `stac` | object | STAC items, or a STAC selection, that give the GeoTIFFs when the manifest is opened (or `sources`). |
-| `bands` | object | Optional. Band names by location, as the `bands` option: `{"red": "f1_b3", "nir": "f2_b1"}`. |
+| `sources` | array of sources | Required. The GeoTIFFs, each with what is known about it. The same band name in several sources is a mosaic; sources with different `period`s are a time series. |
+| `period` | string | Optional. The period shown first, for a time series; default the last one. |
 | `dataType` | `"image"` or `"elevation"` | Optional. Default `"image"`; `"elevation"` opens terrain (then no `style`). |
 | `reference` | string | Optional. The model reference as a LuciadRIA identifier (`"EPSG:32633"`, `"CRS:1"` for pixel coordinates), as the `reference` option; default the files' own. |
 | `elevation` | object | Optional. `height` (a band or an expression), `tileSize`, `noDataHeight`, as the `elevation` option. |
@@ -55,74 +54,49 @@ errors too, so typos are reported rather than ignored.
 | `tileSize`, `cacheSize`, `byteCacheSize`, `statisticsSize`, `decodedBlocks`, `credentials` | | Model options, as in `GeoTiffTileSetModel.create()` (`tileSize`: an integer from 16 to 4096). |
 
 `requestHeaders` and `requestParameters` are **never** part of a manifest: they hold secrets, which are passed when
-opening (`GeoTiffTileSetModel.create({manifest, requestHeaders})`). They are sent to the manifest's own server and to the files it lists
-on that server, never to files on other servers. `credentials` (a mode, not a secret) may be in a manifest.
+opening (`GeoTiffTileSetModel.create({manifest, requestHeaders})`). They are sent to the manifest's own server and
+to the files it lists on that server, never to files on other servers. `credentials` (a mode, not a secret) may be
+in a manifest.
 
-### Inputs
+### Sources
 
-Each input is a `GeoTiffSource` in JSON:
+Each source is a `GeoTiffSource` in JSON: one file, and what is known about it.
 
 | Field | Type | Meaning |
 |---|---|---|
 | `url` | string | Required. URL of the GeoTIFF, absolute or **relative to the manifest**. |
-| `bands` | string, or list of strings and nulls | Band names: one name, or names in file order (`null` skips a band). Default: GDAL band descriptions, else `b1`…`bN`. |
+| `bands` | list of names or band descriptions | The bands of the file, in file order. Default: GDAL band descriptions, else `b1`…`bN`. A band that is not listed does not exist in the model. |
+| `period` | string | The period the file belongs to (`"2024"`, `"2024-07"`): letters, digits, `-` and `_`. |
 | `scale`, `offset` | number | `value = raw × scale + offset`. Default: the file's GDAL tags. |
 | `nodata` | number, `"nan"` or `null` | Raw value meaning no data. Default: the file's GDAL_NODATA. |
 | `resampling` | `"nearest"` or `"bilinear"` | Default bilinear; nearest for classes and bit masks. |
-| `sign` | `"planetary-computer"` | Sign the URL with a Planetary Computer SAS token (renewed automatically). |
+| `crsName` | string | The file's coordinate reference (`"EPSG:2056"`), used when the file declares none. |
+| `lazy` | boolean | Open the file only when a style reads its bands (and, with `extent`, when the map shows its area). Needs `bands`. |
+| `extent` | `[minX, minY, maxX, maxY]` | Where the file's data is, in the model's reference: for a lazy source. |
+| `resolution` | number or `[x, y]` | The size of one pixel, in units of the reference: for a lazy source with an extent. |
+| `access` | `"none"` | The credentials, headers and parameters given when opening are never sent to this URL. |
+| `sign` | string | The `id` of the signer that signs the URL: one of the `signers` given when the manifest is opened. |
 
-JSON cannot hold functions or NaN, so two values have JSON stand-ins: `"sign": "planetary-computer"` for a signing
-function, and `"nodata": "nan"` for NaN. Applications needing other signing pass a `resolve` hook to `GeoTiffTileSetModel.create`.
+A band description, where a name is not enough:
 
-Name bands one way: per input (`bands` inside sources), or by location at the top level (`bands`). With top-level
-`bands`, only the bands named there exist in the model.
+| Field | Type | Meaning |
+|---|---|---|
+| `name` | string | Required. The band's identity, used in styles and expressions: letters, digits and `_`, not starting with a digit. |
+| `band` | integer | Which band of the file, from 1. Default: its place in the list. |
+| `role` | string | What the band means (`"red"`, `"nir"`): a style may use it in place of the name. One band per role. |
+| `aliases` | list of strings | Other names that find the band. |
+| `title`, `unit`, `dataType` | string | For user interfaces: a title, the unit of the values, the type of the raw values. |
+| `wavelength` | number | The centre wavelength, in micrometres. |
+| `scale`, `offset` | number | For this band, instead of the source's. |
+| `statistics` | object | `minimum`, `maximum`, and optionally `mean`, `stddev`, `histogram` (`min`, `max`, `counts`) of the raw values: the first stretch is made from them without reading pixels. |
 
-### A STAC source
+JSON cannot hold functions or NaN, so two values have JSON stand-ins: `"sign": "<signer id>"` for a signing
+function (the application passes the signer itself in `signers` when it opens the manifest), and `"nodata": "nan"`
+for NaN. Applications that map URLs themselves pass a `resolve` hook to `GeoTiffTileSetModel.create`.
 
-Either STAC items by URL (absolute, or relative to the manifest):
-
-```json
-{"type": "ria-geotiff/stack", "version": 1,
- "stac": {"items": ["items/S2B_23KPT_20240715.json", "items/S2B_23KQT_20240715.json"], "per": "day"},
- "style": {"render": {"type": "rgb", "red": "red", "green": "green", "blue": "blue", "stretch": [0, 0.3]}}}
-```
-
-or a catalog and a selection, searched when the manifest is opened:
-
-```json
-{
-  "type": "ria-geotiff/stack", "version": 1,
-  "title": "Vale Águas Claras mine, one Sentinel-2 scene per year",
-  "stac": {
-    "catalog": "https://earth-search.aws.element84.com/v1",
-    "collection": "sentinel-2-c1-l2a",
-    "area": [-43.927, -19.99, -43.861, -19.946],
-    "datetime": ["2018", null],
-    "maxCloud": 3,
-    "bands": ["red", "green", "blue", "nir", "swir16"],
-    "pick": {"coverage": "full", "months": [6, 7, 8, 9], "per": "year"}
-  }
-}
-```
-
-| Field | Meaning |
-|---|---|
-| `items` | URLs of STAC items (instead of `catalog`). |
-| `per` | With `items`: the period that groups them, default `day`. Items of one period are a mosaic; several periods a time series. Band names get the period label with `-` replaced by `_`: `red_2024`, `red_2024_07`, `red_2024_Q3`. |
-| `assets`, `naming`, `bandNames`, `resampling` | Which assets, how bands are named, resampling per asset. |
-| `catalog`, `collection` | The STAC API and the collection (instead of `items`). |
-| `area` | `[west, south, east, north]` or a GeoJSON (Multi)Polygon, in longitude/latitude. |
-| `datetime` | `"2024"`, `"2024-06"`, an interval `"2018/2026"`, or `[start, end]` with `null` for an open end. |
-| `where`, `maxCloud` | Property filters (`{"eo:cloud_cover": {"lt": 5}}`); `maxCloud` is the cloud-cover shorthand. |
-| `bands` | Band roles you need (`["red", "nir"]`): checked against the collection before searching, and opened besides those the style reads. In a time series give the names without the period (`"nir"` opens `nir_2024`, `nir_2024_07`, …, for any `per`). |
-| `pick.coverage` | `"full"` (default with an area): items whose footprint contains the whole area; opening fails when there is none. `"best"`: the fewest items that cover it (a mosaic, in one coordinate reference as with `pick.per`). Ignored without an area. |
-| `pick.rank` | `"least-cloud"` (default, then newest), `"newest"`, `"oldest"`, or `{"closestTo": "07-15"}` (a day of the year, or a date). |
-| `pick.per` | The best item per `day`, `solar-day` (the local day at each item's centre longitude), `week` (ISO 8601), `month`, `quarter` or `year`, in UTC: a time series. Only the items of one coordinate reference are used: the one covering most of the area, then the one with most items. |
-| `pick.months` | Keep items of these months only (1–12, UTC): a season. |
-| `maxItems` | Search budget, default 400 items (`SELECT_MAX_ITEMS`), fetched up to 1000 per page. |
-
-Before searching, the selection is checked against the collection (extent, period, bands, described properties);
-errors stop with a list of problems. Model options of the manifest (`tileSize`, `bands`, …) apply to STAC sources too.
+A manifest lists files. It does not hold a search: an application that finds its data in a catalog searches there,
+and saves the model it opened (`toManifest`). A manifest of an earlier version with a `stac` block is refused with
+the problem code `manifest.stac-unsupported`.
 
 ## Examples
 
@@ -141,13 +115,32 @@ A 4-band file, NDVI with a second style:
 }
 ```
 
-Separate files next to the manifest, named by location:
+Separate files next to the manifest: bands with roles, one of them opened only when a style asks for it:
 
 ```json
 {
   "type": "ria-geotiff/stack", "version": 1,
-  "sources": [{"url": "rgb.tif"}, {"url": "nir.tif"}],
-  "bands": {"red": "f1_b1", "green": "f1_b2", "blue": "f1_b3", "nir": "f2_b1"}
+  "sources": [
+    {"url": "B04.tif", "bands": [{"name": "B04", "role": "red", "scale": 0.0001}]},
+    {"url": "B03.tif", "bands": [{"name": "B03", "role": "green", "scale": 0.0001}]},
+    {"url": "B02.tif", "bands": [{"name": "B02", "role": "blue", "scale": 0.0001}]},
+    {"url": "B08.tif", "bands": [{"name": "B08", "role": "nir", "scale": 0.0001}], "lazy": true}
+  ],
+  "style": {"render": {"type": "rgb", "red": "red", "green": "green", "blue": "blue", "stretch": [0, 0.3]}}
+}
+```
+
+A time series, two years of one band, opening on the first:
+
+```json
+{
+  "type": "ria-geotiff/stack", "version": 1,
+  "period": "2018",
+  "sources": [
+    {"url": "ndvi-2018.tif", "bands": ["ndvi"], "period": "2018"},
+    {"url": "ndvi-2024.tif", "bands": ["ndvi"], "period": "2024", "lazy": true}
+  ],
+  "style": {"render": {"type": "pseudocolor", "band": "ndvi", "stretch": [-0.2, 0.9]}}
 }
 ```
 
@@ -156,10 +149,11 @@ Separate files next to the manifest, named by location:
 - `GeoTiffTileSetModel.create({manifest, ...})`: a URL, File/Blob, JSON string or object → a model. Options next to
   it override the manifest's; `base` (for relative URLs when the manifest is not opened from a URL) and `resolve(url)`
   (map URLs yourself: local files, a proxy) apply to manifests only. `model.getSource().manifest` is the manifest.
-- `readManifest(source, httpOptions?)`, `validateManifest(json)` (problems with JSON paths).
-- `toManifest(model, {title, styles})`: the manifest of a model opened from URLs (to save a session), with `nodata`,
-  `sign`, `tileSize`, `reference` (when the model was opened with one) and, for terrain, `dataType` and `elevation`;
-  never headers or parameters. Also not written: `credentials`, `cacheSize`, `byteCacheSize`, `statisticsSize`,
-  `decodedBlocks`, function options (custom signers,
-  `rewriteUrl`, `resolve`, `access`). A STAC source is written as its asset sources. It throws an `Error` for sources
-  opened from a `File` or `ArrayBuffer`, and for styles with functions.
+- `readManifest(source, httpOptions?)`, `validateManifest(json)` (problems with a code and a JSON path).
+- `toManifest(model, {title, styles})`: the manifest of a model opened from URLs (to save a session): every source
+  in its order, opened or not, with its bands as described, `period`, `nodata`, `crsName`, `lazy`, `extent`,
+  `resolution`, `access: "none"` and `sign` (a signer's id); `tileSize`, the period shown, `reference` (when the
+  model was opened with one) and, for terrain, `dataType` and `elevation`; never headers or parameters. Also not
+  written: `credentials`, `cacheSize`, `byteCacheSize`, `statisticsSize`, `decodedBlocks`, function options
+  (`signers`, `sign` functions, `rewriteUrl`, `resolve`, `access` hooks). It throws an `Error` for sources opened
+  from a `File` or `ArrayBuffer`, and for styles with functions.

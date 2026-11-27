@@ -5,6 +5,19 @@
 The versions before 1.0.0 are for fine-tuning: the API may still change from one 0.x version to the next, and each
 change is listed here. The published 0.0.x versions are the earlier, different API.
 
+### Documentation for the new API (2026-11-27)
+
+- **Developer guide** rewritten around what a developer does: a quick start that grows one option at a time (one
+  file, named bands and a style, several files, terrain, time, a manifest), then sources (every field, lazy
+  sources), bands (name, role, alias, description), time series, manifests, recipes (protected storage, signed
+  URLs, a slider), errors with their codes, performance and troubleshooting. The STAC client chapters are gone.
+- **A closing, optional chapter, "Working with STAC catalogs"**: building the list of sources by hand from a STAC
+  item, with any STAC library, or with `stac-finder` (`cogSources`), which ria-geotiff does not depend on.
+- **README** and **manifest specification** (`docs/manifest.md`) follow: band descriptions, `period`, `lazy`,
+  `extent`, `access`, `sign` by id; no STAC block.
+- **`test/docs.test.ts`**: every TypeScript snippet of the README, the guide and the manifest specification is
+  type-checked against the sources, and every manifest example is validated, so the code a developer copies works.
+
 ### The model opens files; finding them is the application's choice (2026-11-27)
 
 Breaking, before the first release of this API. The library no longer contains a STAC client: a model opens a list

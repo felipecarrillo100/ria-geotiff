@@ -1,5 +1,5 @@
 /**
- * Regression tests of the code issues found by the documentation reviews (docs/review-findings.md, "Possible code
+ * Regression tests of the code issues found by the documentation reviews (docs/history/review-findings.md, "Possible code
  * issues"). Each test failed before its fix.
  */
 import {afterAll, afterEach, beforeAll, describe, expect, it, vi} from "vitest";

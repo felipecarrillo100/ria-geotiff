@@ -4,19 +4,25 @@ Cloud Optimized GeoTIFF (COG) support for [LuciadRIA](https://www.luciad.com/): 
 `GeoTiffTileSetModel`, that streams COGs straight from where they are published with HTTP range requests, and shows
 them as **imagery** styled with band math in the browser, or uses them as **terrain**.
 
-- **One factory**, `GeoTiffTileSetModel.create(options)`, for one file (`url`, `file`), several files as bands or
-  as a mosaic (`sources`), STAC items (`stac`) and manifests (`manifest`).
-- **Styles** as JSON: composites, indices from expressions (`(nir - red) / (nir + red)`), colour ramps, class tables,
-  masks, statistics-based stretches. Restyling costs no requests.
+- **One factory**, `GeoTiffTileSetModel.create(options)`, for one file (`url`, `file`), a list of files (`sources`:
+  bands in separate files, the tiles of a mosaic, the same bands over time) and manifests (`manifest`).
+- **Bands described once**: a name, and optionally a role (`red`, `nir`), aliases, a title, unit, scale and offset,
+  statistics. A style written by meaning, `(nir - red) / (nir + red)`, works whatever the bands are called.
+- **Styles** as JSON: composites, indices from expressions, colour ramps, class tables, masks, statistics-based
+  stretches. Restyling costs no requests.
 - **Terrain** (`dataType: RasterDataType.ELEVATION`) in the tile layout LuciadFusion uses for its elevation.
-- **STAC**: `StacClient` finds collections, checks a selection and picks items, on real servers that differ a lot.
-- **One box for any URL**: `identifySource(url)` tells a COG, a manifest, a STAC item, collection, static catalog or
-  API apart with one range request (`probeCog` says whether a GeoTIFF is cloud optimized); `StacClient` also crawls
-  static catalogs.
+- **Time series**: a `period` on each source, `setPeriod` for a slider, `withPeriod` for a swipe of two dates.
+- **Only what is needed is opened**: `lazy` sources wait for a style to read their bands, or for the map to reach
+  their area, so a model of hundreds of files starts with a few requests.
+- **One box for any URL**: `identifySource(url)` tells a COG, a manifest or other JSON apart with one range
+  request; `probeCog` says whether a GeoTIFF is cloud optimized.
+
+A model opens a list of files and does not care where the list came from: write it by hand, save it as a manifest,
+or build it from a catalog with the library of your choice ([From a catalog](#from-a-catalog)).
 
 LuciadRIA is **not** included: it is a peer dependency, the application provides it.
 
-**Documentation:** the [developer guide](docs/developer-guide.md) (the five-step quick start, concepts, recipes,
+**Documentation:** the [developer guide](docs/developer-guide.md) (quick start, concepts, recipes, errors,
 troubleshooting), the API reference site (`npm run docs`, then open `build/docs/index.html`) and the
 [manifest specification](docs/manifest.md).
 
@@ -24,8 +30,7 @@ troubleshooting), the API reference site (`npm run docs`, then open `build/docs/
 
 - LuciadRIA 2024.1 or later (peer dependency; built and tested with 2026.1.2).
 - An ES module bundler (Vite, webpack, ...) or TypeScript.
-- Dependencies installed with it: [`geotiff`](https://www.npmjs.com/package/geotiff) and, for STAC filters evaluated in
-  the browser, [`ogc-cql2`](https://www.npmjs.com/package/ogc-cql2).
+- One dependency installed with it: [`geotiff`](https://www.npmjs.com/package/geotiff).
 
 ## Install
 
@@ -53,23 +58,42 @@ cross-origin URLs the server must allow CORS (`Access-Control-Allow-Origin`, and
 ### Bands and styles
 
 ```ts
+import {ramp} from "ria-geotiff/ramps";   // optional ready-made colour ramps
+
 const redUrl = ..., nirUrl = ...;        // single-band COGs
 const model = await GeoTiffTileSetModel.create({
-  sources: [{url: redUrl, bands: "red"}, {url: nirUrl, bands: "nir"}],
-  style: {render: {type: "pseudocolor", expression: "(nir - red) / (nir + red)", stretch: [-0.2, 0.9],
-           colorMap: ramp("rdylgn")}},   // ramp from "ria-geotiff/ramps" (optional ready-made data)
+  sources: [{url: redUrl, bands: ["red"]}, {url: nirUrl, bands: ["nir"]}],
+  style: {render: {type: "pseudocolor", expression: "(nir - red) / (nir + red)", stretch: [-0.2, 0.9], colorMap: ramp("rdylgn")}},
 });
 map.layerTree.addChild(new RasterTileSetLayer(model, {label: "NDVI"}));
 await model.setStyle({render: {type: "rgb", red: "nir", green: "red", blue: "red"}});   // no new requests
 ```
 
-- Band names are set once: per input (`bands: ["red", "green", "blue", "nir"]`), or by 1-based location
-  (`bands: {red: "f1_b3", nir: "f2_b1"}`). Without names: GDAL band descriptions, else `b1`…`bN`.
+- Bands are named once, per file, in file order: `bands: ["red", "green", "blue", "nir"]`. Without names: the
+  file's GDAL band descriptions, else `b1`…`bN`.
+- A band can say more: `{name: "B04", role: "red", title: "Band 4 - Red", scale: 0.0001, offset: -0.1}`. A style
+  finds a band by its name, an alias or its role; `model.describeBands()` lists them for a band table.
 - Renders: `rgb`, `pseudocolor` (`band` or `expression` through a ramp or class table), `custom` (your own paint).
 - Stretches: `[min, max]`, `{type: "percentile", low, high}` (default 2–98), `{type: "stddev", n}`, `{type: "minmax"}`.
 - Masks: `{band, values}`, `{band, bits}`, `{band, range}`, `{expression}`, with `invert`.
 - Expressions are parsed by a fixed grammar, never evaluated as JavaScript: user-typed expressions are safe.
 - `withStyle(style)` makes a twin with another style sharing files and caches (swipe comparisons).
+
+### Time series
+
+```ts
+const january = ..., february = ...;     // the same band, a month apart
+const series = await GeoTiffTileSetModel.create({sources: [
+  {url: january, bands: ["temperature"], period: "2024-01"},
+  {url: february, bands: ["temperature"], period: "2024-02"},
+]});
+map.layerTree.addChild(new RasterTileSetLayer(series, {label: "Temperature"}));
+series.getPeriods();                     // ["2024-01", "2024-02"]: the steps of a slider
+await series.setPeriod("2024-01");       // the style stays; "temperature" now means January
+```
+
+`withPeriod(p)` gives a twin on another period for a swipe; an expression may compare periods itself
+(`nir@2024 - nir@2018`).
 
 ### Terrain and mosaics
 
@@ -106,49 +130,65 @@ mosaic model. `model.asElevation()` and `terrain.withStyle(style)` make twins th
 To turn any elevation file into a suitable COG, use [`scripts/elevation-to-cog.sh`](scripts/elevation-to-cog.sh)
 (GDAL): a single Float32 band with nodata, optional reprojection, 256 x 256 tiles, DEFLATE and averaged overviews.
 
-### Finding data with STAC
+### Many files: open only what is needed
 
 ```ts
-import {StacClient} from "ria-geotiff/stac";
-
-const catalogUrl = ...;    // the STAC API URL the user entered
-const area = ...;          // [west, south, east, north] the user drew
-const catalog = await StacClient.connect(catalogUrl);
-const collections = await catalog.collections({area});            // 1. capabilities
-const id = ...;                                                   // the collection the user picked
-const collection = await catalog.collection(id);                  // interval, bands, queryables
-const selection = {collection: id, area, datetime: "2024", maxCloud: 10};
-const problems = catalog.check(selection, collection);            // 2. choose: [] when it fits
-const found = await catalog.select({...selection, pick: {per: "month"}});
-const model = await GeoTiffTileSetModel.create({stac: {items: found.items, per: "month"}});   // 3. model
-map.layerTree.addChild(new RasterTileSetLayer(model, {label: id}));                         // 4. layer
-model.getSource().periods;   // ["2024-01", ...]: bands red_2024_01, ... for a time slider
+const model = await GeoTiffTileSetModel.create({sources: [
+  {url: redUrl, bands: ["red"]},
+  {url: nirUrl, bands: ["nir"], lazy: true},   // opened when a style first reads nir
+]});
 ```
 
-Items of one period are a mosaic, several periods a time series; the model has every band of the items, and opens an
-asset when a style first reads it. The
-client compiles each search for the server (CQL2-JSON, CQL2-text, Query extension or a client-side filter), verifies
-the first page and falls back when a filter was ignored; `plan.degradations` says what it did. Planetary Computer
-assets are signed automatically.
+A `lazy` source gives the model its bands without being opened. With an `extent` it is also opened only when the
+map needs data there: the way to make a mosaic of hundreds of tiles that starts at once.
+
+### Saved as JSON
+
+```ts
+import {toManifest} from "ria-geotiff";
+
+const json = JSON.stringify(toManifest(model, {title: "My analysis"}));   // sources, bands, style: no secrets
+const again = await GeoTiffTileSetModel.create({manifest: JSON.parse(json)});
+```
+
+### From a catalog
+
+ria-geotiff has no catalog client, on purpose: it opens a list of files, and where the list comes from is your
+choice. A STAC item is JSON, so a few lines are often enough:
+
+```ts
+const itemUrl = ...;                     // URL of a STAC item
+const item = await (await fetch(itemUrl)).json();
+const scene = await GeoTiffTileSetModel.create({sources: [
+  {url: item.assets.B04.href, bands: [{name: "B04", role: "red"}], access: "none"},
+  {url: item.assets.B08.href, bands: [{name: "B08", role: "nir"}], access: "none"},
+]});
+```
+
+Any STAC library can do the searching. One option, by the same author and entirely separate (ria-geotiff does not
+depend on it), is [`stac-finder`](https://github.com/felipecarrillo100/stac-finder): its `cogSources(items)` builds
+the list with band roles, lazy sources, periods and signing filled in from the catalog. See the guide,
+[Working with STAC catalogs](docs/developer-guide.md#13-working-with-stac-catalogs-optional).
 
 ### Coordinate references and errors
 
-The model uses the EPSG code in the GeoTIFF, else the input's `crsName` (STAC sources take it from `proj:code` /
-`proj:epsg`, for files with a user-defined projection), else a `.prj` file next to it; `options.reference` overrides
-them all. When LuciadRIA
-does not know the code, `GeoTiffTileSetModel.create` rejects with a `GeoTiffModelError` whose `cause` is `"UnknownIdentifier"` and whose
+The model uses the EPSG code in the GeoTIFF, else the source's `crsName` (for files with a user-defined projection),
+else a `.prj` file next to it; `options.reference` overrides them all. When LuciadRIA does not know the code,
+`GeoTiffTileSetModel.create` rejects with a `GeoTiffModelError` whose `cause` is `"UnknownIdentifier"` and whose
 `identifier` is the code: register its definition with `addReference(parseWellKnownText(wkt), identifier)` and try
 again. Other causes: `ERROR_LOADING_FILE`, `BoundsMissing`, `INVALIDELEVATION`, `REFERENCE_MISMATCH`.
-`GeoTiffTileSetModel.create` never throws synchronously. Problems while browsing are reported once each as a `GeoTiffReadError` to
-`onReadError` / `addReadErrorListener` (shared with twins), else logged with `console.warn`.
+`GeoTiffTileSetModel.create` never throws synchronously. Problems while browsing are reported once each as a
+`GeoTiffReadError` to `onReadError` / `addReadErrorListener` (shared with twins), else logged with `console.warn`.
+Every library error has a stable `code` and `params` beside its English message, for applications that translate.
 
 ### Protected data
 
-`credentials`, `requestHeaders` and `requestParameters` are LuciadRIA's `HttpRequestOptions`, accepted by `GeoTiffTileSetModel.create`,
-per input, and by `StacClient.connect`. They are sent only to the origin of a URL the application gave for them, never
-to discovered URLs (manifest files on another server, STAC assets, links to other hosts); a redirect to another
-origin is refused. `model.requestHeaders = {...}` renews a token for the next requests. They are never written to
-manifests or shown in messages.
+`credentials`, `requestHeaders` and `requestParameters` are LuciadRIA's `HttpRequestOptions`, accepted by
+`GeoTiffTileSetModel.create` and per source. They are sent only to the origin of a URL the application gave for
+them, never to discovered URLs (manifest files on another server, sources that say `access: "none"`); a redirect to
+another origin is refused. `model.requestHeaders = {...}` renews a token for the next requests. A source may have an
+`access` hook of its own (a storage token), and URLs that need signing go through `signers`. Secrets are never
+written to manifests or shown in messages.
 
 ### Inspecting a file, and migrating from 0.0.x
 
@@ -179,10 +219,9 @@ upstream ([#530](https://github.com/geotiffjs/geotiff.js/pull/530)) and includes
 ```bash
 npm install
 npm test            # unit tests (Vitest), offline, with small COG fixtures in test/fixtures
-npm run typecheck   # library, tests and demo
+npm run typecheck   # library and tests
 npm run build       # lib/ with tsc (no bundler: LuciadRIA and geotiff.js stay external imports)
-npm run verify      # all of the above + check that lib/ contains no LuciadRIA code + publint
-npm run test:live   # CQL2 against live STAC APIs (network; not part of verify)
+npm run verify      # all of the above + the checks below + publint
 npm run demo        # the demo app, see demo/README.md
 ```
 
@@ -191,6 +230,11 @@ The fixtures are generated with `test/fixtures/make-fixtures.py` (GDAL Python bi
 **LuciadRIA must never be bundled into this library.** It is a `peerDependency` (`>=2024.1`) and a pinned
 `devDependency` for building and testing only; `npm run check:no-ria` (part of `verify` and `prepublishOnly`) fails
 if any of its code ends up in `lib/`.
+
+**The library depends on no catalog library.** `npm run check:no-stac` (part of `verify`) fails if `src/` or `lib/`
+imports one. `stac-finder` is a `devDependency` only, for the test that runs STAC items through `cogSources` into a
+model (`test/handoff.test.ts`); it is installed from `vendor/` until it is on npm. The code in this README, the
+developer guide and the manifest specification is type-checked by `test/docs.test.ts`.
 
 ## License
 
