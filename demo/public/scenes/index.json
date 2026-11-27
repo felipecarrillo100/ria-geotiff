@@ -1,0 +1,46 @@
+{
+  "scenes": [
+    {
+      "manifest": "sentinel2-belo-horizonte.json",
+      "group": "Bands in separate files",
+      "view": [
+        -43.99,
+        -19.99,
+        -43.89,
+        -19.91
+      ]
+    },
+    {
+      "manifest": "naip-santa-cruz.json",
+      "group": "One multiband file"
+    },
+    {
+      "manifest": "swissalti3d-terrain.json",
+      "group": "Terrain and mosaics"
+    },
+    {
+      "manifest": "swissalti3d-heights.json",
+      "group": "Terrain and mosaics"
+    },
+    {
+      "manifest": "sentinel2-two-dates.json",
+      "group": "Time series",
+      "view": [
+        -43.99,
+        -19.99,
+        -43.89,
+        -19.91
+      ]
+    },
+    {
+      "manifest": "monthly-series.json",
+      "group": "Time series",
+      "local": true
+    },
+    {
+      "manifest": "fixtures-ndvi.json",
+      "group": "Local test files",
+      "local": true
+    }
+  ]
+}

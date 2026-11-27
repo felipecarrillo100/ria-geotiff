@@ -1,6 +1,7 @@
-import {cpSync, createReadStream, existsSync, statSync} from "node:fs";
+import {createReadStream, existsSync, statSync} from "node:fs";
 import {dirname, join, normalize, resolve} from "node:path";
 import {fileURLToPath} from "node:url";
+import react from "@vitejs/plugin-react";
 import {defineConfig, type Plugin} from "vite";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -8,7 +9,7 @@ const repo = resolve(here, "..");
 
 /**
  * Serves a folder under a URL prefix with HTTP Range support, like a COG host would.
- * Used for the unit-test fixtures (/fixtures/...: COGs, the static STAC catalog, a manifest) and local demo data (/data/...).
+ * Used for the unit-test fixtures (/fixtures/...: small COGs and a manifest) and local demo data (/data/...).
  */
 function rangeFolder(prefix: string, folder: string): Plugin {
     return {
@@ -37,43 +38,26 @@ function rangeFolder(prefix: string, folder: string): Plugin {
     };
 }
 
-/** Shoelace's icons and other assets under /shoelace (setBasePath("/shoelace")), in dev and in the build. */
-function shoelaceAssets(): Plugin {
-    const dist = resolve(repo, "node_modules/@shoelace-style/shoelace/dist");
-    return {
-        name: "shoelace-assets",
-        configureServer(server) {
-            server.middlewares.use("/shoelace", (req, res, next) => {
-                const path = normalize(join(dist, decodeURIComponent((req.url ?? "/").split("?")[0])));
-                if (!path.startsWith(join(dist, "assets")) || !existsSync(path)) return next();
-                res.setHeader("Content-Type", path.endsWith(".svg") ? "image/svg+xml" : "application/octet-stream");
-                createReadStream(path).pipe(res);
-            });
-        },
-        closeBundle() {
-            cpSync(join(dist, "assets"), resolve(here, "dist/shoelace/assets"), {recursive: true});
-        },
-    };
-}
-
+// Two demos in one application, React and MUI around a LuciadRIA map:
+//   cog.html   the library alone: files, URLs and manifests;
+//   stac.html  the library fed by a STAC catalog, through stac-finder.
+// Both import ria-geotiff from its sources (src/), so every change to the library shows at once.
 export default defineConfig({
     root: here,
-    // The demo imports the library from its sources, so it always tests the code in src/.
     resolve: {
         alias: [
             {find: /^ria-geotiff\/ramps$/, replacement: resolve(repo, "src/rs/ramps.ts")},
             {find: /^ria-geotiff\/presets$/, replacement: resolve(repo, "src/rs/presets.ts")},
-            {find: /^ria-geotiff\/stac$/, replacement: resolve(repo, "src/stac/index.ts")},
             {find: /^ria-geotiff$/, replacement: resolve(repo, "src/index.ts")},
         ],
         // One LuciadRIA for the demo and the library: two copies would conflict (license, singletons).
-        dedupe: ["@luciad/ria"],
+        dedupe: ["@luciad/ria", "react", "react-dom"],
     },
     appType: "mpa", // missing files are 404s, not index.html
     plugins: [
+        react(),
         rangeFolder("/fixtures", resolve(repo, "test/fixtures")),
         rangeFolder("/data", resolve(here, "public/data")),
-        shoelaceAssets(),
     ],
     server: {
         port: 5299, strictPort: true, fs: {allow: [repo]},
@@ -84,6 +68,6 @@ export default defineConfig({
     },
     build: {
         target: "es2022", outDir: resolve(here, "dist"), emptyOutDir: true,
-        rollupOptions: {input: {studio: resolve(here, "studio.html"), classic: resolve(here, "index.html")}},
+        rollupOptions: {input: {index: resolve(here, "index.html"), cog: resolve(here, "cog.html")}},
     },
 });

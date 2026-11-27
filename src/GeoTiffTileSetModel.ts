@@ -1479,7 +1479,13 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      * ```
      */
     getLegend(): Legend | null {
-        return this._style ? legendOf(this._style, this.getStatistics()) : null;
+        if (!this._style) return null;
+        const legend = legendOf(this._style, this.getStatistics());
+        // Titled as the style's author wrote its bands: `red`, not the band of the period shown that it means.
+        const written = renderSources(this._spec!.render);
+        if (legend.kind === "rgb") legend.channels.forEach((c, i) => { c.source = written[i]?.key ?? c.source; });
+        else if (written[0]) legend.title = written[0].key;
+        return legend;
     }
 
     /**

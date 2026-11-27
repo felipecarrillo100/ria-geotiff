@@ -1,47 +1,4 @@
-import type {CoordinateReference} from "@luciad/ria/reference/CoordinateReference.js";
-import {addReference, getReference, isValidReferenceIdentifier, parseWellKnownText} from "@luciad/ria/reference/ReferenceProvider.js";
-import type {StacItemJson} from "ria-geotiff/stac";
-
-/**
- * The reference of STAC items that describe their projection only as WKT (`proj:wkt2`), with no `proj:code` or
- * `proj:epsg`: Planetary Computer's Chesapeake land cover, in a user-defined Albers projection with no EPSG code.
- * ria-geotiff reads codes only, so the demo parses the WKT with LuciadRIA and passes the result as `reference`.
- *
- * Undefined, so that ria-geotiff decides as usual, when any item or asset has a code or an item has no WKT.
- * `problem` when the items do give WKT but it cannot be used: their WKTs differ (one model has one reference), or
- * LuciadRIA cannot parse it (it reads WKT1 only, and lacks some projections, such as MODIS's Sinusoidal). ria-geotiff
- * then decides as usual, and the caller can add the problem to its error, which would otherwise only say that the
- * GeoTIFF declares no EPSG code.
- * The WKT is read from the item and from its assets; the field is named WKT2, but some servers put WKT1 in it.
- *
- * The parsed reference is registered with LuciadRIA (`addReference`) under `STAC:<its name>` (not `WKT:`: LuciadRIA reads a `WKT:` identifier as inline WKT text), so it has an
- * identifier like any other (shown in the log and on the layer) and later models reuse it.
- */
-export function referenceFromStacWkt(items: readonly StacItemJson[]):
-    { reference: CoordinateReference; identifier: string } | { problem: string } | undefined {
-    const wkts = new Set<string>();
-    for (const item of items) {
-        const holders = [item.properties, ...Object.values(item.assets ?? {})] as Record<string, unknown>[];
-        if (holders.some((h) => h && (typeof h["proj:code"] === "string" || typeof h["proj:epsg"] === "number"))) return undefined;
-        const wkt = holders.map((h) => h?.["proj:wkt2"]).find((w): w is string => typeof w === "string" && w.trim() !== "");
-        if (!wkt) return undefined;
-        wkts.add(wkt.trim());
-    }
-    if (wkts.size > 1) return {problem: `The ${items.length} items give ${wkts.size} different proj:wkt2 references; one layer has one reference, so choose items that share one.`};
-    const [wkt] = wkts;
-    if (!wkt) return undefined;
-    try {
-        // Parsed once without an identifier to learn the reference's own name, then registered under that name.
-        const name = parseWellKnownText(wkt).name || "unnamed";
-        const code = name.replace(/[^\w.-]+/g, "_");
-        const identifier = `STAC:${code}`;
-        if (!isValidReferenceIdentifier(identifier)) addReference(parseWellKnownText(wkt, "STAC", code), identifier);
-        return {reference: getReference(identifier), identifier};
-    } catch (e) {
-        const reason = (e instanceof Error ? e.message : String(e)).replace(/\s+/g, " ").trim();
-        return {problem: `The items give their reference as proj:wkt2, but LuciadRIA cannot parse it: ${reason}`};
-    }
-}
+import {addReference, isValidReferenceIdentifier, parseWellKnownText} from "@luciad/ria/reference/ReferenceProvider.js";
 
 /**
  * Definitions of coordinate references LuciadRIA does not ship, as WKT (from `gdalsrsinfo -o wkt1 EPSG:<code>`,

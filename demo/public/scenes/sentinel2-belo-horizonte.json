@@ -1,0 +1,262 @@
+{
+  "type": "ria-geotiff/stack",
+  "version": 1,
+  "title": "Sentinel-2, Belo Horizonte",
+  "description": "One cloud-free scene of 4 September 2024: thirteen bands in separate COGs of 100–250 MB each. True colour opens three of them; the others are lazy and open when a style first reads them.",
+  "attribution": "Contains modified Copernicus Sentinel data 2024, via Earth Search (Element 84) on AWS.",
+  "sources": [
+    {
+      "url": "https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com/sentinel-2-c1-l2a/23/K/PT/2024/9/S2B_T23KPT_20240904T130443_L2A/B04.tif",
+      "bands": [
+        {
+          "name": "B04",
+          "role": "red",
+          "title": "Red, 10 m",
+          "wavelength": 0.665,
+          "dataType": "uint16",
+          "scale": 0.0001,
+          "offset": -0.1
+        }
+      ],
+      "nodata": 0,
+      "crsName": "EPSG:32723",
+      "access": "none"
+    },
+    {
+      "url": "https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com/sentinel-2-c1-l2a/23/K/PT/2024/9/S2B_T23KPT_20240904T130443_L2A/B03.tif",
+      "bands": [
+        {
+          "name": "B03",
+          "role": "green",
+          "title": "Green, 10 m",
+          "wavelength": 0.56,
+          "dataType": "uint16",
+          "scale": 0.0001,
+          "offset": -0.1
+        }
+      ],
+      "nodata": 0,
+      "crsName": "EPSG:32723",
+      "access": "none"
+    },
+    {
+      "url": "https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com/sentinel-2-c1-l2a/23/K/PT/2024/9/S2B_T23KPT_20240904T130443_L2A/B02.tif",
+      "bands": [
+        {
+          "name": "B02",
+          "role": "blue",
+          "title": "Blue, 10 m",
+          "wavelength": 0.49,
+          "dataType": "uint16",
+          "scale": 0.0001,
+          "offset": -0.1
+        }
+      ],
+      "nodata": 0,
+      "crsName": "EPSG:32723",
+      "access": "none"
+    },
+    {
+      "url": "https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com/sentinel-2-c1-l2a/23/K/PT/2024/9/S2B_T23KPT_20240904T130443_L2A/B08.tif",
+      "bands": [
+        {
+          "name": "B08",
+          "role": "nir",
+          "title": "Near infrared, 10 m",
+          "wavelength": 0.842,
+          "dataType": "uint16",
+          "scale": 0.0001,
+          "offset": -0.1
+        }
+      ],
+      "nodata": 0,
+      "crsName": "EPSG:32723",
+      "access": "none",
+      "lazy": true
+    },
+    {
+      "url": "https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com/sentinel-2-c1-l2a/23/K/PT/2024/9/S2B_T23KPT_20240904T130443_L2A/B05.tif",
+      "bands": [
+        {
+          "name": "B05",
+          "role": "rededge071",
+          "title": "Red edge 1, 20 m",
+          "wavelength": 0.704,
+          "dataType": "uint16",
+          "scale": 0.0001,
+          "offset": -0.1
+        }
+      ],
+      "nodata": 0,
+      "crsName": "EPSG:32723",
+      "access": "none",
+      "lazy": true
+    },
+    {
+      "url": "https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com/sentinel-2-c1-l2a/23/K/PT/2024/9/S2B_T23KPT_20240904T130443_L2A/B06.tif",
+      "bands": [
+        {
+          "name": "B06",
+          "role": "rededge075",
+          "title": "Red edge 2, 20 m",
+          "wavelength": 0.74,
+          "dataType": "uint16",
+          "scale": 0.0001,
+          "offset": -0.1
+        }
+      ],
+      "nodata": 0,
+      "crsName": "EPSG:32723",
+      "access": "none",
+      "lazy": true
+    },
+    {
+      "url": "https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com/sentinel-2-c1-l2a/23/K/PT/2024/9/S2B_T23KPT_20240904T130443_L2A/B07.tif",
+      "bands": [
+        {
+          "name": "B07",
+          "role": "rededge078",
+          "title": "Red edge 3, 20 m",
+          "wavelength": 0.783,
+          "dataType": "uint16",
+          "scale": 0.0001,
+          "offset": -0.1
+        }
+      ],
+      "nodata": 0,
+      "crsName": "EPSG:32723",
+      "access": "none",
+      "lazy": true
+    },
+    {
+      "url": "https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com/sentinel-2-c1-l2a/23/K/PT/2024/9/S2B_T23KPT_20240904T130443_L2A/B8A.tif",
+      "bands": [
+        {
+          "name": "B8A",
+          "role": "nir08",
+          "title": "Narrow near infrared, 20 m",
+          "wavelength": 0.865,
+          "dataType": "uint16",
+          "scale": 0.0001,
+          "offset": -0.1
+        }
+      ],
+      "nodata": 0,
+      "crsName": "EPSG:32723",
+      "access": "none",
+      "lazy": true
+    },
+    {
+      "url": "https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com/sentinel-2-c1-l2a/23/K/PT/2024/9/S2B_T23KPT_20240904T130443_L2A/B11.tif",
+      "bands": [
+        {
+          "name": "B11",
+          "role": "swir16",
+          "title": "Short-wave infrared 1.6 µm, 20 m",
+          "wavelength": 1.61,
+          "dataType": "uint16",
+          "scale": 0.0001,
+          "offset": -0.1
+        }
+      ],
+      "nodata": 0,
+      "crsName": "EPSG:32723",
+      "access": "none",
+      "lazy": true
+    },
+    {
+      "url": "https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com/sentinel-2-c1-l2a/23/K/PT/2024/9/S2B_T23KPT_20240904T130443_L2A/B12.tif",
+      "bands": [
+        {
+          "name": "B12",
+          "role": "swir22",
+          "title": "Short-wave infrared 2.2 µm, 20 m",
+          "wavelength": 2.19,
+          "dataType": "uint16",
+          "scale": 0.0001,
+          "offset": -0.1
+        }
+      ],
+      "nodata": 0,
+      "crsName": "EPSG:32723",
+      "access": "none",
+      "lazy": true
+    },
+    {
+      "url": "https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com/sentinel-2-c1-l2a/23/K/PT/2024/9/S2B_T23KPT_20240904T130443_L2A/B01.tif",
+      "bands": [
+        {
+          "name": "B01",
+          "role": "coastal",
+          "title": "Coastal aerosol, 60 m",
+          "wavelength": 0.443,
+          "dataType": "uint16",
+          "scale": 0.0001,
+          "offset": -0.1
+        }
+      ],
+      "nodata": 0,
+      "crsName": "EPSG:32723",
+      "access": "none",
+      "lazy": true
+    },
+    {
+      "url": "https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com/sentinel-2-c1-l2a/23/K/PT/2024/9/S2B_T23KPT_20240904T130443_L2A/B09.tif",
+      "bands": [
+        {
+          "name": "B09",
+          "role": "nir09",
+          "title": "Water vapour, 60 m",
+          "wavelength": 0.945,
+          "dataType": "uint16",
+          "scale": 0.0001,
+          "offset": -0.1
+        }
+      ],
+      "nodata": 0,
+      "crsName": "EPSG:32723",
+      "access": "none",
+      "lazy": true
+    },
+    {
+      "url": "https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com/sentinel-2-c1-l2a/23/K/PT/2024/9/S2B_T23KPT_20240904T130443_L2A/SCL.tif",
+      "bands": [
+        {
+          "name": "scl",
+          "title": "Scene classification, 20 m",
+          "dataType": "uint8"
+        }
+      ],
+      "resampling": "nearest",
+      "crsName": "EPSG:32723",
+      "access": "none",
+      "lazy": true
+    }
+  ],
+  "style": {
+    "render": {
+      "type": "rgb",
+      "red": "red",
+      "green": "green",
+      "blue": "blue",
+      "stretch": {
+        "type": "percentile",
+        "low": 1,
+        "high": 99
+      },
+      "gamma": 1.2
+    }
+  },
+  "styles": {
+    "ndvi": {
+      "render": {
+        "type": "pseudocolor",
+        "expression": "(nir - red) / (nir + red)",
+        "stretch": [
+          -0.2,
+          0.9
+        ]
+      }
+    }
+  }
+}

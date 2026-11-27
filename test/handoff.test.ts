@@ -78,6 +78,10 @@ describe("from STAC items to a model, through a plain list of sources", () => {
         expect(model.getPeriods()).toEqual(["2024", "2025"]);
         expect(model.period).toBe("2025");
         expect(model.getBandNames()).toEqual(["red", "nir", "scl"]);
+        // The legend speaks as the style does: names, not the bands of one period they mean.
+        expect(model.getLegend()).toMatchObject({kind: "ramp", title: "(nir - red) / (nir + red)"});
+        const grey = await model.withStyle({render: {type: "pseudocolor", band: "red", stretch: [0, 1]}});
+        expect(grey.getLegend()).toMatchObject({title: "red"});
         await model.setPeriod("2024");   // opens that period's files; the style stays
         expect(model.period).toBe("2024");
         expect(model.getStyle()).toMatchObject(ndvi);

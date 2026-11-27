@@ -1,0 +1,174 @@
+{
+  "type": "ria-geotiff/stack",
+  "version": 1,
+  "title": "Twelve months, one file",
+  "description": "A 12-band file where each band is a month, opened as a time series: twelve sources of the same URL, each taking one band and saying its period. The slider is setPeriod; the style never changes. (Test fixture: every month is a constant.)",
+  "attribution": "A test fixture of this repository (test/fixtures).",
+  "sources": [
+    {
+      "url": "/fixtures/monthly-4326-float32.tif",
+      "bands": [
+        {
+          "name": "value",
+          "band": 1,
+          "title": "Monthly value",
+          "unit": "units"
+        }
+      ],
+      "period": "01-Jan",
+      "lazy": true
+    },
+    {
+      "url": "/fixtures/monthly-4326-float32.tif",
+      "bands": [
+        {
+          "name": "value",
+          "band": 2,
+          "title": "Monthly value",
+          "unit": "units"
+        }
+      ],
+      "period": "02-Feb",
+      "lazy": true
+    },
+    {
+      "url": "/fixtures/monthly-4326-float32.tif",
+      "bands": [
+        {
+          "name": "value",
+          "band": 3,
+          "title": "Monthly value",
+          "unit": "units"
+        }
+      ],
+      "period": "03-Mar",
+      "lazy": true
+    },
+    {
+      "url": "/fixtures/monthly-4326-float32.tif",
+      "bands": [
+        {
+          "name": "value",
+          "band": 4,
+          "title": "Monthly value",
+          "unit": "units"
+        }
+      ],
+      "period": "04-Apr",
+      "lazy": true
+    },
+    {
+      "url": "/fixtures/monthly-4326-float32.tif",
+      "bands": [
+        {
+          "name": "value",
+          "band": 5,
+          "title": "Monthly value",
+          "unit": "units"
+        }
+      ],
+      "period": "05-May",
+      "lazy": true
+    },
+    {
+      "url": "/fixtures/monthly-4326-float32.tif",
+      "bands": [
+        {
+          "name": "value",
+          "band": 6,
+          "title": "Monthly value",
+          "unit": "units"
+        }
+      ],
+      "period": "06-Jun",
+      "lazy": true
+    },
+    {
+      "url": "/fixtures/monthly-4326-float32.tif",
+      "bands": [
+        {
+          "name": "value",
+          "band": 7,
+          "title": "Monthly value",
+          "unit": "units"
+        }
+      ],
+      "period": "07-Jul",
+      "lazy": true
+    },
+    {
+      "url": "/fixtures/monthly-4326-float32.tif",
+      "bands": [
+        {
+          "name": "value",
+          "band": 8,
+          "title": "Monthly value",
+          "unit": "units"
+        }
+      ],
+      "period": "08-Aug",
+      "lazy": true
+    },
+    {
+      "url": "/fixtures/monthly-4326-float32.tif",
+      "bands": [
+        {
+          "name": "value",
+          "band": 9,
+          "title": "Monthly value",
+          "unit": "units"
+        }
+      ],
+      "period": "09-Sep",
+      "lazy": true
+    },
+    {
+      "url": "/fixtures/monthly-4326-float32.tif",
+      "bands": [
+        {
+          "name": "value",
+          "band": 10,
+          "title": "Monthly value",
+          "unit": "units"
+        }
+      ],
+      "period": "10-Oct",
+      "lazy": true
+    },
+    {
+      "url": "/fixtures/monthly-4326-float32.tif",
+      "bands": [
+        {
+          "name": "value",
+          "band": 11,
+          "title": "Monthly value",
+          "unit": "units"
+        }
+      ],
+      "period": "11-Nov",
+      "lazy": true
+    },
+    {
+      "url": "/fixtures/monthly-4326-float32.tif",
+      "bands": [
+        {
+          "name": "value",
+          "band": 12,
+          "title": "Monthly value",
+          "unit": "units"
+        }
+      ],
+      "period": "12-Dec"
+    }
+  ],
+  "style": {
+    "render": {
+      "type": "pseudocolor",
+      "band": "value",
+      "stretch": [
+        0,
+        13
+      ]
+    }
+  }
+}

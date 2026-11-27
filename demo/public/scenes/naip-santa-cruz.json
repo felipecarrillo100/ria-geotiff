@@ -1,0 +1,42 @@
+{
+  "type": "ria-geotiff/stack",
+  "version": 1,
+  "title": "NAIP 60 cm, California",
+  "description": "Four bands in one 460 MB file, streamed by range requests. Naming the bands makes colour infrared and NDVI work as for satellites.",
+  "attribution": "USDA Farm Service Agency, National Agriculture Imagery Program, via Microsoft Planetary Computer.",
+  "sources": [
+    {
+      "url": "https://naipeuwest.blob.core.windows.net/naip/v002/ca/2022/ca_060cm_2022/37122/m_3712264_se_10_060_20220519.tif",
+      "bands": [
+        {
+          "name": "red",
+          "wavelength": 0.635
+        },
+        {
+          "name": "green",
+          "wavelength": 0.56
+        },
+        {
+          "name": "blue",
+          "wavelength": 0.47
+        },
+        {
+          "name": "nir",
+          "wavelength": 0.86
+        }
+      ]
+    }
+  ],
+  "style": {
+    "render": {
+      "type": "rgb",
+      "red": "red",
+      "green": "green",
+      "blue": "blue",
+      "stretch": [
+        0,
+        255
+      ]
+    }
+  }
+}

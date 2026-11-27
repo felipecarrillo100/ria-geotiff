@@ -1,0 +1,45 @@
+{
+  "type": "ria-geotiff/stack",
+  "version": 1,
+  "title": "Red and near infrared: NDVI",
+  "description": "Two small single-band files (test fixtures) and an index computed in the browser. The class band is lazy.",
+  "attribution": "Test fixtures of this repository (test/fixtures).",
+  "sources": [
+    {
+      "url": "/fixtures/s2-red-10m.tif",
+      "bands": [
+        {
+          "name": "B04",
+          "role": "red"
+        }
+      ]
+    },
+    {
+      "url": "/fixtures/s2-nir-10m.tif",
+      "bands": [
+        {
+          "name": "B08",
+          "role": "nir"
+        }
+      ]
+    },
+    {
+      "url": "/fixtures/s2-scl-20m.tif",
+      "bands": [
+        "scl"
+      ],
+      "resampling": "nearest",
+      "lazy": true
+    }
+  ],
+  "style": {
+    "render": {
+      "type": "pseudocolor",
+      "expression": "(nir - red) / (nir + red)",
+      "stretch": [
+        -0.2,
+        0.9
+      ]
+    }
+  }
+}

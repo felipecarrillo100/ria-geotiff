@@ -5,6 +5,18 @@
 The versions before 1.0.0 are for fine-tuning: the API may still change from one 0.x version to the next, and each
 change is listed here. The published 0.0.x versions are the earlier, different API.
 
+### A new demo: the library alone, in React and MUI (2026-11-27)
+
+- **Demo 1, `demo/cog.html`:** a COG viewer that knows no catalog. One box for any URL or file (`identifySource`),
+  several URLs as a mosaic or as bands, terrain, a gallery of manifests (`demo/public/scenes`), a style editor
+  (presets found by role, bands, expressions, ramps, stretches, JSON), legend and histograms, a band table, the
+  values at a click, a time slider (`setPeriod`), a swipe against a twin (`withStyle`, `withPeriod`), the model as
+  a manifest, and a request log. `demo/README.md` says which file shows what.
+- The Shoelace studio and Chart.js are gone; React, MUI and MUI X Charts are dev dependencies of the demo only.
+  The demo is type-checked again by `npm run typecheck`.
+- `getLegend()` titles a legend as the style writes its bands (`red`), not with the band of the period shown that
+  the name means.
+
 ### Documentation for the new API (2026-11-27)
 
 - **Developer guide** rewritten around what a developer does: a quick start that grows one option at a time (one

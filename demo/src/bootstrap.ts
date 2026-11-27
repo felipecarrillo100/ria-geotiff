@@ -1,15 +1,16 @@
-// The LuciadRIA license must be set before any RIA module that needs it is evaluated, so the app is loaded
+// The LuciadRIA license must be set before any RIA module that needs it is evaluated, so the application is loaded
 // dynamically after it. The license file is not part of the repository: see demo/README.md.
 import {setLicenseText} from "@luciad/ria/util/License.js";
 
 const response = await fetch("./license.txt");
 const text = response.ok ? await response.text() : "";
+const root = document.getElementById("root")!;
 if (!text || text.trimStart().startsWith("<")) {
-    (document.getElementById("log") ?? document.body).insertAdjacentHTML("afterbegin",
-        '<span class="error">No LuciadRIA license: copy your development license to demo/public/license.txt ' +
-        "(see demo/README.md) and reload.</span>");
+    root.textContent = "No LuciadRIA license: copy your development license to demo/public/license.txt (see demo/README.md) and reload.";
+    root.style.cssText = "padding:24px;font:14px system-ui;color:#fca5a5;background:#0b0f17;height:100%";
 } else {
     setLicenseText(text);
-    if (document.querySelector("script[data-app=studio]")) await import("./studio/studio.js");
-    else await import("./main.js");
+    // Each page names its application.
+    const app = document.querySelector<HTMLScriptElement>("script[data-app]")?.dataset.app;
+    if (app === "cog") await import("./cog/main.js");
 }

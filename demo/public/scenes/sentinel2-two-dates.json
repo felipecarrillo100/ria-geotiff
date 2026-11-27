@@ -1,0 +1,163 @@
+{
+  "type": "ria-geotiff/stack",
+  "version": 1,
+  "title": "Sentinel-2, two dates",
+  "description": "The same four bands on 11 July and 4 September 2024: a period on each source makes a time series. Move the slider, swipe one date against the other, or compute a change with nir@2024_09 - nir@2024_07.",
+  "attribution": "Contains modified Copernicus Sentinel data 2024, via Earth Search (Element 84) on AWS.",
+  "sources": [
+    {
+      "url": "https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com/sentinel-2-c1-l2a/23/K/PT/2024/7/S2A_T23KPT_20240711T130556_L2A/B04.tif",
+      "bands": [
+        {
+          "name": "B04",
+          "role": "red",
+          "title": "Red, 10 m",
+          "dataType": "uint16",
+          "scale": 0.0001,
+          "offset": -0.1
+        }
+      ],
+      "period": "2024-07",
+      "nodata": 0,
+      "crsName": "EPSG:32723",
+      "access": "none",
+      "lazy": true
+    },
+    {
+      "url": "https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com/sentinel-2-c1-l2a/23/K/PT/2024/7/S2A_T23KPT_20240711T130556_L2A/B03.tif",
+      "bands": [
+        {
+          "name": "B03",
+          "role": "green",
+          "title": "Green, 10 m",
+          "dataType": "uint16",
+          "scale": 0.0001,
+          "offset": -0.1
+        }
+      ],
+      "period": "2024-07",
+      "nodata": 0,
+      "crsName": "EPSG:32723",
+      "access": "none",
+      "lazy": true
+    },
+    {
+      "url": "https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com/sentinel-2-c1-l2a/23/K/PT/2024/7/S2A_T23KPT_20240711T130556_L2A/B02.tif",
+      "bands": [
+        {
+          "name": "B02",
+          "role": "blue",
+          "title": "Blue, 10 m",
+          "dataType": "uint16",
+          "scale": 0.0001,
+          "offset": -0.1
+        }
+      ],
+      "period": "2024-07",
+      "nodata": 0,
+      "crsName": "EPSG:32723",
+      "access": "none",
+      "lazy": true
+    },
+    {
+      "url": "https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com/sentinel-2-c1-l2a/23/K/PT/2024/7/S2A_T23KPT_20240711T130556_L2A/B08.tif",
+      "bands": [
+        {
+          "name": "B08",
+          "role": "nir",
+          "title": "Near infrared, 10 m",
+          "dataType": "uint16",
+          "scale": 0.0001,
+          "offset": -0.1
+        }
+      ],
+      "period": "2024-07",
+      "nodata": 0,
+      "crsName": "EPSG:32723",
+      "access": "none",
+      "lazy": true
+    },
+    {
+      "url": "https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com/sentinel-2-c1-l2a/23/K/PT/2024/9/S2B_T23KPT_20240904T130443_L2A/B04.tif",
+      "bands": [
+        {
+          "name": "B04",
+          "role": "red",
+          "title": "Red, 10 m",
+          "dataType": "uint16",
+          "scale": 0.0001,
+          "offset": -0.1
+        }
+      ],
+      "period": "2024-09",
+      "nodata": 0,
+      "crsName": "EPSG:32723",
+      "access": "none"
+    },
+    {
+      "url": "https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com/sentinel-2-c1-l2a/23/K/PT/2024/9/S2B_T23KPT_20240904T130443_L2A/B03.tif",
+      "bands": [
+        {
+          "name": "B03",
+          "role": "green",
+          "title": "Green, 10 m",
+          "dataType": "uint16",
+          "scale": 0.0001,
+          "offset": -0.1
+        }
+      ],
+      "period": "2024-09",
+      "nodata": 0,
+      "crsName": "EPSG:32723",
+      "access": "none"
+    },
+    {
+      "url": "https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com/sentinel-2-c1-l2a/23/K/PT/2024/9/S2B_T23KPT_20240904T130443_L2A/B02.tif",
+      "bands": [
+        {
+          "name": "B02",
+          "role": "blue",
+          "title": "Blue, 10 m",
+          "dataType": "uint16",
+          "scale": 0.0001,
+          "offset": -0.1
+        }
+      ],
+      "period": "2024-09",
+      "nodata": 0,
+      "crsName": "EPSG:32723",
+      "access": "none"
+    },
+    {
+      "url": "https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com/sentinel-2-c1-l2a/23/K/PT/2024/9/S2B_T23KPT_20240904T130443_L2A/B08.tif",
+      "bands": [
+        {
+          "name": "B08",
+          "role": "nir",
+          "title": "Near infrared, 10 m",
+          "dataType": "uint16",
+          "scale": 0.0001,
+          "offset": -0.1
+        }
+      ],
+      "period": "2024-09",
+      "nodata": 0,
+      "crsName": "EPSG:32723",
+      "access": "none",
+      "lazy": true
+    }
+  ],
+  "style": {
+    "render": {
+      "type": "rgb",
+      "red": "red",
+      "green": "green",
+      "blue": "blue",
+      "stretch": [
+        0,
+        0.3
+      ],
+      "gamma": 1.2
+    }
+  }
+}

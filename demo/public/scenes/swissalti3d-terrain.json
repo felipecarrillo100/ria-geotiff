@@ -1,0 +1,30 @@
+{
+  "type": "ria-geotiff/stack",
+  "version": 1,
+  "title": "swissALTI3D, two tiles as terrain",
+  "description": "A DEM published as 1 km tiles: the same band in several files is one mosaic, used as LuciadRIA terrain. The coordinate reference (LV95) is one LuciadRIA does not ship: the demo gives its definition.",
+  "attribution": "© swisstopo, swissALTI3D.",
+  "dataType": "elevation",
+  "sources": [
+    {
+      "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2019_2598-1198/swissalti3d_2019_2598-1198_2_2056_5728.tif",
+      "bands": [
+        {
+          "name": "elevation",
+          "unit": "m"
+        }
+      ],
+      "crsName": "EPSG:2056"
+    },
+    {
+      "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2019_2599-1198/swissalti3d_2019_2599-1198_2_2056_5728.tif",
+      "bands": [
+        {
+          "name": "elevation",
+          "unit": "m"
+        }
+      ],
+      "crsName": "EPSG:2056"
+    }
+  ]
+}
