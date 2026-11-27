@@ -68,6 +68,6 @@ export default defineConfig({
     },
     build: {
         target: "es2022", outDir: resolve(here, "dist"), emptyOutDir: true,
-        rollupOptions: {input: {index: resolve(here, "index.html"), cog: resolve(here, "cog.html")}},
+        rollupOptions: {input: {index: resolve(here, "index.html"), cog: resolve(here, "cog.html"), stac: resolve(here, "stac.html")}},
     },
 });

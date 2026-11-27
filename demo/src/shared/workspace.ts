@@ -29,6 +29,11 @@ export function problemOf(e: unknown): Problem {
         return {message: e.message, details: [`code: ${e.code}`, ...e.problems.map((p) => `${p.path || "(manifest)"}: ${p.message} [${p.code}]`),
             ...Object.entries(e.details()).map(([k, v]) => `${k}: ${String(v)}`)]};
     }
+    // Errors of other libraries that have the same shape (a code, and problems with a path): stac-finder's.
+    const other = e as { code?: unknown; problems?: { path?: string; message: string; code?: string }[] };
+    if (e instanceof Error && typeof other.code === "string") {
+        return {message: e.message, details: [`code: ${other.code}`, ...(other.problems ?? []).map((p) => `${p.path ? `${p.path}: ` : ""}${p.message}${p.code ? ` [${p.code}]` : ""}`)]};
+    }
     return {message: e instanceof Error ? e.message : String(e), details: []};
 }
 

@@ -38,6 +38,26 @@ No catalog is involved: data comes from URLs, files and manifests.
 
 `window.workspace` is there for the console: `workspace.current.model.setStyle({...})`.
 
+## Demo 2: with a STAC catalog (`/stac.html`)
+
+The same model and the same panels, fed by a catalog. [`stac-finder`](https://github.com/felipecarrillo100/stac-finder)
+finds the data and describes it as a list of sources; ria-geotiff opens the list. The library does not depend on
+stac-finder (it is a dev dependency of this demo, installed from `vendor/`): any other way of building the list
+would do, and the demo shows the list as the plain JSON it is.
+
+- **Ready scenes** fill in the form and run it: the clearest Sentinel-2 scene on Earth Search, one scene per month
+  as a time series, the same place on the Planetary Computer (other asset names, signed URLs), Landsat, a NAIP
+  mosaic, and swissALTI3D as terrain.
+- **By hand**, four steps, each one call: connect (`StacClient.connect`, `collections({area})`), choose a collection
+  (`collection(id)`), say what you need in the map view (`select({collection, area, datetime, maxCloud, pick})`),
+  and hand over: `cogSources(items)` then `GeoTiffTileSetModel.create({sources, signers: DEFAULT_SIGNERS})`.
+- **What to notice**: true colour opens three files and the other bands are lazy (Bands tab); a style by roles,
+  `(nir - red) / (nir + red)`, works whether the assets are called `nir` and `red` or `B08` and `B04`; a time
+  series gets the slider and the swipe of Demo 1; elevation collections are offered as terrain.
+
+Everything after the hand-off is [`src/shared`](src/shared), unchanged from Demo 1. The catalog side is one file,
+[`src/stac/CatalogPanel.tsx`](src/stac/CatalogPanel.tsx).
+
 ## How it is built
 
 | File | What it shows |

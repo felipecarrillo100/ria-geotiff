@@ -99,6 +99,24 @@ export class MapView {
         return minX < maxX && minY < maxY ? [minX, minY, maxX, maxY] : null;
     }
 
+    /** What the view shows, as [west, south, east, north] in degrees; null when it shows no ground. */
+    viewBoundsLonLat(): [number, number, number, number] | null {
+        const [w, h] = this.map.viewSize;
+        const viewToMap = this.map.getViewToMapTransformation(LocationMode.TERRAIN);
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (let i = 0; i <= 6; i++) {
+            for (let j = 0; j <= 6; j++) {
+                try {
+                    const p = this.toLonLat.transform(viewToMap.transform(createPoint(null, [(i / 6) * w, (j / 6) * h])));
+                    minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+                } catch {
+                    // the sky
+                }
+            }
+        }
+        return minX < maxX && minY < maxY ? [minX, minY, maxX, maxY] : null;
+    }
+
     /** Calls back with view coordinates when the map is clicked (not dragged). */
     onClick(listener: (viewX: number, viewY: number) => void): () => void {
         const node = this.map.domNode;

@@ -12,5 +12,6 @@ if (!text || text.trimStart().startsWith("<")) {
     setLicenseText(text);
     // Each page names its application.
     const app = document.querySelector<HTMLScriptElement>("script[data-app]")?.dataset.app;
-    if (app === "cog") await import("./cog/main.js");
+    if (app === "stac") await import("./stac/main.js");
+    else await import("./cog/main.js");
 }

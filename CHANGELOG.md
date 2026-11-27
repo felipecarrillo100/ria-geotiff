@@ -5,6 +5,14 @@
 The versions before 1.0.0 are for fine-tuning: the API may still change from one 0.x version to the next, and each
 change is listed here. The published 0.0.x versions are the earlier, different API.
 
+### Demo 2: from a STAC catalog to a model (2026-11-27)
+
+- **`demo/stac.html`:** connect to a catalog, choose a collection, pick items in the map view (the best scene, a
+  mosaic, one per month or year) with stac-finder, then `cogSources(items)` and
+  `GeoTiffTileSetModel.create({sources, signers})`. The list of sources is shown as JSON. Six ready scenes:
+  Sentinel-2 on Earth Search (one scene, and a monthly series) and on the Planetary Computer (signed), Landsat,
+  NAIP, swissALTI3D as terrain. Everything after the hand-off is the code of Demo 1.
+
 ### A new demo: the library alone, in React and MUI (2026-11-27)
 
 - **Demo 1, `demo/cog.html`:** a COG viewer that knows no catalog. One box for any URL or file (`identifySource`),
