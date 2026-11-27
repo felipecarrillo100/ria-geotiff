@@ -5,6 +5,31 @@
 The versions before 1.0.0 are for fine-tuning: the API may still change from one 0.x version to the next, and each
 change is listed here. The published 0.0.x versions are the earlier, different API.
 
+### The model opens files; finding them is the application's choice (2026-11-27)
+
+Breaking, before the first release of this API. The library no longer contains a STAC client: a model opens a list
+of files and never knows where the list came from. Use any catalog library, or your own code, to build the list.
+
+- **Removed:** the entry point `ria-geotiff/stac` (client, selection, CQL2, asset helpers), `create({stac})`, a
+  manifest's `stac` block, `ModelSource.items`, `plan`, `found` and `periods` (see `getPeriods()`), the access kinds
+  `"stac-api"` and `"stac-asset"`, and the dependency on `ogc-cql2`. `create({stac})` is refused with a message
+  that says to pass `sources`; a manifest with a `stac` block is refused with the problem code
+  `manifest.stac-unsupported`.
+- **`identifySource`** reports JSON that is not a manifest as `{kind: "json", document}`, untouched, for the
+  application to hand to the code that knows it. The `stac-*` kinds are gone.
+- **One optional way to build the list:** `cogSources(items)` of [`stac-finder`](https://github.com/felipecarrillo100/stac-finder)
+  (`stac-finder/cog`) turns STAC items into `sources`. It is not a dependency: `npm run check:no-stac` fails the
+  build if the library ever imports a catalog library. `test/handoff.test.ts` runs items → sources → model.
+- **`create` with lazy sources:** the default style is made of the bands opened at once; a style given to `create`
+  that reads bands of lazy sources opens them.
+- **Fixed:** a band whose files are all lazy by area (`lazy` with `extent`) had no statistics ("Unknown band") and
+  failed tiles outside its files. Now one of its files is opened for the statistics, and a place none of its files
+  covers has no data. `getValuesAt(x, y, {bands})` gives `NaN` for such a band there.
+- The manifest schema requires `sources`; its `$defs/input` is `$defs/source`.
+- `docs/api-design.md`, `api-friction.md` and `review-findings.md` are history: moved to `docs/history/`.
+- The demo is being rebuilt (React and MUI, without the STAC studio): until it lands it is not part of
+  `npm run typecheck`.
+
 ### Sources that open when needed, access, signing, declared statistics, error codes (2026-11-27)
 
 - **Lazy sources.** `lazy: true` on a source (it needs `bands`) keeps the file closed until it is needed: when a
@@ -29,7 +54,6 @@ change is listed here. The published 0.0.x versions are the earlier, different A
   `read.too-large`. `toJSON()` includes them.
 - Manifests and the JSON schema carry `lazy`, `extent`, `resolution`, `access: "none"`, `sign` (any signer id) and
   band `statistics`; `toManifest` also writes the lazy sources that were never opened.
-- `modelSources(model)`: every source of a model, opened or not.
 
 ### Sources and bands, described once (2026-11-27)
 

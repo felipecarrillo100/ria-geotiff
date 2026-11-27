@@ -1,15 +1,11 @@
 /**
- * What a URL or a file is: a GeoTIFF, a ria-geotiff manifest, or one of the STAC documents (item, item collection,
- * collection, static catalog, API), found with one range request, so that an application can offer a single box
- * for any source.
+ * What a URL or a file is: a GeoTIFF, a ria-geotiff manifest, or another JSON document (handed to the
+ * application), found with one range request, so that an application can offer a single box for any source.
  */
 import type {HttpRequestOptions} from "@luciad/ria/util/HttpRequestOptions.js";
 import type {HttpAccessOptions} from "../fileutils.js";
 import {accessFetch, RedirectWithheldError, type AccessHook, type RiaGeoTiffRequest, type RiaGeoTiffRequestListener} from "../http.js";
 import type {UrlSigner} from "../signers.js";
-import {parseCapabilities} from "../stac/capabilities.js";
-import type {StacCatalogJson, StacCollectionJson, StacItemJson, StacLink} from "../stac/json.js";
-import {absolutize, linkHref} from "../stac/links.js";
 import type {RiaGeoTiffProblem} from "../errors.js";
 import {analyzeCog, IDENTIFY_PROBE_BYTES, urlReader, type CogProbe} from "./cog.js";
 import {MANIFEST_TYPE, validateManifest, type StackManifest} from "./manifest.js";
@@ -90,84 +86,17 @@ export interface IdentifiedManifest extends IdentifiedBase {
     document: unknown;
 }
 
-/** A STAC API landing page with item search: connect with `StacClient.connect(url)`.
- *
- * @category Sources */
-export interface IdentifiedStacApi extends IdentifiedBase {
-    /** A STAC API with item search. */
-    kind: "stac-api";
-    /** The API URL. */
-    url: string;
-    /** The landing page's title. */
-    title?: string;
-    /** The landing page's description. */
-    description?: string;
-    /** The landing page read. */
-    document: StacCatalogJson;
-}
-
 /**
- * A STAC catalog without item search: a static catalog, or an OGC API - Features server. Connect with
- * `StacClient.connect(url)`: it searches it as `search` says (the same rule as `StacCapabilities.search`).
+ * A JSON document that is not a ria-geotiff manifest: for the application, or another library, to say what it is.
+ * A STAC catalog, collection or item arrives here: a STAC library reads it from `document` (for example
+ * `identifyStacDocument(document, url)` of `stac-finder`), and gives the model a list of sources.
  *
- * @category Sources */
-export interface IdentifiedStacCatalog extends IdentifiedBase {
-    /** A catalog without item search. */
-    kind: "stac-catalog";
-    /**
-     * How `StacClient` searches it: `"crawl"` (a static catalog: `child` and `item` links are followed) or
-     * `"collection-items"` (an API with a collections endpoint: each collection's `items` endpoint). Both can be searched.
-     */
-    search: "crawl" | "collection-items";
-    /** The catalog's title. */
-    title?: string;
-    /** The catalog's description. */
-    description?: string;
-    /** The catalog read, with links resolved against its URL. */
-    document: StacCatalogJson;
-}
-
-/** A STAC collection: connect to `apiUrl` when it has one, else to the collection's own URL (a static collection).
- *
- * @category Sources */
-export interface IdentifiedStacCollection extends IdentifiedBase {
-    /** A collection. */
-    kind: "stac-collection";
-    /** The collection, with links resolved against its URL. */
-    collection: StacCollectionJson;
-    /**
-     * The API serving the collection: its `root` link (else `parent`), when the collection is served by an API (it
-     * has an `items` link, as OGC API - Features and STAC APIs give). No request is made to check it: whether the
-     * API has item search is known after `StacClient.connect(apiUrl)`.
-     */
-    apiUrl?: string;
-    /** The document read (the same object as `collection`). */
-    document: unknown;
-}
-
-/** One STAC item: open it with `GeoTiffTileSetModel.create({stac: {items: [item]}})`.
- *
- * @category Sources */
-export interface IdentifiedStacItem extends IdentifiedBase {
-    /** An item. */
-    kind: "stac-item";
-    /** The item, with relative asset hrefs and links resolved against its URL. */
-    item: StacItemJson;
-    /** The document read (the same object as `item`). */
-    document: unknown;
-}
-
-/** A GeoJSON FeatureCollection of STAC items (a search result, an exported list).
- *
- * @category Sources */
-export interface IdentifiedStacItemCollection extends IdentifiedBase {
-    /** An item collection. */
-    kind: "stac-item-collection";
-    /** The items, with relative asset hrefs and links resolved against the document's URL. */
-    items: StacItemJson[];
-    /** The `next` link, when the document is a page of a longer result. */
-    next?: StacLink;
-    /** The document read. */
+ * @category Sources
+ */
+export interface IdentifiedJson extends IdentifiedBase {
+    /** A JSON object or array that this library does not open itself. */
+    kind: "json";
+    /** The parsed document, as it was read. */
     document: unknown;
 }
 
@@ -179,7 +108,7 @@ export interface IdentifiedUnknown extends IdentifiedBase {
     kind: "unknown";
     /**
      * Why, in English, for display: the HTTP status (401 and 403 mention credentials), an HTML page, CORS or network
-     * failure, JSON that is neither STAC nor a manifest, an empty body, ...
+     * failure, text that is neither a TIFF nor JSON, an empty body, ...
      */
     reason: string;
     /** The HTTP status, when the server answered with an error. */
@@ -191,14 +120,13 @@ export interface IdentifiedUnknown extends IdentifiedBase {
 /** The result of {@link identifySource}: one variant per {@link SourceKind}.
  *
  * @category Sources */
-export type IdentifiedSource = IdentifiedGeoTiff | IdentifiedManifest | IdentifiedStacApi | IdentifiedStacCatalog
-    | IdentifiedStacCollection | IdentifiedStacItem | IdentifiedStacItemCollection | IdentifiedUnknown;
+export type IdentifiedSource = IdentifiedGeoTiff | IdentifiedManifest | IdentifiedJson | IdentifiedUnknown;
 
 const CORS = "the server does not allow this page to read it (CORS), or it is unreachable";
 
 /**
- * Finds out what a URL or a file is, so that one input box can open anything: a GeoTIFF, a ria-geotiff manifest, a
- * STAC item, item collection, collection, static catalog or STAC API.
+ * Finds out what a URL or a file is, so that one input box can open anything: a GeoTIFF, a ria-geotiff manifest,
+ * or a JSON document of another kind, which is handed to the application.
  *
  * One request: a range request for the first {@link IDENTIFY_PROBE_BYTES} bytes (`Range: bytes=0-65535`, a
  * CORS-safelisted header, so no preflight). A server that ignores Range and answers 200 works too: only what is
@@ -211,13 +139,12 @@ const CORS = "the server does not allow this page to read it (CORS), or it is un
  *   with many tiles), that costs one more range request. The georeferencing is not checked here:
  *   `GeoTiffTileSetModel.infoFromURL` or `create` does that.
  * - JSON with `type: "ria-geotiff/stack"`: `"manifest"`, validated (problems are reported, not thrown).
- * - A STAC `Catalog` whose conformance (or `search` link) gives item search: `"stac-api"`; other catalogs:
- *   `"stac-catalog"`. A `Collection`: `"stac-collection"`. A `Feature` with `stac_version`: `"stac-item"`. A
- *   `FeatureCollection` of STAC items: `"stac-item-collection"`.
+ * - Any other JSON: `"json"`, with the parsed `document`. What it is, is for the application to say: a STAC
+ *   catalog, collection or item goes to the STAC library of your choice (or to your own code), which gives back a
+ *   list of files for `GeoTiffTileSetModel.create({sources})`.
  * - Anything else: `"unknown"`, with a reason.
  *
- * Relative hrefs of STAC documents (links and assets) are resolved against the URL, so the documents can be passed on
- * as they are. The options are the HTTP options of `GeoTiffTileSetModel.create`, with the same rules: credentials,
+ * The options are the HTTP options of `GeoTiffTileSetModel.create`, with the same rules: credentials,
  * headers and parameters go to the URL's origin only (or as the `access` hook decides, kind `"source"`), a matching
  * signer signs the URL and `rewriteUrl` rewrites it; the result shows the URL without any of that.
  *
@@ -231,7 +158,6 @@ const CORS = "the server does not allow this page to read it (CORS), or it is un
  * @example
  * ```ts
  * import {RasterTileSetLayer} from "@luciad/ria/view/tileset/RasterTileSetLayer.js";
- * import {StacClient} from "ria-geotiff/stac";
  *
  * const map = ...;   // your LuciadRIA WebGLMap
  * const url = ...;   // what the user typed
@@ -243,16 +169,10 @@ const CORS = "the server does not allow this page to read it (CORS), or it is un
  *         model = await GeoTiffTileSetModel.create({url: found.url});
  *         break;
  *     case "manifest": model = await GeoTiffTileSetModel.create({manifest: found.manifest, base: found.url}); break;
- *     case "stac-item": model = await GeoTiffTileSetModel.create({stac: {items: [found.item]}}); break;
- *     case "stac-item-collection": model = await GeoTiffTileSetModel.create({stac: {items: found.items}}); break;
- *     case "stac-api":
- *     case "stac-catalog":
- *     case "stac-collection": {
- *         const catalog = await StacClient.connect(found.kind === "stac-collection" ? found.apiUrl ?? found.url! : found.url!);
- *         const area = ...;   // [west, south, east, north] of the view
- *         const collection = found.kind === "stac-collection" ? found.collection.id : (await catalog.collections({area}))[0].id;
- *         const picked = await catalog.select({collection, area, pick: {coverage: "best"}});
- *         model = await GeoTiffTileSetModel.create({stac: {items: picked.items}});
+ *     case "json": {
+ *         // Not this library's: for example a STAC document. Hand it to the code that knows it.
+ *         const sources = await myCatalogCode(found.document, found.url);   // returns a list of {url, bands, ...}
+ *         model = await GeoTiffTileSetModel.create({sources});
  *         break;
  *     }
  *     case "unknown": console.log(found.reason); break;
@@ -427,7 +347,7 @@ function classify(bytes: Uint8Array, where: { url?: string; file?: Blob }, conte
         if (/<!doctype html|<html[\s>]/.test(head) || /text\/html/i.test(contentType ?? "")) {
             return unknown("an HTML page, not data: the URL may point at a web page about the data rather than at the file or the API");
         }
-        if (head.trimStart().startsWith("<")) return unknown("an XML document: neither a GeoTIFF nor JSON (STAC or a manifest)");
+        if (head.trimStart().startsWith("<")) return unknown("an XML document: neither a GeoTIFF nor JSON");
         return unknown(`neither a TIFF nor JSON (starts with "${text.slice(0, 16).replace(/[^\x20-\x7e]/g, "·")}")`);
     }
     let doc: unknown;
@@ -436,41 +356,9 @@ function classify(bytes: Uint8Array, where: { url?: string; file?: Blob }, conte
     } catch (e) {
         return unknown(`JSON that cannot be parsed: ${(e as Error).message}`);
     }
-    if (!isObject(doc)) return unknown("JSON that is not an object: neither a STAC document nor a ria-geotiff manifest", doc);
-    const type = doc.type;
-    if (type === MANIFEST_TYPE) return {kind: "manifest", ...where, manifest: doc as unknown as StackManifest, problems: validateManifest(doc), document: doc};
-    const base = where.url;
-    const fix = <T>(d: T) => (base ? absolutize(d, base) : d);
-    const stac = typeof doc.stac_version === "string";
-    if (type === "Feature") {
-        if (!stac) return unknown("a GeoJSON Feature without stac_version: not a STAC item", doc);
-        return {kind: "stac-item", ...where, item: fix(doc as unknown as StacItemJson), document: doc};
+    if (isObject(doc) && doc.type === MANIFEST_TYPE) {
+        return {kind: "manifest", ...where, manifest: doc as unknown as StackManifest, problems: validateManifest(doc), document: doc};
     }
-    if (type === "FeatureCollection") {
-        const features = Array.isArray(doc.features) ? doc.features : [];
-        const items = features.filter((f) => isObject(f) && typeof f.stac_version === "string") as unknown as StacItemJson[];
-        if (!items.length) {
-            return unknown(features.length ? "a GeoJSON FeatureCollection without STAC items (no stac_version)" : "an empty FeatureCollection: no items", doc);
-        }
-        fix(doc);
-        const next = Array.isArray(doc.links) ? (doc.links as StacLink[]).find((l) => l?.rel === "next") : undefined;
-        return {kind: "stac-item-collection", ...where, items, ...(next ? {next} : {}), document: doc};
-    }
-    if (type === "Collection" || (stac && type === undefined && isObject(doc.extent))) {
-        const collection = fix(doc as unknown as StacCollectionJson);
-        let apiUrl: string | undefined;
-        if (collection.links?.some((l) => l.rel === "items")) apiUrl = linkHref(collection, "root", base) ?? linkHref(collection, "parent", base);
-        return {kind: "stac-collection", ...where, collection, ...(apiUrl ? {apiUrl} : {}), document: doc};
-    }
-    if (type === "Catalog" || (stac && type === undefined && Array.isArray(doc.links))) {
-        const catalog = doc as unknown as StacCatalogJson;
-        const title = typeof doc.title === "string" ? doc.title : undefined;
-        const description = typeof doc.description === "string" ? doc.description : undefined;
-        if (parseCapabilities(catalog).itemSearch && base) return {kind: "stac-api", url: base, ...(where.file ? {file: where.file} : {}), title, description, document: catalog};
-        const search = parseCapabilities(catalog).search === "collection-items" ? "collection-items" : "crawl";
-        return {kind: "stac-catalog", ...where, title, description, search, document: fix(catalog)};
-    }
-    if (stac) return unknown(`a STAC document of type ${JSON.stringify(type)}, which this library does not open`, doc);
-    if (isObject(doc.properties) || type === "Polygon" || type === "MultiPolygon") return unknown("GeoJSON, but not a STAC document", doc);
-    return unknown(`JSON that is neither a STAC document nor a ria-geotiff manifest${typeof type === "string" ? ` (type "${type}")` : ""}`, doc);
+    // Any other JSON: not this library's to open. The application, or a catalog library, says what it is.
+    return {kind: "json", ...where, document: doc};
 }

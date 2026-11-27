@@ -40,9 +40,6 @@ import {autoStyle} from "./sources/autoStyle.js";
 import {analyzeCog, type CogProbe} from "./sources/cog.js";
 import type {StackManifest} from "./sources/manifest.js";
 import type {UrlSigner} from "./signers.js";
-import type {StacItemJson} from "./stac/json.js";
-import type {SearchPlan} from "./stac/plan.js";
-import type {StacModelSource} from "./stac/source.js";
 
 // ----------------------------------------------------------------------------------------------------- options
 
@@ -137,8 +134,7 @@ export interface GeoTiffSource extends HttpAccessOptions {
     /**
      * Resampling of imagery where the file is coarser than the tiles or not aligned with them, see
      * {@link Resampling}. Default `"bilinear"`, also for class rasters: set `"nearest"` yourself for classes and
-     * bit masks (Sentinel-2 SCL, Landsat QA_PIXEL, land cover). STAC sources choose `"nearest"` for class and mask
-     * assets automatically. Ignored by elevation models.
+     * bit masks (Sentinel-2 SCL, Landsat QA_PIXEL, land cover). Ignored by elevation models.
      */
     resampling?: Resampling;
     /**
@@ -203,8 +199,8 @@ export interface GeoTiffSource extends HttpAccessOptions {
     /**
      * Identifier of the input's coordinate reference (`"EPSG:2056"`), used when the file itself declares no EPSG
      * reference: GeoTIFFs with a user-defined projection (GeoKey 32767) that only name it in a citation. The file's
-     * own EPSG reference always wins; this comes before the `.prj` lookup. STAC sources set it from the asset's
-     * `proj:code` or `proj:epsg` (else the item's). Like the file's reference, it is not a reprojection: the
+     * own EPSG reference always wins; this comes before the `.prj` lookup. A catalog usually states it (STAC's
+     * `proj:code`). Like the file's reference, it is not a reprojection: the
      * georeferencing must be in it. Ignored with {@link CreateModelOptions.reference}.
      */
     crsName?: string;
@@ -245,9 +241,9 @@ export interface ElevationOptions {
 export type ResolvedSource = string | URL | Blob | ArrayBuffer | GeoTIFF;
 
 /**
- * Options of {@link GeoTiffTileSetModel.create}: exactly one source (`url`, `file`, `sources`, `stac` or
- * `manifest`), plus the options common to every source, including the HTTP options of {@link HttpAccessOptions},
- * which apply to every request (files, manifests and STAC items).
+ * Options of {@link GeoTiffTileSetModel.create}: exactly one source (`url`, `file`, `sources` or `manifest`),
+ * plus the options common to every source, including the HTTP options of {@link HttpAccessOptions}, which apply
+ * to every request (files and manifests).
  *
  * @category Model
  */
@@ -262,8 +258,6 @@ export interface CreateModelOptions extends HttpAccessOptions {
      * data at a pixel wins).
      */
     sources?: GeoTiffSource[];
-    /** Source: STAC items the user chose, or a selection to search and pick, see {@link StacModelSource}. */
-    stac?: StacModelSource;
     /**
      * Source: a manifest (these same options saved as JSON, see {@link StackManifest}): its URL, a `File` / `Blob`,
      * JSON text or a parsed manifest. Options given next to `manifest` override the manifest's.
@@ -288,8 +282,8 @@ export interface CreateModelOptions extends HttpAccessOptions {
     /**
      * Imagery only: the style, or a function that receives the band names and returns the style. Default for
      * `url`, `file`, `sources` and manifests without a style: a single-band palette file gets its colour table,
-     * every other model {@link autoStyle}. Default for STAC time series: true colour of the last period (1–99 %
-     * percentile stretch), else its first band in grey. Rejected with a `RangeError` together with
+     * every other model {@link autoStyle} of the bands that are opened at once (not those of `lazy` sources).
+     * A style that reads bands of `lazy` sources opens them. Rejected with a `RangeError` together with
      * `dataType: ELEVATION`.
      */
     style?: BandStyle | ((bandNames: string[]) => BandStyle);
@@ -331,7 +325,7 @@ export interface CreateModelOptions extends HttpAccessOptions {
      */
     resolveReference?: (identifier: string) => Promise<string | null>;
     /**
-     * Called after every request the model makes, from `create` on: the source (manifest, STAC items and API),
+     * Called after every request the model makes, from `create` on: the manifest,
      * the headers and data of the files, `.prj` files. For logs, request counters and progress; see
      * {@link RiaGeoTiffRequest}. URLs are reported unsigned and before `rewriteUrl`. Twins share it.
      *
@@ -407,16 +401,14 @@ export interface CreateModelOptions extends HttpAccessOptions {
     statisticsSize?: number;
     /**
      * Signers for URLs that need tokens (see {@link UrlSigner}). A source names one by its `id` (`sign: "..."`);
-     * a source without `sign` is signed by the first whose `matches(url)` is true. Default: none. A catalog
-     * library provides the signers of the storage it knows (`DEFAULT_SIGNERS` of `stac-finder`). Not used for
-     * `file` sources.
+     * a source without `sign` is signed by the first whose `matches(url)` is true. Default: none: write one for
+     * your storage, or take the ones a catalog library provides. Not used for `file` sources.
      */
     signers?: UrlSigner[];
     /**
      * Rewrites every input URL before it is opened, after signing, for example through a CORS proxy. It applies
      * to GeoTIFF URLs and to the `.prj` files next to them (signed and rewritten as their GeoTIFF), not to the
-     * manifest URL or STAC item or API URLs. For a STAC API, pass a connected `StacClient` with its own
-     * `rewriteUrl` as `stac.catalog`.
+     * manifest URL.
      */
     rewriteUrl?: (url: string) => string;
     /**
@@ -432,13 +424,12 @@ export interface CreateModelOptions extends HttpAccessOptions {
     /**
      * Decides per request which credentials, headers and parameters to send, replacing the default rule: the
      * options go only to the origin of a URL the application gave for them (`url`, `sources[i].url`, the manifest
-     * URL, files a manifest lists on its own origin, STAC item URLs), never to discovered URLs (files of a manifest
-     * on another origin, STAC assets, signer token endpoints). Return `null` for none.
+     * URL, files a manifest lists on its own origin), never to discovered URLs (files of a manifest on another
+     * origin, sources that say `access: "none"`, signer token endpoints). Return `null` for none.
      *
      * Called before every request (so it can return a renewed token) with the URL and its kind: `"file"` for
-     * GeoTIFFs and `.prj` files, `"manifest"`, `"stac-api"` for STAC items and API requests of a catalog given as a
-     * URL, `"stac-asset"` for STAC assets without a `stac.assetAccess` hook (`"source"` is only used by
-     * `identifySource`). Not called for signer token endpoints.
+     * GeoTIFFs and `.prj` files, `"manifest"` (`"source"` is only used by `identifySource`). Not called for signer
+     * token endpoints, nor for a source with an `access` of its own.
      */
     access?: AccessHook;
 }
@@ -584,21 +575,8 @@ export interface ModelPerformance {
  *
  * @category Model */
 export interface ModelSource {
-    /** `"sources"` for `url`, `file` and `sources`; `"stac"` for STAC items; `"manifest"` for a manifest. */
-    kind: "sources" | "stac" | "manifest";
-    /** The STAC items the model was built from (STAC sources, and manifests with a `stac` source). */
-    items?: StacItemJson[];
-    /**
-     * Period labels in time order, for a time slider: set for a STAC time series (several periods), unset for a
-     * single period. Labels are those of `periodOf`: `"2024"`, `"2024-Q3"`, `"2024-07"`, `"2024-W29"`,
-     * `"2024-07-15"`. Band names use the label with every character other than a letter, digit or `_` replaced by
-     * `_`: period `"2024-07"` gives `red_2024_07`.
-     */
-    periods?: string[];
-    /** How the STAC search was sent to the server (STAC sources with a selection). */
-    plan?: SearchPlan;
-    /** Number of items the STAC search found, before picking (STAC sources with a selection). */
-    found?: number;
+    /** `"sources"` for `url`, `file` and `sources`; `"manifest"` for a manifest. */
+    kind: "sources" | "manifest";
     /** The manifest (manifest sources). */
     manifest?: StackManifest;
 }
@@ -667,7 +645,7 @@ interface Shared {
 interface PendingSource { input: GeoTiffSource; names: string[]; bands: BandDescription[]; extent?: [number, number, number, number] }
 
 /**
- * Inputs of a STAC model that are opened when a style first reads their bands. Shared by a model and its twins:
+ * Lazy sources: opened when a style first reads their bands, or when the map first needs their area. Shared by a model and its twins:
  * an input opened by one is opened for all.
  */
 interface DeferredInputs {
@@ -714,7 +692,7 @@ const noop = () => undefined;
 
 /**
  * A LuciadRIA raster model that streams Cloud Optimized GeoTIFFs: one file, several files as bands, mosaics of
- * tiles, STAC items and manifests, shown as imagery styled with band math, or as terrain.
+ * tiles and manifests, shown as imagery styled with band math, or as terrain.
  *
  * - **Imagery** (default): bands from one or more files, at any resolution, are resampled onto a quadtree of
  *   `tileSize` tiles, and rendered with a {@link BandStyle}: composites, indices, colour maps, class tables,
@@ -805,15 +783,14 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
     // ------------------------------------------------------------------------------------------------- factory
 
     /**
-     * Creates a model from exactly one source: `url`, `file`, `sources`, `stac` or `manifest` (see
+     * Creates a model from exactly one source: `url`, `file`, `sources` or `manifest` (see
      * {@link CreateModelOptions}). The promise resolves when the model is ready to be put in a layer, with the
      * statistics its style needs, so the first tiles already use the final stretch.
      *
      * Requests made before the promise resolves, in this order:
      *
-     * 1. **Source**: a manifest URL is fetched once; STAC item URLs are fetched once each, in parallel; a STAC
-     *    selection connects to the catalog and runs {@link "ria-geotiff/stac"!StacClient.select | StacClient.select}.
-     * 2. **Headers**: each input is signed (when a signer matches) and opened, at most 8 at a time. Opening reads
+     * 1. **Source**: a manifest URL is fetched once.
+     * 2. **Headers**: each source that is not `lazy` is signed (when a signer matches) and opened, at most 8 at a time. Opening reads
      *    the file's header in whole 64 KiB range requests: usually one, more when the header is large (many
      *    overviews or tiles). A server without range support sends the whole file.
      * 3. **References**: for each URL input without an EPSG reference or `crsName` (and no `options.reference`), one request
@@ -833,9 +810,8 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      *   The extent is the union of the sources, which must all use the same reference.
      * - **Elevation** (`dataType: RasterDataType.ELEVATION`): one band is the height; with several,
      *   `elevation.height` names one or combines them with an expression.
-     * - **STAC** items of one period are a mosaic; several periods a time series with bands `red_2024`, ...
-     *   (see {@link StacModelSource}). The model has a band for every data asset, but only the assets the style
-     *   reads are opened here; the others are opened when a later style first reads them.
+     * - **Lazy sources** (`lazy: true`) give their bands without being opened: they are opened when a style first
+     *   reads them, or, with an `extent`, when the map first needs their area.
      *
      * The function never throws synchronously: every problem rejects the promise, and nothing is cached after a
      * rejection, so calling `GeoTiffTileSetModel.create` again retries from the start. Inputs are signed (their `sign`, else a
@@ -844,8 +820,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      *
      * @param options exactly one source, and the model options, see {@link CreateModelOptions}
      * @returns a promise for the model, with the statistics its style needs. Without `options.style` the model
-     *   starts with a default style (a single-band palette file's colours; a STAC time series: true colour of the
-     *   last period; else `autoStyle(bandNames)`): read it with `getStyle()`, for example to fill a style editor.
+     *   starts with a default style (a single-band palette file's colours, else `autoStyle(bandNames)`): read it with `getStyle()`, for example to fill a style editor.
      *   Whether each file is a COG is in `getBands()[i].locations[j].isCog`.
      * @throws {@link GeoTiffModelError} (rejection) with `cause` `ERROR_LOADING_FILE` when a file cannot be fetched
      *   or read (`originalError` holds the network or geotiff.js error), `BoundsMissing` when a file has no
@@ -856,14 +831,11 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      * @throws {@link StyleError} (rejection) when the style (or `elevation.height`) is invalid for the bands;
      *   `path` names the property
      * @throws {@link ManifestError} (rejection) with the `problems` when a manifest is invalid
-     * @throws {@link "ria-geotiff/stac"!StacError | StacError} (rejection, from `ria-geotiff/stac`) when a STAC
-     *   request fails (`status`, `url`, `body`), or a selection does not fit or finds no suitable item (`problems`)
      * @throws `RangeError` (rejection) for invalid options: not exactly one source, no sources, an input without
      *   `url` or `file`, invalid or duplicate band locations, a band name that is not an identifier, no band named,
      *   a `style` with elevation, a missing `elevation.height` with several bands (the message lists the bands), a
      *   non-finite `elevation.noDataHeight`, an `elevation.tileSize` that is not an integer >= 2, an imagery
-     *   `tileSize` that is not an integer from 16 to 4096, a `byteCacheSize` or `maxReadSize` that is not a positive number, STAC
-     *   items without readable data assets or without the bands needed
+     *   `tileSize` that is not an integer from 16 to 4096, a `byteCacheSize` or `maxReadSize` that is not a positive number
      * @throws `Error` (rejection) for a manifest URL that answers with an HTTP error status, or a relative URL in a
      *   manifest without a base (see {@link CreateModelOptions.base})
      * @throws `SyntaxError` (rejection) when manifest text is not JSON
@@ -897,7 +869,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
     static async create(options: CreateModelOptions): Promise<GeoTiffTileSetModel> {
         const {resolveSource} = await import("./sources/resolve.js");
         const resolved = await resolveSource(options);
-        return GeoTiffTileSetModel.build(resolved.sources, resolved.options, resolved.source, resolved.deferred);
+        return GeoTiffTileSetModel.build(resolved.sources, resolved.options, resolved.source);
     }
 
     /**
@@ -905,11 +877,11 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      *
      * @internal
      */
-    static async build(all: GeoTiffSource[], options: CreateModelOptions, source: ModelSource, later: Set<GeoTiffSource> = new Set()): Promise<GeoTiffTileSetModel> {
+    static async build(all: GeoTiffSource[], options: CreateModelOptions, source: ModelSource): Promise<GeoTiffTileSetModel> {
         if (!all?.length) throw new RangeError("GeoTiffTileSetModel needs at least one source");
         all.forEach((source, i) => checkSource(source, i));
         // The sources opened later: those that say so.
-        const deferredInputs = new Set([...later, ...all.filter((i) => i.lazy)]);
+        const deferredInputs = new Set(all.filter((i) => i.lazy));
         const sources = all.filter((i) => !deferredInputs.has(i));
         if (!sources.length) {
             throw new RangeError("Every source is lazy: at least one must be opened when the model is created (it gives the model its coordinate reference)");
@@ -991,10 +963,14 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
             return new GeoTiffTileSetModel({...base, spec: null, mode: elevationMode(bands, options.elevation ?? {}, entries, period)});
         }
         const names = [...new Set(entries.map((e) => e.name))];
+        // The default style shows what is open: lazy sources stay closed until a style asks for their bands.
+        const opened = usableNames(entriesOf(bands, null), period);
         const spec = options.style === undefined
-            ? defaultStyle(files, bands, usableNames(entries, period))
+            ? defaultStyle(files, bands, opened.length ? opened : usableNames(entries, period))
             : typeof options.style === "function" ? options.style(names) : options.style;
         const model = new GeoTiffTileSetModel({...base, spec, mode: {kind: "image", style: compileFor(spec, entries, period, keysOf(bands, deferred))}});
+        // A style given to create may read bands of lazy sources: they are opened now.
+        await model.openBands(model._style!.requiredBands);
         await model.ensureStatistics(model._style!);
         return model;
     }
@@ -1018,6 +994,14 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         const wanted = new Set(names);
         await this.openPending((p) => p.extent !== undefined && p.names.some((n) => wanted.has(n))
             && p.extent[0] <= area[2] && p.extent[2] >= area[0] && p.extent[1] <= area[3] && p.extent[3] >= area[1]);
+    }
+
+    /** Opens the first lazy source of each of `names`, whatever its area: for bands that have no open file at all. */
+    private async openOneOf(names: string[]): Promise<void> {
+        if (!names.length) return;
+        const pending = this._init.deferred?.pending ?? [];
+        const first = new Set(names.map((name) => pending.find((p) => p.names.includes(name))).filter((p) => p !== undefined));
+        if (first.size) await this.openPending((p) => first.has(p));
     }
 
     private async openPending(needs: (p: PendingSource) => boolean): Promise<void> {
@@ -1059,18 +1043,16 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
     // ------------------------------------------------------------------------------------------------- public API
 
     /**
-     * What the model was opened from: the kind of source and, for STAC sources, the items, the periods of a time
-     * series, the search plan and the number of items found; for manifests, the manifest. Twins share the source.
-     * Makes no requests.
+     * What the model was opened from: `"sources"` (`url`, `file` or `sources`) or `"manifest"`, with the manifest.
+     * Twins share the source. Makes no requests. For the files themselves, see `toManifest(model).sources`; for the
+     * periods of a time series, {@link getPeriods}.
      *
-     * @returns the source description; a time slider reads `periods`, an item list `items`
+     * @returns the source description
      *
      * @example
      * ```ts
-     * // model: a GeoTiffTileSetModel created from STAC items
-     * const {kind, items, periods} = model.getSource();
-     * if (periods) console.log(`time series of ${periods.length} periods: ${periods.join(", ")}`);
-     * else if (kind === "stac") console.log(`mosaic of ${items!.length} items`);
+     * const {kind, manifest} = model.getSource();
+     * if (kind === "manifest") console.log(`opened from a manifest with ${manifest!.sources!.length} files`);
      * ```
      */
     getSource(): ModelSource {
@@ -1078,9 +1060,8 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
     }
 
     /**
-     * Names of the available bands, in input order: every band a style can read. For a STAC model this includes
-     * the bands whose assets are not opened yet (see {@link StacModelSource}); {@link getBands} lists the opened
-     * ones.
+     * Names of the available bands, in input order: every band a style can read, including
+     * those of `lazy` sources that are not opened yet; {@link getBands} lists the opened ones.
      *
      * @returns the band names (in the order of `options.bands` when it was given)
      */
@@ -1260,7 +1241,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
     }
 
     /**
-     * Details of every opened band, including all sources of mosaic bands. For a STAC model, bands whose assets are
+     * Details of every opened band, including all sources of mosaic bands. Bands of `lazy` sources that are
      * not opened yet (no style has read them) are not listed: their details are known once the files are opened.
      *
      * @returns a copy of the {@link BandInfo} of each opened band, in the order they were opened
@@ -1315,8 +1296,8 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      *
      * Requests: none when the bands the style reads are already in the decoded tile cache and its statistics are
      * known. A style that reads other bands costs reads for its statistics (only the new bands of the statistics
-     * grid) and for the visible tiles. In a STAC model, bands whose assets are not opened yet are opened first: the
-     * header of each of their COGs is read once, for this model and its twins.
+     * grid) and for the visible tiles. Bands of `lazy` sources that are not opened yet are opened first: the
+     * header of each of their files is read once, for this model and its twins.
      *
      * The style is applied once its statistics exist: until then the layer keeps drawing the previous style. When
      * calls overlap, the last one wins; earlier ones resolve without applying their style. Style change listeners
@@ -1610,7 +1591,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         const asked = options.bands?.map((b) => findBand(b, entries, this._period)?.key).filter((k): k is string => k !== undefined);
         if (asked) await this.openBands(asked);
         const names = asked
-            ? [...new Set([...asked, ...required])].filter((b) => this._bands.has(b))
+            ? [...new Set([...asked, ...required])]   // a band asked for that has no file here reads as NaN
             : [...this._bands.keys()];
         const arrays = this._elevation
             ? await this.sampleHeights(names, lattice.xs, lattice.ys, finest, finest, null)
@@ -1618,7 +1599,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         // A band of the current period (or without one) goes by its name; a band of another period by name@period.
         const bands: Record<string, number> = {};
         for (const key of names) {
-            const info = this._bands.get(key)!.info;
+            const info = this._bands.get(key)?.info ?? entries.find((e) => e.key === key)!;
             bands[info.period === undefined || info.period === this._period ? info.name : key] = arrays[key][0];
         }
         const sources: Record<string, number> = {};
@@ -1748,8 +1729,8 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      * new value at once, without rebuilding the model; nothing already read is read again. Shared with twins.
      *
      * It applies to the sources that get the model's options (see {@link CreateModelOptions.access}) and have no
-     * `requestHeaders` of their own. STAC assets never get it: renew their tokens in the `stac.assetAccess` hook,
-     * which is called for every request.
+     * `requestHeaders` of their own. A source with `access: "none"` never gets it; a source with an `access` hook
+     * renews its tokens there: the hook is called for every request.
      *
      * @returns the current headers, or null/undefined for none
      *
@@ -2010,10 +1991,17 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
     private async sampleBands(names: string[], lattice: Lattice, signal: AbortSignal | null, fullResolution: boolean, open = true): Promise<BandArrays> {
         // The lazy sources of this area are opened first (not for statistics: they describe what is open).
         if (open) await this.openArea(names, latticeArea(lattice.xs, lattice.ys, lattice.spacingX, lattice.spacingY));
+        // Statistics of a band none of whose files is open yet: one file is opened, to have something to describe.
+        else await this.openOneOf(names.filter((name) => !this._bands.has(name)));
         const byFile = new Map<OpenFile, BandPart[]>();
+        const count = lattice.xs.length * lattice.ys.length;
         const sources = names.map((name) => {
             const source = this._bands.get(name);
-            if (!source) throw new Error(`Unknown band ${name}`);
+            if (!source) {
+                // A band of lazy sources, none of which covers this area: no data here.
+                if (this.keys().includes(name)) return null;
+                throw new Error(`Unknown band ${name}`);
+            }
             for (const part of source.parts) {
                 const list = byFile.get(part.file) ?? [];
                 if (!list.includes(part)) list.push(part);
@@ -2031,7 +2019,8 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
             });
         }));
         const result: BandArrays = {};
-        sources.forEach((source) => {
+        sources.forEach((source, i) => {
+            if (!source) { result[names[i]] = new Float32Array(count).fill(Number.NaN); return; }
             const first = values.get(source.parts[0])!;
             const merged = source.parts.length === 1 ? first : Float32Array.from(first);
             for (const part of source.parts.slice(1)) {
@@ -2147,7 +2136,12 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         const result: BandArrays = {};
         await Promise.all(names.map(async (name) => {
             const source = this._bands.get(name);
-            if (!source) throw new Error(`Unknown band ${name}`);
+            if (!source) {
+                // A band of lazy sources, none of which covers this area: no data here.
+                if (!this.keys().includes(name)) throw new Error(`Unknown band ${name}`);
+                result[name] = new Float32Array(nx * ny).fill(Number.NaN);
+                return;
+            }
             const blocks = await Promise.all(source.parts.map(async (part) => {
                 const [minX, minY, maxX, maxY] = areaExtent(part.file.grids[0]);
                 let i0 = 0, i1 = nx - 1, j0 = 0, j1 = ny - 1;
@@ -2483,7 +2477,7 @@ function compileFor(style: BandStyle, entries: BandEntry[], period: string | nul
 
 /** The reference identifier of each file: its GeoKeys, else a `.prj` file next to it. */
 async function referencesOf(files: OpenFile[], options: CreateModelOptions): Promise<(string | null)[]> {
-    // The file's EPSG reference, else the input's crsName (a STAC asset's proj:code), else a .prj file next to it.
+    // The file's EPSG reference, else the input's crsName (what a catalog states), else a .prj file next to it.
     const references = files.map((f) => referenceIdentifierFromGeoKeys(geoKeysOf(f.images[0])) ?? f.input.crsName ?? null);
     for (let i = 0; i < files.length; i++) {
         const file = files[i];
@@ -2725,9 +2719,9 @@ function accessOf(input: GeoTiffSource, url: string | undefined, options: Create
     return own;
 }
 
-/** How the requests of an input are reported: kind `"stac-asset"` for STAC assets, else `"file"`. */
+/** How the requests of an input are reported: kind `"file"`. */
 function observeOf(input: GeoTiffSource, options: CreateModelOptions): Observe | undefined {
-    return options.onRequest ? {onRequest: options.onRequest, kind: discoveredInputs.get(input)?.kind === "stac-asset" ? "stac-asset" : "file"} : undefined;
+    return options.onRequest ? {onRequest: options.onRequest, kind: "file"} : undefined;
 }
 
 async function openInput(input: GeoTiffSource, options: CreateModelOptions, blocks: DecodedBlockCache, http: HttpState): Promise<OpenFile> {

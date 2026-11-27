@@ -4,7 +4,7 @@ import {accessFetch, addParameters, credentialsMode, type RiaGeoTiffRequestListe
 
 /**
  * HTTP options shared by every request this library makes (GeoTIFF range requests and `.prj` files). Part of the
- * options of {@link GeoTiffTileSetModel.create}, which apply them to files, manifests and STAC items.
+ * options of {@link GeoTiffTileSetModel.create}, which apply them to files and manifests.
  *
  * @category Protected data
  */

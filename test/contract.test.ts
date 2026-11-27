@@ -241,6 +241,34 @@ describe("statistics known beforehand", () => {
     });
 });
 
+describe("a band whose files are all lazy by area", () => {
+    it("has statistics from one of its files, and no data where none of them is", async () => {
+        const s = await serve();
+        const probe = await GeoTiffTileSetModel.create({url: `${s.url}/s2-red-10m.tif`, pool: null});
+        const extent = [...probe.getDataExtent()] as [number, number, number, number];
+        const width = extent[2] - extent[0];
+        const far: [number, number, number, number] = [extent[0] + 10 * width, extent[1], extent[2] + 10 * width, extent[3]];
+        s.requests.length = 0;
+        const model = await GeoTiffTileSetModel.create({pool: null, style: grey("red"), sources: [
+            {url: `${s.url}/s2-red-10m.tif`, bands: ["red"]},
+            {url: `${s.url}/s2-nir-10m.tif`, bands: ["nir"], lazy: true, extent},
+            {url: `${s.url}/far/s2-nir-10m.tif`, bands: ["nir"], lazy: true, extent: far},
+        ]});
+        expect(files(s)).toEqual(["/s2-red-10m.tif"]);
+        // A stretch from statistics needs data: one nir file is opened for it, not all of them.
+        await model.setStyle({render: {type: "pseudocolor", expression: "(nir - red) / (nir + red)"}});
+        expect(files(s)).toEqual(["/s2-nir-10m.tif", "/s2-red-10m.tif"]);
+        expect(model.getStatistics()[0]).toMatchObject({min: expect.any(Number), max: expect.any(Number)});
+        // A band that is declared but has no file at a place gives no data there, not an error.
+        const only = await GeoTiffTileSetModel.create({pool: null, style: grey("red"), sources: [
+            {url: `${s.url}/s2-red-10m.tif`, bands: ["red"]}, {url: `${s.url}/far/s2-nir-10m.tif`, bands: ["nir"], lazy: true, extent: far}]});
+        const [x, y] = [(extent[0] + extent[2]) / 2, (extent[1] + extent[3]) / 2];
+        const values = (await only.getValuesAt(x, y, {bands: ["nir", "red"]}))!.bands;
+        expect(Number.isNaN(values.nir)).toBe(true);
+        expect(values.red).toBeGreaterThan(0);
+    });
+});
+
 describe("error codes: what an application translates", () => {
     it("gives every library error a stable code and the values of its message", async () => {
         const s = await serve();

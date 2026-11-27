@@ -22,11 +22,6 @@
       "import": "./lib/rs/presets.js",
       "default": "./lib/rs/presets.js"
     },
-    "./stac": {
-      "types": "./lib/stac/index.d.ts",
-      "import": "./lib/stac/index.js",
-      "default": "./lib/stac/index.js"
-    },
     "./lib/*.js": "./lib/*.js",
     "./lib/*": "./lib/*.js",
     "./package.json": "./package.json",
@@ -45,19 +40,19 @@
   "sideEffects": false,
   "scripts": {
     "clean": "node -e \"require('fs').rmSync('lib',{recursive:true,force:true})\"",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p test/tsconfig.json --noEmit && tsc -p demo/tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p test/tsconfig.json --noEmit",
     "build": "npm run clean && tsc -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:live": "vitest run --config vitest.live.config.ts",
     "check:no-ria": "node scripts/check-no-ria.mjs",
     "lint": "publint",
-    "verify": "npm run typecheck && npm test && npm run build && npm run check:no-ria && npm run lint",
+    "verify": "npm run typecheck && npm test && npm run build && npm run check:no-ria && npm run check:no-stac && npm run lint",
     "prepublishOnly": "npm run verify",
     "demo": "vite --config demo/vite.config.ts",
     "demo:build": "vite build --config demo/vite.config.ts",
     "docs": "typedoc",
-    "docs:check": "typedoc --emit none --treatValidationWarningsAsErrors"
+    "docs:check": "typedoc --emit none --treatValidationWarningsAsErrors",
+    "check:no-stac": "node scripts/check-no-stac.mjs"
   },
   "keywords": [
     "luciadria",
@@ -86,15 +81,16 @@
     "@luciad/ria": ">=2024.1"
   },
   "dependencies": {
-    "geotiff": "~3.0.5",
-    "ogc-cql2": "^1.7.0"
+    "geotiff": "~3.0.5"
   },
   "devDependencies": {
     "@luciad/ria": "2026.1.2",
     "@shoelace-style/shoelace": "~2.20.1",
     "@types/node": "^22.20.5",
     "chart.js": "^4.6.1",
+    "ogc-cql2": "^1.7.0",
     "publint": "^0.3.25",
+    "stac-finder": "file:vendor/stac-finder-0.1.0.tgz",
     "typedoc": "^0.28.20",
     "typedoc-plugin-markdown": "~4.14.1",
     "typescript": "~5.7.3",

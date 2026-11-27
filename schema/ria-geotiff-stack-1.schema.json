@@ -2,23 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://unpkg.com/ria-geotiff/schema/ria-geotiff-stack-1.schema.json",
   "title": "ria-geotiff manifest, version 1",
-  "description": "The options of GeoTiffTileSetModel.create() as a JSON file: GeoTIFF sources (or STAC items or a STAC selection), band names, data type and styles. Request headers and parameters (secrets) are never part of a manifest. See docs/manifest.md.",
+  "description": "The options of GeoTiffTileSetModel.create() as a JSON file: the GeoTIFF sources with their bands, the data type and styles. Request headers and parameters (secrets) are never part of a manifest. See docs/manifest.md.",
   "type": "object",
   "required": [
     "type",
-    "version"
-  ],
-  "oneOf": [
-    {
-      "required": [
-        "sources"
-      ]
-    },
-    {
-      "required": [
-        "stac"
-      ]
-    }
+    "version",
+    "sources"
   ],
   "additionalProperties": false,
   "properties": {
@@ -46,11 +35,8 @@
       "type": "array",
       "minItems": 1,
       "items": {
-        "$ref": "#/$defs/input"
+        "$ref": "#/$defs/source"
       }
-    },
-    "stac": {
-      "$ref": "#/$defs/stac"
     },
     "style": {
       "$ref": "#/$defs/style"
@@ -139,290 +125,6 @@
     "bandName": {
       "type": "string",
       "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
-    },
-    "input": {
-      "type": "object",
-      "required": [
-        "url"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "url": {
-          "type": "string",
-          "minLength": 1,
-          "description": "URL of a (Cloud Optimized) GeoTIFF, absolute or relative to the manifest."
-        },
-        "bands": {
-          "description": "The bands of the file: a name for each in file order, or descriptions. A band that is not listed does not exist in the model.",
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "oneOf": [
-              {
-                "$ref": "#/$defs/bandName"
-              },
-              {
-                "$ref": "#/$defs/band"
-              }
-            ]
-          }
-        },
-        "scale": {
-          "type": "number"
-        },
-        "offset": {
-          "type": "number"
-        },
-        "nodata": {
-          "oneOf": [
-            {
-              "type": "number"
-            },
-            {
-              "const": "nan"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "resampling": {
-          "enum": [
-            "nearest",
-            "bilinear"
-          ]
-        },
-        "sign": {
-          "type": "string",
-          "minLength": 1,
-          "description": "The id of the signer that signs the URL before it is read (\"planetary-computer\"): one of the signers the application gives the model."
-        },
-        "crsName": {
-          "type": "string",
-          "minLength": 1,
-          "description": "Coordinate reference identifier (\"EPSG:2056\") used when the file declares no EPSG reference, as STAC sources take from proj:code or proj:epsg."
-        },
-        "period": {
-          "type": "string",
-          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
-          "description": "The period the file belongs to, for a time series: \"2024\", \"2024-07\", \"2024-Q3\". Sources of the same band names and different periods are those bands over time."
-        },
-        "lazy": {
-          "type": "boolean",
-          "description": "Open the file only when it is needed: when a style first reads one of its bands, or, with extent, when the map first shows its area. Needs bands."
-        },
-        "extent": {
-          "type": "array",
-          "minItems": 4,
-          "maxItems": 4,
-          "items": {
-            "type": "number"
-          },
-          "description": "The area the file covers, [minX, minY, maxX, maxY] in the coordinate reference of the model. With lazy, the file is opened when that area is first needed."
-        },
-        "resolution": {
-          "oneOf": [
-            {
-              "type": "number",
-              "exclusiveMinimum": 0
-            },
-            {
-              "type": "array",
-              "minItems": 2,
-              "maxItems": 2,
-              "items": {
-                "type": "number",
-                "exclusiveMinimum": 0
-              }
-            }
-          ],
-          "description": "The size of one pixel in units of the coordinate reference, or [x, y]: lets the model plan its levels for a lazy file with an extent."
-        },
-        "access": {
-          "const": "none",
-          "description": "A discovered URL: the credentials, headers and parameters of the model are never sent to it."
-        }
-      }
-    },
-    "stac": {
-      "type": "object",
-      "additionalProperties": false,
-      "oneOf": [
-        {
-          "required": [
-            "items"
-          ]
-        },
-        {
-          "required": [
-            "catalog",
-            "collection"
-          ]
-        }
-      ],
-      "properties": {
-        "items": {
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "type": "string"
-          },
-          "description": "URLs of STAC items, absolute or relative to the manifest."
-        },
-        "per": {
-          "$ref": "#/$defs/period"
-        },
-        "assets": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "naming": {
-          "enum": [
-            "common-name",
-            "asset-key"
-          ]
-        },
-        "bandNames": {
-          "type": "object",
-          "additionalProperties": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              }
-            ]
-          }
-        },
-        "resampling": {
-          "type": "object",
-          "additionalProperties": {
-            "enum": [
-              "nearest",
-              "bilinear"
-            ]
-          }
-        },
-        "catalog": {
-          "type": "string",
-          "description": "URL of a STAC API."
-        },
-        "collection": {
-          "type": "string"
-        },
-        "area": {
-          "oneOf": [
-            {
-              "type": "array",
-              "items": {
-                "type": "number"
-              },
-              "minItems": 4,
-              "maxItems": 4
-            },
-            {
-              "type": "object",
-              "required": [
-                "type",
-                "coordinates"
-              ],
-              "properties": {
-                "type": {
-                  "enum": [
-                    "Polygon",
-                    "MultiPolygon"
-                  ]
-                }
-              }
-            }
-          ]
-        },
-        "datetime": {
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "minItems": 2,
-              "maxItems": 2
-            }
-          ]
-        },
-        "where": {
-          "type": "object"
-        },
-        "maxCloud": {
-          "type": "number"
-        },
-        "bands": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "maxItems": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "pick": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "coverage": {
-              "enum": [
-                "full",
-                "best"
-              ]
-            },
-            "rank": {
-              "oneOf": [
-                {
-                  "enum": [
-                    "least-cloud",
-                    "newest",
-                    "oldest"
-                  ]
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "closestTo"
-                  ],
-                  "properties": {
-                    "closestTo": {
-                      "type": "string"
-                    }
-                  }
-                }
-              ]
-            },
-            "per": {
-              "$ref": "#/$defs/period"
-            },
-            "months": {
-              "type": "array",
-              "items": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 12
-              }
-            }
-          }
-        }
-      }
     },
     "style": {
       "type": "object",
@@ -563,6 +265,110 @@
               }
             }
           }
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "url"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "description": "URL of a (Cloud Optimized) GeoTIFF, absolute or relative to the manifest."
+        },
+        "bands": {
+          "description": "The bands of the file: a name for each in file order, or descriptions. A band that is not listed does not exist in the model.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/bandName"
+              },
+              {
+                "$ref": "#/$defs/band"
+              }
+            ]
+          }
+        },
+        "scale": {
+          "type": "number"
+        },
+        "offset": {
+          "type": "number"
+        },
+        "nodata": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "const": "nan"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "resampling": {
+          "enum": [
+            "nearest",
+            "bilinear"
+          ]
+        },
+        "sign": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The id of the signer that signs the URL before it is read (\"planetary-computer\"): one of the signers the application gives the model."
+        },
+        "crsName": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Coordinate reference identifier (\"EPSG:2056\") used when the file declares no EPSG reference."
+        },
+        "period": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "description": "The period the file belongs to, for a time series: \"2024\", \"2024-07\", \"2024-Q3\". Sources of the same band names and different periods are those bands over time."
+        },
+        "lazy": {
+          "type": "boolean",
+          "description": "Open the file only when it is needed: when a style first reads one of its bands, or, with extent, when the map first shows its area. Needs bands."
+        },
+        "extent": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "number"
+          },
+          "description": "The area the file covers, [minX, minY, maxX, maxY] in the coordinate reference of the model. With lazy, the file is opened when that area is first needed."
+        },
+        "resolution": {
+          "oneOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          ],
+          "description": "The size of one pixel in units of the coordinate reference, or [x, y]: lets the model plan its levels for a lazy file with an extent."
+        },
+        "access": {
+          "const": "none",
+          "description": "A discovered URL: the credentials, headers and parameters of the model are never sent to it."
         }
       }
     }

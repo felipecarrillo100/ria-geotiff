@@ -5,8 +5,9 @@
  *
  * Presets use the common band names of the STAC electro-optical extension, which Earth Search (Sentinel-2) and
  * Planetary Computer (Landsat) use as asset keys: coastal, blue, green, red, rededge1..3, nir, nir09, swir16,
- * swir22, lwir. Landsat's `nir08` is exposed as `nir` by the STAC helpers so that one preset serves both sensors.
- * Band values are expected as surface reflectance (0..1), which the STAC helpers ensure by applying scale/offset.
+ * swir22, lwir. A preset finds its bands by name, alias or role: give the bands those roles (`role: "red"`) and
+ * the presets work whatever the bands are called. Band values are expected as surface reflectance (0..1): declare
+ * the `scale` and `offset` of the data.
  *
  * ```ts
  * import {presetsFor, presetStyle, SCL_CLOUD_MASK} from "ria-geotiff/presets";

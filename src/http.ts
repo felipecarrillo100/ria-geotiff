@@ -7,11 +7,11 @@ import {BaseClient, BaseResponse} from "geotiff";
 
 /**
  * What a request is for, as passed to an {@link AccessHook}: `"file"` (a GeoTIFF or `.prj` file), `"manifest"`,
- * `"stac-api"` (STAC API, catalog and item documents), `"stac-asset"` (a STAC asset), or `"source"` (the requests
+ * or `"source"` (the requests
  * of {@link identifySource}, made before the kind of the URL is known).
  *
  * @category Protected data */
-export type AccessKind = "file" | "manifest" | "stac-api" | "stac-asset" | "source";
+export type AccessKind = "file" | "manifest" | "source";
 
 /**
  * Decides per request which credentials, headers and parameters to send, replacing the library's rule (options only
@@ -124,17 +124,17 @@ export async function accessFetch(url: string, access: HttpRequestOptions | null
 
 /**
  * A request the library made, as given to an `onRequest` listener (of `GeoTiffTileSetModel.create`,
- * `identifySource`, `probeCog`, `readManifest` and `StacClient`): for logs, request counters and progress.
+ * `identifySource`, `probeCog` and `readManifest`): for logs, request counters and progress.
  *
  * `url` is the URL as the application gave it or the library found it: without the added `requestParameters`, without
- * signing (Planetary Computer tokens) and before `rewriteUrl`. Headers and credentials are never reported.
+ * signing (storage tokens) and before `rewriteUrl`. Headers and credentials are never reported.
  *
  * @category Protected data
  */
 export interface RiaGeoTiffRequest {
     /** The URL, without secrets (see above). */
     url: string;
-    /** What was requested: a GeoTIFF or `.prj` file, a manifest, a STAC API document, a STAC asset, or an identified source. */
+    /** What was requested: a GeoTIFF or `.prj` file, a manifest, or an identified source. */
     kind: AccessKind;
     /** `"GET"` or `"POST"`. */
     method: string;
@@ -149,7 +149,7 @@ export interface RiaGeoTiffRequest {
 }
 
 /**
- * Receives every request a model, `identifySource`, `probeCog`, `readManifest` or `StacClient` makes; see
+ * Receives every request a model, `identifySource`, `probeCog` or `readManifest` makes; see
  * {@link RiaGeoTiffRequest}. Errors thrown by the listener are logged and ignored.
  *
  * @category Protected data
@@ -240,7 +240,7 @@ export function redactHeaders(headers: HttpRequestHeaders | null | undefined): R
 
 /**
  * How an input that the library found (not one the application gave) gets options: only on `origin` (a manifest's
- * own server), or through `hook` (STAC `assetAccess`); with neither, none.
+ * own server), or through `hook`; with neither, none.
  *
  * @internal
  *

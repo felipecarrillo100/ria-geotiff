@@ -16,12 +16,6 @@ afterEach(async () => {
     servers = [];
 });
 
-const C = (s: string) => `https://api.stacspec.org/v1.0.0/${s}`;
-const api = {type: "Catalog", id: "api", stac_version: "1.0.0", title: "Test API", description: "An API",
-    conformsTo: [C("core"), C("item-search")], links: [{rel: "search", href: "/search"}]};
-const item = (id: string) => ({type: "Feature", stac_version: "1.1.0", id, properties: {datetime: "2024-01-01T00:00:00Z"},
-    geometry: null, assets: {data: {href: "data.tif", type: "image/tiff"}}, links: []});
-
 function expectKind<K extends IdentifiedSource["kind"]>(found: IdentifiedSource, kind: K): Extract<IdentifiedSource, { kind: K }> {
     expect(found.kind, JSON.stringify(found).slice(0, 300)).toBe(kind);
     return found as Extract<IdentifiedSource, { kind: K }>;
@@ -37,29 +31,6 @@ describe("identifySource", () => {
         expect(s.requests[0].range).toBe(`bytes=0-${IDENTIFY_PROBE_BYTES - 1}`);
     });
 
-    it("works with a server that ignores Range (200 with the whole file)", async () => {
-        const s = await serve({}, {ignoreRange: true});
-        expectKind(await identifySource(`${s.url}/s2-red-10m.tif`), "geotiff");
-        const big = JSON.stringify({type: "FeatureCollection", features: Array.from({length: 600}, (_, i) => item(`item-${i}`))});
-        expect(big.length).toBeGreaterThan(IDENTIFY_PROBE_BYTES);
-        const s2 = await serve({"/big.json": big}, {ignoreRange: true});
-        const found = expectKind(await identifySource(`${s2.url}/big.json`), "stac-item-collection");
-        expect(found.items).toHaveLength(600);
-        expect(s2.requests).toHaveLength(1);   // the rest of the same body, no second request
-    });
-
-    it("reads a JSON document larger than the probe with a second plain GET", async () => {
-        const big = JSON.stringify({type: "FeatureCollection", features: Array.from({length: 600}, (_, i) => item(`item-${i}`)),
-            links: [{rel: "next", href: "big.json?page=2"}]});
-        const s = await serve({"/big.json": big});
-        const found = expectKind(await identifySource(`${s.url}/big.json`), "stac-item-collection");
-        expect(found.items).toHaveLength(600);
-        expect(found.next?.href).toBe(`${s.url}/big.json?page=2`);
-        expect(s.requests.map((r) => r.range)).toEqual([`bytes=0-${IDENTIFY_PROBE_BYTES - 1}`, undefined]);
-        // Relative asset hrefs resolve against the document's URL.
-        expect(found.items[0].assets.data.href).toBe(`${s.url}/data.tif`);
-    });
-
     it("recognises a manifest and reports its problems instead of throwing", async () => {
         const s = await serve({"/broken.json": JSON.stringify({type: "ria-geotiff/stack", version: 2, sources: []})});
         const good = expectKind(await identifySource(`${s.url}/manifest-s2.json`), "manifest");
@@ -67,53 +38,6 @@ describe("identifySource", () => {
         expect(good.manifest.title).toBe("Red and NIR sample");
         const bad = expectKind(await identifySource(`${s.url}/broken.json`), "manifest");
         expect(bad.problems.map((p) => p.path)).toEqual(expect.arrayContaining(["version", "sources"]));
-    });
-
-    it("tells a STAC API, a static catalog, a collection, an item and an item collection apart", async () => {
-        const s = await serve({
-            "/api": JSON.stringify(api),
-            "/api-no-search": JSON.stringify({...api, conformsTo: [C("core")], links: []}),
-            "/api/collections/s2": (origin) => JSON.stringify({type: "Collection", stac_version: "1.0.0", id: "s2", extent: {},
-                links: [{rel: "items", href: `${origin}/api/collections/s2/items`}, {rel: "root", href: `${origin}/api`}]}),
-        });
-        const a = expectKind(await identifySource(`${s.url}/api`), "stac-api");
-        expect([a.url, a.title, a.description]).toEqual([`${s.url}/api`, "Test API", "An API"]);
-        expectKind(await identifySource(`${s.url}/api-no-search`), "stac-catalog");
-        const cat = expectKind(await identifySource(`${s.url}/static-catalog/catalog.json`), "stac-catalog");
-        expect(cat.title).toBe("ria-geotiff sample static catalog");
-        expect(cat.document.links?.find((l) => l.rel === "child")?.href).toBe(`${s.url}/static-catalog/s2-sample/collection.json`);
-        const col = expectKind(await identifySource(`${s.url}/api/collections/s2`), "stac-collection");
-        expect(col.apiUrl).toBe(`${s.url}/api`);
-        const staticCol = expectKind(await identifySource(`${s.url}/static-catalog/s2-sample/collection.json`), "stac-collection");
-        expect(staticCol.apiUrl).toBeUndefined();
-        expect(staticCol.collection.id).toBe("s2-sample");
-        const it_ = expectKind(await identifySource(`${s.url}/static-catalog/s2-sample/a/a.json`), "stac-item");
-        expect(it_.item.assets.red.href).toBe(`${s.url}/s2-red-10m.tif`);
-        const ic = expectKind(await identifySource(`${s.url}/static-catalog/items.json`), "stac-item-collection");
-        expect(ic.items.map((i) => i.id)).toEqual(["sample-2024", "sample-2025"]);
-        expect(ic.items[1].assets.nir.href).toBe(`${s.url}/s2-nir-10m.tif`);
-    });
-
-    it("explains what it cannot open: HTTP status, HTML, other JSON, empty bodies", async () => {
-        const s = await serve({
-            "/secret.tif": {status: 403, body: "Forbidden"},
-            "/page": {body: "<!DOCTYPE html><html><body>Hello</body></html>", contentType: "text/html"},
-            "/other.json": JSON.stringify({name: "not stac"}),
-            "/feature.json": JSON.stringify({type: "Feature", properties: {}, geometry: null}),
-            "/empty": "",
-            "/text": "hello world",
-        });
-        const forbidden = expectKind(await identifySource(`${s.url}/secret.tif`), "unknown");
-        expect(forbidden.status).toBe(403);
-        expect(forbidden.reason).toMatch(/403.*credentials/);
-        expect(expectKind(await identifySource(`${s.url}/missing.tif`), "unknown").reason).toMatch(/404/);
-        expect(expectKind(await identifySource(`${s.url}/page`), "unknown").reason).toMatch(/HTML page/);
-        const other = expectKind(await identifySource(`${s.url}/other.json`), "unknown");
-        expect(other.reason).toMatch(/neither a STAC document nor a ria-geotiff manifest/);
-        expect(other.document).toEqual({name: "not stac"});
-        expect(expectKind(await identifySource(`${s.url}/feature.json`), "unknown").reason).toMatch(/without stac_version/);
-        expect(expectKind(await identifySource(`${s.url}/empty`), "unknown").reason).toMatch(/empty/);
-        expect(expectKind(await identifySource(`${s.url}/text`), "unknown").reason).toMatch(/neither a TIFF nor JSON/);
     });
 
     it("reports an unreachable server as CORS or network failure", async () => {
@@ -153,5 +77,60 @@ describe("identifySource", () => {
         const controller = new AbortController();
         controller.abort(new Error("stopped"));
         await expect(identifySource(`${s.url}/rgb-3857-uint8.tif`, {signal: controller.signal})).rejects.toThrow("stopped");
+    });
+});
+
+describe("identifySource: JSON that is not a manifest is handed to the application", () => {
+    const feature = (id: string) => ({type: "Feature", stac_version: "1.0.0", id, geometry: null, properties: {}, assets: {data: {href: "data.tif"}}});
+
+    it("works with a server that ignores Range (200 with the whole file)", async () => {
+        const s = await serve({}, {ignoreRange: true});
+        expectKind(await identifySource(`${s.url}/s2-red-10m.tif`), "geotiff");
+        const big = JSON.stringify({type: "FeatureCollection", features: Array.from({length: 600}, (_, i) => feature(`item-${i}`))});
+        expect(big.length).toBeGreaterThan(IDENTIFY_PROBE_BYTES);
+        const s2 = await serve({"/big.json": big}, {ignoreRange: true});
+        const found = expectKind(await identifySource(`${s2.url}/big.json`), "json");
+        expect((found.document as { features: unknown[] }).features).toHaveLength(600);
+        expect(s2.requests).toHaveLength(1);   // the rest of the same body, no second request
+    });
+
+    it("reads a JSON document larger than the probe with a second plain GET, and gives it as it was read", async () => {
+        const doc = {type: "FeatureCollection", features: Array.from({length: 600}, (_, i) => feature(`item-${i}`)), links: [{rel: "next", href: "big.json?page=2"}]};
+        const s = await serve({"/big.json": JSON.stringify(doc)});
+        const found = expectKind(await identifySource(`${s.url}/big.json`), "json");
+        expect(found.url).toBe(`${s.url}/big.json`);
+        expect(found.document).toEqual(doc);   // untouched: links and hrefs are the reader's to resolve
+        expect(s.requests.map((r) => r.range)).toEqual([`bytes=0-${IDENTIFY_PROBE_BYTES - 1}`, undefined]);
+    });
+
+    it("does not judge other JSON: a catalog, a GeoJSON feature, an array", async () => {
+        const s = await serve({
+            "/catalog.json": JSON.stringify({type: "Catalog", stac_version: "1.0.0", id: "c", links: []}),
+            "/other.json": JSON.stringify({name: "something else"}),
+            "/list.json": JSON.stringify([1, 2, 3]),
+        });
+        expect(expectKind(await identifySource(`${s.url}/catalog.json`), "json").document).toMatchObject({type: "Catalog", id: "c"});
+        expect(expectKind(await identifySource(`${s.url}/other.json`), "json").document).toEqual({name: "something else"});
+        expect(expectKind(await identifySource(`${s.url}/list.json`), "json").document).toEqual([1, 2, 3]);
+        const file = new Blob([JSON.stringify({type: "Feature", properties: {}, geometry: null})]);
+        expect(expectKind(await identifySource(file), "json").file).toBe(file);
+    });
+
+    it("explains what it cannot open: HTTP status, HTML, broken JSON, empty bodies", async () => {
+        const s = await serve({
+            "/secret.tif": {status: 403, body: "Forbidden"},
+            "/page": {body: "<!DOCTYPE html><html><body>Hello</body></html>", contentType: "text/html"},
+            "/broken.json": "{\"type\": ",
+            "/empty": "",
+            "/text": "hello world",
+        });
+        const forbidden = expectKind(await identifySource(`${s.url}/secret.tif`), "unknown");
+        expect(forbidden.status).toBe(403);
+        expect(forbidden.reason).toMatch(/403.*credentials/);
+        expect(expectKind(await identifySource(`${s.url}/missing.tif`), "unknown").reason).toMatch(/404/);
+        expect(expectKind(await identifySource(`${s.url}/page`), "unknown").reason).toMatch(/HTML page/);
+        expect(expectKind(await identifySource(`${s.url}/broken.json`), "unknown").reason).toMatch(/cannot be parsed/);
+        expect(expectKind(await identifySource(`${s.url}/empty`), "unknown").reason).toMatch(/empty/);
+        expect(expectKind(await identifySource(`${s.url}/text`), "unknown").reason).toMatch(/neither a TIFF nor JSON/);
     });
 });

@@ -2,7 +2,6 @@
   "$schema": "https://typedoc.org/schema.json",
   "entryPoints": [
     "src/index.ts",
-    "src/stac/index.ts",
     "src/rs/ramps.ts",
     "src/rs/presets.ts"
   ],

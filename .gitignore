@@ -16,3 +16,6 @@ demo/dist/
 # Generated API reference pages (inserted into docs/developer-guide.md)
 build/
 spikes/**/*.log
+
+# The stac-finder package used by the tests and the STAC demo, until it is on npm
+!vendor/*.tgz

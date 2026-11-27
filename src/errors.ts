@@ -43,7 +43,7 @@ export type GeoTiffModelErrorCause =
     | "REFERENCE_MISMATCH";
 
 /**
- * One problem found in what the application passed: a manifest, a STAC selection, a style.
+ * One problem found in what the application passed: a manifest, a style.
  *
  * Every error of this library carries a list of these in {@link RiaGeoTiffError.problems}, so a user interface shows
  * them all the same way.
@@ -60,8 +60,8 @@ export interface RiaGeoTiffProblem {
     /** The values the message is made of, by name; absent when the code needs none. */
     params?: Record<string, unknown>;
     /**
-     * Where the problem is, as a JSON path into what was passed: `"sources[0].url"` (manifest), `"datetime"` or
-     * `"where.eo:cloud_cover"` (STAC selection), `"render.red"` (style); `""` for the whole value.
+     * Where the problem is, as a JSON path into what was passed: `"sources[0].url"` (manifest),
+     * `"render.red"` (style); `""` for the whole value.
      */
     path: string;
     /** `"error"`: it cannot work as given; `"warning"`: it works, but perhaps not as expected. */
@@ -78,7 +78,7 @@ const CAUSE_CODES: Record<GeoTiffModelErrorCause, string> = {
 
 /**
  * The base class of every error this library throws or rejects with: {@link GeoTiffModelError} (and
- * {@link GeoTiffReadError}), `StacError` (from `ria-geotiff/stac`), `ManifestError`, `StyleError`,
+ * {@link GeoTiffReadError}), `ManifestError`, `StyleError`,
  * `ColorMapError` and `ExpressionError`. Built-in errors (`RangeError` for invalid options, the
  * signal's reason when a request is aborted) are not of this class.
  *
@@ -138,8 +138,8 @@ export class RiaGeoTiffError extends Error {
     }
 
     /**
-     * The fields of the subclass that are set, for display: for example `{status: 404, url: "..."}` for a
-     * `StacError`, `{cause: "UnknownIdentifier", identifier: "EPSG:25832"}` for a {@link GeoTiffModelError},
+     * The fields of the subclass that are set, for display: for example
+     * `{cause: "UnknownIdentifier", identifier: "EPSG:25832"}` for a {@link GeoTiffModelError},
      * `{path: "render.red"}` for a `StyleError`. A lower-level error (`originalError`) is given as its message.
      * `name`, `message`, `stack`, `problems`, `code` and `params` are not included.
      *

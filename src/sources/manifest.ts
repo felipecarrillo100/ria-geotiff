@@ -5,7 +5,6 @@
  * JSON stand-ins for what JSON cannot hold (`"sign": "planetary-computer"` for a signing function, `"nodata": "nan"`
  * for NaN, `"dataType": "elevation"` for `RasterDataType.ELEVATION`).
  *
- * Instead of `sources`, a manifest may give a `stac` source: item URLs, or a catalog and a selection.
  * Specification: docs/manifest.md. JSON Schema: schema/ria-geotiff-stack-1.schema.json.
  */
 import {RasterDataType} from "@luciad/ria/model/tileset/RasterDataType.js";
@@ -17,8 +16,6 @@ import {RiaGeoTiffError, type RiaGeoTiffProblem} from "../errors.js";
 import {resolveReference} from "../shared.js";
 import type {BandStyle} from "../rs/style.js";
 import {describedBands, PERIOD, type BandDescription} from "../bands.js";
-import type {Bbox, GeoJsonArea} from "../stac/json.js";
-import type {Period} from "../stac/select.js";
 
 /** The value of the `type` property of every manifest: `"ria-geotiff/stack"`.
  *
@@ -39,57 +36,6 @@ export interface ManifestSource extends Omit<GeoTiffSource, "url" | "file" | "si
     sign?: string;
 }
 
-/**
- * A STAC source in JSON: item URLs (relative to the manifest or absolute), or a catalog URL and a selection. The
- * JSON form of {@link StacModelSource}.
- *
- * @category Manifests
- */
-export interface ManifestStacSource {
-    /** URLs of STAC items (instead of `catalog`), fetched when the manifest is opened. */
-    items?: string[];
-    /** The period that groups items: items of one period are a mosaic, several periods a time series. Default `"day"`. */
-    per?: Period;
-    /** Asset keys to use. Default: the assets the style reads. */
-    assets?: string[];
-    /** Band names: EO common names (default) or asset keys. */
-    naming?: "common-name" | "asset-key";
-    /** Band names per asset key, overriding the catalog's (`{"visual": ["red", "green", "blue"]}`). */
-    bandNames?: Record<string, string | string[]>;
-    /** Resampling per asset key, overriding the metadata-based choice. */
-    resampling?: Record<string, "nearest" | "bilinear">;
-    /** URL of a STAC API to search (instead of `items`). */
-    catalog?: string;
-    /** Id of the collection to search (with `catalog`). */
-    collection?: string;
-    /** Area of interest: a `[west, south, east, north]` bounding box in longitude/latitude, or a GeoJSON (Multi)Polygon. */
-    area?: Bbox | GeoJsonArea;
-    /** Date or period of the items: a STAC datetime string, or `[start, end]` with null for an open end. */
-    datetime?: string | [string | null, string | null];
-    /** Filters on item properties, per property a comparison such as `{"lt": 20}` (`eq`, `lt`, `in`, `between`, ...). */
-    where?: Record<string, Record<string, unknown>>;
-    /** Maximum cloud cover in percent (a shorthand for a `where` on `eo:cloud_cover`). */
-    maxCloud?: number;
-    /** Band roles the collection must offer (`["red", "nir"]`), checked before the search. */
-    bands?: string[];
-    /** Stop the search after this many items. Default 300. */
-    maxItems?: number;
-    /** Which of the items found are used: the `Pick` of `StacClient.select`. */
-    pick?: {
-        /** Items whose footprint contains the whole area ("full", default with an area), or the best covering ones. */
-        coverage?: "full" | "best";
-        /** Default least-cloud (then newest). `closestTo` takes a "MM-DD" day of the year (the season) or a date. */
-        rank?: "least-cloud" | "newest" | "oldest" | {
-            /** A "MM-DD" day of the year (the season) or a date: items closest to it rank first. */
-            closestTo: string;
-        };
-        /** Items per period: a time series with bands named `${band}_${period}`. */
-        per?: Period;
-        /** Keep only items of these months (1–12), e.g. a dry season. */
-        months?: number[];
-    };
-}
-
 /** Model options that a manifest may set (the JSON ones of {@link CreateModelOptions}). */
 // Headers and parameters (secrets) are never part of a manifest: they are passed when opening it.
 const MODEL_OPTIONS = ["tileSize", "cacheSize", "byteCacheSize", "statisticsSize", "decodedBlocks", "credentials", "elevation", "period"] as const;
@@ -100,8 +46,6 @@ const MODEL_OPTIONS = ["tileSize", "cacheSize", "byteCacheSize", "statisticsSize
  * `credentials` (a mode, not a secret), `period` (the period shown first) and
  * `elevation`, documented on {@link CreateModelOptions}, and `reference` as an identifier. `requestHeaders` and `requestParameters` are never in a manifest: secrets are
  * passed when opening it.
- *
- * Give either `sources` or `stac`, not both.
  *
  * @category Manifests
  */
@@ -126,10 +70,8 @@ export interface StackManifest extends Partial<Pick<CreateModelOptions, typeof M
      * reference.
      */
     reference?: string;
-    /** The COGs that provide the bands (instead of `stac`). */
-    sources?: ManifestSource[];
-    /** STAC items, or a STAC search, that give the sources when the manifest is opened (instead of `sources`). */
-    stac?: ManifestStacSource;
+    /** The files that provide the bands. */
+    sources: ManifestSource[];
     /** The style the model opens with (imagery). Default: {@link autoStyle}. */
     style?: BandStyle;
     /** Further named styles, for a style picker. */
@@ -137,16 +79,13 @@ export interface StackManifest extends Partial<Pick<CreateModelOptions, typeof M
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const KNOWN = new Set(["$schema", "type", "version", "title", "description", "attribution", "dataType", "reference", "sources", "stac", "style",
+const KNOWN = new Set(["$schema", "type", "version", "title", "description", "attribution", "dataType", "reference", "sources", "style",
     "styles", "bands", ...MODEL_OPTIONS]);
 const INPUT_KEYS = new Set(["url", "bands", "period", "scale", "offset", "nodata", "resampling", "sign", "crsName", "lazy", "extent", "resolution", "access"]);
 const BAND_KEYS = new Set(["name", "band", "role", "aliases", "title", "unit", "wavelength", "dataType", "scale", "offset", "statistics"]);
-const STAC_KEYS = new Set(["items", "per", "assets", "naming", "bandNames", "resampling", "catalog", "collection", "area", "datetime",
-    "where", "maxCloud", "bands", "maxItems", "pick"]);
-
 /**
- * Checks a parsed manifest against the manifest format: `type` and `version`, unknown properties, either `sources`
- * or `stac`, input properties, band names and locations, the data type and the positive numbers. Styles are only
+ * Checks a parsed manifest against the manifest format: `type` and `version`, unknown properties, the sources and their
+ * properties, band names and locations, the data type and the positive numbers. Styles are only
  * checked for being objects: their content is checked when the model is created.
  *
  * @param value the parsed JSON
@@ -167,8 +106,12 @@ export function validateManifest(value: unknown): RiaGeoTiffProblem[] {
     if (!isObject(value)) return [{code: "manifest.invalid", path: "", severity: "error", message: "a manifest is a JSON object"}];
     if (value.type !== MANIFEST_TYPE) add("type", `must be "${MANIFEST_TYPE}"`);
     if (value.version !== 1) add("version", "must be 1");
-    for (const k of Object.keys(value)) if (!KNOWN.has(k)) add(k, "unknown property");
-    if ((value.sources === undefined) === (value.stac === undefined)) add("", "give either sources or stac");
+    for (const k of Object.keys(value)) if (!KNOWN.has(k) && k !== "stac") add(k, "unknown property");
+    // Manifests of earlier versions could hold a STAC search: a manifest lists files now.
+    if (value.stac !== undefined) {
+        problems.push({code: "manifest.stac-unsupported", path: "stac", severity: "error",
+            message: "a manifest lists its files in sources: a STAC search is no longer part of a manifest. Search the catalog in the application and save the model again (toManifest)"});
+    } else if (value.sources === undefined) add("sources", "is required: the files of the model");
     if (value.sources !== undefined) {
         if (!Array.isArray(value.sources) || value.sources.length === 0) add("sources", "must be a non-empty array");
         else value.sources.forEach((input: unknown, i: number) => {
@@ -200,22 +143,6 @@ export function validateManifest(value: unknown): RiaGeoTiffProblem[] {
             if (input.resolution !== undefined && typeof input.resolution !== "number" && !(Array.isArray(input.resolution) && input.resolution.length === 2)) add(`${p}.resolution`, "must be a pixel size or [x, y]");
             if (input.crsName !== undefined && (typeof input.crsName !== "string" || !input.crsName.trim())) add(`${p}.crsName`, 'must be a reference identifier such as "EPSG:2056"');
         });
-    }
-    if (value.stac !== undefined) {
-        const s = value.stac;
-        if (!isObject(s)) add("stac", "must be an object");
-        else {
-            for (const k of Object.keys(s)) if (!STAC_KEYS.has(k)) add(`stac.${k}`, "unknown property");
-            if ((s.items === undefined) === (s.catalog === undefined)) add("stac", "give either items or catalog");
-            if (s.items !== undefined && (!Array.isArray(s.items) || s.items.length === 0 || s.items.some((u) => typeof u !== "string"))) {
-                add("stac.items", "must be a non-empty list of item URLs");
-            }
-            if (s.catalog !== undefined) {
-                if (typeof s.catalog !== "string") add("stac.catalog", "must be the URL of a STAC API");
-                if (typeof s.collection !== "string") add("stac.collection", "must be a collection id");
-            }
-            if (s.bands !== undefined && (!Array.isArray(s.bands) || s.bands.some((b) => typeof b !== "string"))) add("stac.bands", "must be a list of band names");
-        }
     }
     if (value.bands !== undefined) add("bands", "a manifest has no bands of its own: each source lists its bands (sources[n].bands)");
     if (value.dataType !== undefined && value.dataType !== "image" && value.dataType !== "elevation") add("dataType", 'must be "image" or "elevation"');
@@ -342,10 +269,6 @@ export async function manifestToOptions(manifest: StackManifest, base: string | 
         }
         out.sources = sources;
     }
-    if (manifest.stac) {
-        const s = manifest.stac;
-        out.stac = s.items ? {...s, items: s.items.map((u) => resolveUrl(u, base))} : s;
-    }
     return out as Partial<CreateModelOptions>;
 }
 
@@ -362,16 +285,14 @@ function resolveUrl(url: string, base: string | undefined): string {
  *
  * Each input gets its `url` (as given when the model was created), its band names (a string for a single band;
  * mosaic bands appear in each of their sources), and `scale`, `offset` and `resampling` when they differ from 1, 0
- * and bilinear, `nodata` when it was given for the input (NaN as `"nan"`), and `sign: "planetary-computer"` when
- * the input is signed by the Planetary Computer signer, and `crsName` when the input has one (a STAC asset's
- * `proj:code`, so that a file without an EPSG reference reopens). Inputs without any band in the model are left out. The
+ * and bilinear, `nodata` when it was given for the input (NaN as `"nan"`), `sign` when the source names
+ * its signer by id, and `crsName` when the input has one (so that a file without an EPSG reference reopens). Inputs without any band in the model are left out. The
  * model's `tileSize` is written when it was set, and `reference` (its identifier) when the model was opened with
  * `options.reference`, so that the manifest reopens in that reference.
  *
  * Not written: `requestHeaders`, `requestParameters` and `credentials`; `cacheSize`, `byteCacheSize`,
  * `statisticsSize` and `decodedBlocks`; function options (`signers`, `sign` functions (a signer named by its id is written), `rewriteUrl`,
- * `resolve`, `access`, `onReadError`, `pool`); the region of `computeStatistics`. A STAC source is written as its
- * asset sources (unsigned URLs), not as items or a selection. URLs are written as the sources were opened: the
+ * `resolve`, `access`, `onReadError`, `pool`); the region of `computeStatistics`. URLs are written (unsigned) as the sources were opened: the
  * sources of a model opened from a manifest have absolute URLs.
  *
  * @param model the model to describe

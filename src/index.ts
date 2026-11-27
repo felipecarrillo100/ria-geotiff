@@ -11,7 +11,6 @@ export type {
     BandInfo, GeoTiffSource, BandLocation, CreateModelOptions, ElevationOptions, ModelPerformance, ModelSource, Resampling,
     ResolvedSource, GeoTiffTileSetModelInfo, GetInfoGeotiffFromUrlOptions,
 } from "./GeoTiffTileSetModel.js";
-export type {StacModelSource, StacItemsSource, StacCatalogSource, StacItemOptions} from "./stac/source.js";
 // Bands: descriptions, roles, periods.
 export {BAND_ROLES, periodId} from "./bands.js";
 export type {BandDescription, BandOverview, ResolvedBand} from "./bands.js";
@@ -24,7 +23,7 @@ export type {AccessHook, AccessKind, RiaGeoTiffRequest, RiaGeoTiffRequestListene
 export {DEFAULT_ELEVATION_TILE_SIZE} from "./elevation.js";
 
 // Styles and band math. Ready-made ramps and styles are separate, optional entry points: `ria-geotiff/ramps` and
-// `ria-geotiff/presets`; STAC capabilities, selection and asset helpers are in `ria-geotiff/stac`.
+// `ria-geotiff/presets`.
 export type {BandStyle, ChannelSpec, CustomRender, MaskRule, PseudocolorRender, RenderSpec, RgbRender} from "./rs/style.js";
 export {StyleError, DEFAULT_STRETCH} from "./rs/style.js";
 export {compileStyle, legendOf} from "./rs/render.js";
@@ -42,8 +41,7 @@ export type {CompiledExpression, ExpressionArray, ExpressionNode} from "./rs/exp
 // What a URL or file is (one box for any source).
 export {identifySource, IDENTIFY_MAX_JSON_BYTES, IDENTIFY_PROBE_BYTES} from "./sources/identify.js";
 export type {
-    IdentifiedBase, IdentifiedGeoTiff, IdentifiedManifest, IdentifiedSource, IdentifiedStacApi, IdentifiedStacCatalog,
-    IdentifiedStacCollection, IdentifiedStacItem, IdentifiedStacItemCollection, IdentifiedUnknown, IdentifySourceOptions, SourceKind,
+    IdentifiedBase, IdentifiedGeoTiff, IdentifiedJson, IdentifiedManifest, IdentifiedSource, IdentifiedUnknown, IdentifySourceOptions, SourceKind,
 } from "./sources/identify.js";
 export {probeCog} from "./sources/cog.js";
 export type {CogProbe, ProbeCogOptions} from "./sources/cog.js";
@@ -51,4 +49,4 @@ export type {CogProbe, ProbeCogOptions} from "./sources/cog.js";
 // The default style, and manifests (the create options as a JSON file).
 export {autoStyle} from "./sources/autoStyle.js";
 export {MANIFEST_TYPE, ManifestError, readManifest, toManifest, validateManifest} from "./sources/manifest.js";
-export type {StackManifest, ManifestSource, ManifestStacSource} from "./sources/manifest.js";
+export type {StackManifest, ManifestSource} from "./sources/manifest.js";

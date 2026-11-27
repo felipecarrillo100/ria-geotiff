@@ -3,8 +3,9 @@
  */
 
 /**
- * Signs URLs that need a token. Pass signers in {@link CreateModelOptions.signers}; a catalog library that knows a
- * storage service provides them (`DEFAULT_SIGNERS` of `stac-finder`, for the Planetary Computer).
+ * Signs URLs that need a token. Pass signers in {@link CreateModelOptions.signers}; write one for your storage, or
+ * take the ones a catalog library provides (for example `DEFAULT_SIGNERS` of `stac-finder`, for the Planetary
+ * Computer).
  *
  * @example
  * ```ts

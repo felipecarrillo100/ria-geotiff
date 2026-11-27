@@ -1,7 +1,6 @@
 import {afterEach, describe, expect, it} from "vitest";
 import {RasterDataType} from "@luciad/ria/model/tileset/RasterDataType.js";
 import {GeoTiffTileSetModel, toManifest} from "../src/index.js";
-import {StacClient} from "../src/stac/index.js";
 import {addReference, parseWellKnownText} from "@luciad/ria/reference/ReferenceProvider.js";
 import {startRangeServer, tileData, type RecordedRequest} from "./helpers.js";
 
@@ -58,46 +57,6 @@ describe("credentials, headers and parameters reach the intended server only", (
         expect(b.requests.some(carries)).toBe(false);
         expect(JSON.stringify(toManifest(model))).not.toContain(TOKEN);
         expect(toManifest(model)).not.toHaveProperty("requestHeaders");
-    });
-
-    it("sends the token to STAC item URLs, not to the assets (unless assetAccess says so)", async () => {
-        let storage = "";
-        const item = () => JSON.stringify({type: "Feature", id: "i", bbox: [15, 45.12, 15.03, 45.15], properties: {datetime: "2024-06-01T10:00:00Z"},
-            geometry: {type: "Polygon", coordinates: [[[15, 45.12], [15.03, 45.12], [15.03, 45.15], [15, 45.15], [15, 45.12]]]},
-            assets: {red: {href: `${storage}/s2-red-10m.tif`, type: "image/tiff", "eo:bands": [{common_name: "red"}]}}});
-        const {a, b} = await origins({"/item.json": item});
-        storage = b.url;
-        const model = await GeoTiffTileSetModel.create({stac: {items: [`${a.url}/item.json`]}, requestHeaders: headers, pool: null});
-        await tileData(model, {level: 0, x: 0, y: 0});
-        expect(a.requests.every(carries)).toBe(true);
-        expect(b.requests.length).toBeGreaterThan(0);
-        expect(b.requests.some(carries)).toBe(false);
-
-        b.requests.length = 0;
-        await GeoTiffTileSetModel.create({stac: {items: [`${a.url}/item.json`], assetAccess: () => ({requestHeaders: {"X-Storage-Key": "k"}})},
-            requestHeaders: headers, pool: null});
-        expect(b.requests.every((r) => r.headers["x-storage-key"] === "k" && !carries(r))).toBe(true);
-    });
-
-    it("does not follow next links to another origin with the client's token, and redacts headers in plans", async () => {
-        let second = "";
-        const page = (features: unknown[], next?: string) => JSON.stringify({type: "FeatureCollection", features,
-            links: next ? [{rel: "next", href: next}] : []});
-        const feature = (id: string) => ({type: "Feature", id, bbox: [0, 0, 1, 1], properties: {datetime: "2024-01-01T00:00:00Z"}, assets: {}});
-        const {a, b} = await origins({
-            "/v1": (o) => JSON.stringify({conformsTo: ["https://api.stacspec.org/v1.0.0/item-search"], links: [{rel: "search", href: `${o}/v1/search`}]}),
-            "/v1/search": () => page([feature("one")], `${second}/page2`),
-        }, {"/page2": page([feature("two")])});
-        second = b.url;
-        const client = await StacClient.connect(`${a.url}/v1`, {requestHeaders: headers, requestParameters: {token: TOKEN}, method: "GET", verify: "never"});
-        const found = await client.search({}).collect();
-        expect(found.map((i) => i.id)).toEqual(["one", "two"]);
-        expect(a.requests.every(carries)).toBe(true);
-        expect(b.requests.length).toBe(1);
-        expect(b.requests.some(carries)).toBe(false);
-        const plan = client.plan({});
-        expect(plan.code.curl).toContain("Authorization: <redacted>");
-        expect(JSON.stringify(plan)).not.toContain(TOKEN);
     });
 
     it("follows same-origin redirects and refuses cross-origin ones, naming the withheld host", async () => {
