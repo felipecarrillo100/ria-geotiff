@@ -169,20 +169,25 @@ export const STYLE_PRESETS: StylePreset[] = [...COMPOSITES, ...INDICES, ...CLASS
 /**
  * Presets whose bands are all available.
  *
- * @param bandNames - The band names of the data (STAC common names, as the STAC helpers expose them).
- * @returns The presets of {@link STYLE_PRESETS} whose `requires` are all in `bandNames`, in that order. The presets
+ * The presets name bands by what they mean (`red`, `nir`, `swir16`): they fit a model whose bands have those roles
+ * or those names. Pass the model itself, or a list of names.
+ *
+ * @param bands - A model (its band names and roles are used), or the names a style may use.
+ * @returns The presets of {@link STYLE_PRESETS} whose `requires` are all available, in that order. The presets
  *   are shared, not copied.
  *
  * @example
  * ```ts
  * presetsFor(["red", "green", "blue", "nir"]).map((p) => p.id);
  * // ["true-color", "color-infrared", "ndvi", "evi", "savi", "ndwi", "bai"]
+ * const model = ...;   // bands named B02, B03, B04, B08 with roles blue, green, red, nir
+ * presetsFor(model);   // the same presets: they find the bands by their roles
  * ```
  *
  * @category Presets
  */
-export function presetsFor(bandNames: string[]): StylePreset[] {
-    const available = new Set(bandNames);
+export function presetsFor(bands: string[] | { getBandNames(): string[]; getRoles(): string[] }): StylePreset[] {
+    const available = new Set(Array.isArray(bands) ? bands : [...bands.getBandNames(), ...bands.getRoles()]);
     return STYLE_PRESETS.filter((p) => p.requires.every((b) => available.has(b)));
 }
 

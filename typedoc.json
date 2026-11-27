@@ -54,6 +54,7 @@
   "disableSources": true,
   "categoryOrder": [
     "Model",
+    "Bands",
     "Sources",
     "Manifests",
     "Styles",

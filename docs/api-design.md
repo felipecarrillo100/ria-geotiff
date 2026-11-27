@@ -43,7 +43,7 @@ await model.setStyle({render: {type: "pseudocolor", expression: "(nir - red) / (
 
 ## 1. One model class
 
-`GeoTiffTileSetModel` is the only model. It is the engine of the former `StackedGeoTiffTileSetModel` (inputs,
+`GeoTiffTileSetModel` is the only model. It is the engine of the former `StackedGeoTiffTileSetModel` (sources,
 band names, styles, statistics, legends, shared caches) plus what only the original model did: elevation, mosaics
 of tiles, and file inspection. `StackedGeoTiffTileSetModel`, `openCog` and `openManifest` were never released and
 are removed.
@@ -61,9 +61,9 @@ Exactly one source:
 
 | Source option | Type | Meaning |
 |---|---|---|
-| `url` | `string \| URL` | One GeoTIFF by URL (shortcut for `inputs: [{url}]`). |
-| `file` | `Blob \| ArrayBuffer \| GeoTIFF` | One GeoTIFF from memory or a `<input type="file">` (shortcut for `inputs: [{file}]`). |
-| `inputs` | `BandInput[]` | Several GeoTIFFs: as bands (different names) and/or as a mosaic (the same name). |
+| `url` | `string \| URL` | One GeoTIFF by URL (shortcut for `sources: [{url}]`). |
+| `file` | `Blob \| ArrayBuffer \| GeoTIFF` | One GeoTIFF from memory or a `<input type="file">` (shortcut for `sources: [{file}]`). |
+| `sources` | `GeoTiffSource[]` | Several GeoTIFFs: as bands (different names) and/or as a mosaic (the same name). |
 | `stac` | `StacModelSource` | STAC items the user chose, or a selection to search and pick. |
 | `manifest` | `string \| URL \| Blob \| StackManifest` | A manifest: these same options saved as JSON. |
 
@@ -86,8 +86,8 @@ Rules that fill the gaps:
 
 - **Band names.** Without names: GDAL band descriptions, else `b1…bN` for one file, `f1_b1…` for several. With
   `bands`, only the bands named there exist.
-- **Mosaic = same band name in several inputs.** Where inputs overlap, the first input with data at a pixel wins:
-  input order is priority. The extent is the union. All inputs of a band must share the model reference
+- **Mosaic = same band name in several sources.** Where sources overlap, the first input with data at a pixel wins:
+  input order is priority. The extent is the union. All sources of a band must share the model reference
   (`REFERENCE_MISMATCH` otherwise; reprojection is out of scope). This is how
   several STAC items of one date (adjacent tiles) become one picture.
 - **Elevation.** With `dataType: ELEVATION` the model serves heights in metres. One band: that band is the height.
@@ -100,7 +100,7 @@ Rules that fill the gaps:
 - **Errors.** `create` never throws synchronously: every problem rejects the promise, with a library error
   (`GeoTiffModelError` with a cause, `StyleError` with a path, `ManifestError` with problems, `StacError`, or
   `RangeError` for invalid options).
-- **What was opened.** `model.getSource()` returns `{kind: "inputs" | "stac" | "manifest", items?, periods?, plan?,
+- **What was opened.** `model.getSource()` returns `{kind: "sources" | "stac" | "manifest", items?, periods?, plan?,
   found?, manifest?}`: the UI reads periods for a time slider, items for a list.
 
 ### STAC source
@@ -182,8 +182,8 @@ with the same meaning:
 
 They are accepted in the same places LuciadRIA models accept them:
 
-- in `create()` options, for the source given there (`url`, `inputs`, `manifest`, `stac`);
-- per input (`BandInput.credentials`, `.requestHeaders`, `.requestParameters`), overriding the model's for that input;
+- in `create()` options, for the source given there (`url`, `sources`, `manifest`, `stac`);
+- per input (`GeoTiffSource.credentials`, `.requestHeaders`, `.requestParameters`), overriding the model's for that input;
 - in `StacClient.connect(url, options)` (replacing its `headers` option), for the STAC API;
 - as model properties with getters and setters (`model.requestHeaders = {...}`), so an application renews an expiring
   token without rebuilding the model. New requests use the new values; nothing is re-read.
@@ -195,7 +195,7 @@ gave for them**, never to a URL the library discovered:
 
 | Request | Gets the model's credentials, headers, parameters? |
 |---|---|
-| `url`, `inputs[i].url`, the `manifest` URL | Yes, on that URL's origin. |
+| `url`, `sources[i].url`, the `manifest` URL | Yes, on that URL's origin. |
 | Files a manifest lists on the manifest's origin | Yes (same server). |
 | Files a manifest lists on another origin | No. |
 | STAC API requests (landing, collections, search, `next` links) on the API's origin | The client's options, yes. |

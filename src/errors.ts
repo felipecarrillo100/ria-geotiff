@@ -37,7 +37,7 @@ export type GeoTiffModelErrorCause =
      */
     | "READ_TOO_LARGE"
     /**
-     * The inputs of a {@link GeoTiffTileSetModel} declare different coordinate references (and no
+     * The sources of a {@link GeoTiffTileSetModel} declare different coordinate references (and no
      * `options.reference` was given).
      */
     | "REFERENCE_MISMATCH";
@@ -52,7 +52,7 @@ export type GeoTiffModelErrorCause =
  */
 export interface RiaGeoTiffProblem {
     /**
-     * Where the problem is, as a JSON path into what was passed: `"inputs[0].url"` (manifest), `"datetime"` or
+     * Where the problem is, as a JSON path into what was passed: `"sources[0].url"` (manifest), `"datetime"` or
      * `"where.eo:cloud_cover"` (STAC selection), `"render.red"` (style); `""` for the whole value.
      */
     path: string;
@@ -205,7 +205,7 @@ export type GeoTiffReadRecovery = "finerImage" | "nodata";
 export class GeoTiffReadError extends GeoTiffModelError {
     /** URL of the file, or `"file <index>"` when the file was not opened from a URL. */
     readonly url: string;
-    /** Index of the file in the model (0 for single-file models; the order of the inputs for `GeoTiffTileSetModel.create`). */
+    /** Index of the file in the model (0 for single-file models; the order of the sources for `GeoTiffTileSetModel.create`). */
     readonly fileIndex: number;
     /** The image that failed: 0 = full resolution, higher = coarser overviews. */
     readonly image: number;

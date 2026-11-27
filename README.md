@@ -5,7 +5,7 @@ Cloud Optimized GeoTIFF (COG) support for [LuciadRIA](https://www.luciad.com/): 
 them as **imagery** styled with band math in the browser, or uses them as **terrain**.
 
 - **One factory**, `GeoTiffTileSetModel.create(options)`, for one file (`url`, `file`), several files as bands or
-  as a mosaic (`inputs`), STAC items (`stac`) and manifests (`manifest`).
+  as a mosaic (`sources`), STAC items (`stac`) and manifests (`manifest`).
 - **Styles** as JSON: composites, indices from expressions (`(nir - red) / (nir + red)`), colour ramps, class tables,
   masks, statistics-based stretches. Restyling costs no requests.
 - **Terrain** (`dataType: RasterDataType.ELEVATION`) in the tile layout LuciadFusion uses for its elevation.
@@ -55,7 +55,7 @@ cross-origin URLs the server must allow CORS (`Access-Control-Allow-Origin`, and
 ```ts
 const redUrl = ..., nirUrl = ...;        // single-band COGs
 const model = await GeoTiffTileSetModel.create({
-  inputs: [{url: redUrl, bands: "red"}, {url: nirUrl, bands: "nir"}],
+  sources: [{url: redUrl, bands: "red"}, {url: nirUrl, bands: "nir"}],
   style: {render: {type: "pseudocolor", expression: "(nir - red) / (nir + red)", stretch: [-0.2, 0.9],
            colorMap: ramp("rdylgn")}},   // ramp from "ria-geotiff/ramps" (optional ready-made data)
 });
@@ -88,12 +88,12 @@ A DEM published as tiles is one **mosaic**: where tiles overlap, the first one w
 ```ts
 const tileUrls: string[] = ...;          // the tiles of one DEM
 const terrain = await GeoTiffTileSetModel.create({
-  inputs: tileUrls.map((url) => ({url})),
+  sources: tileUrls.map((url) => ({url})),
   dataType: RasterDataType.ELEVATION,
 });
 ```
 
-For imagery, a mosaic is the same band name in several inputs (`inputs: urls.map((url) => ({url, bands: ["red", "green", "blue"]}))`).
+For imagery, a mosaic is the same band name in several sources (`sources: urls.map((url) => ({url, bands: ["red", "green", "blue"]}))`).
 Units, several bands, combining DEMs: see the guide, section 4.4.
 
 Elevation tiles are delivered as LuciadFusion delivers its elevation (LTS) tiles: a quadtree of **64 x 64 point

@@ -35,17 +35,19 @@ function s2Item(id: string, date: string, cloud = 1): StacItemJson {
 const ndvi = {render: {type: "pseudocolor" as const, expression: "(nir - red) / (nir + red)", stretch: [-1, 1] as [number, number]}};
 
 describe("create: one factory, one source", () => {
-    it("opens a URL, a file in memory (ArrayBuffer, Blob, GeoTIFF) and inputs", async () => {
+    it("opens a URL, a file in memory (ArrayBuffer, Blob, GeoTIFF) and sources", async () => {
         const byUrl = await GeoTiffTileSetModel.create({url: `${server.url}/rgb-3857-uint8.tif`, pool: null});
         expect(byUrl.getBandNames()).toEqual(["b1", "b2", "b3"]);
         expect(byUrl.getStyle()!.render).toMatchObject({type: "rgb", red: "b1", green: "b2", blue: "b3"});   // autoStyle
-        expect(byUrl.getSource()).toEqual({kind: "inputs"});
+        expect(byUrl.getSource()).toEqual({kind: "sources"});
         for (const file of [fixtureBytes("rgb-3857-uint8.tif"), new Blob([fixtureBytes("rgb-3857-uint8.tif")]), await openFixture("rgb-3857-uint8.tif")]) {
-            const model = await GeoTiffTileSetModel.create({file, pool: null, bands: {red: "b1", green: "b2", blue: "b3"}});
+            const model = await GeoTiffTileSetModel.create({file, pool: null, bands: ["red", "green", "blue"]});
             expect(model.getStyle()!.render).toMatchObject({type: "rgb", red: "red", green: "green", blue: "blue"});
         }
-        const two = await GeoTiffTileSetModel.create({inputs: [{url: `${server.url}/s2-red-10m.tif`}, {url: `${server.url}/s2-nir-10m.tif`}], pool: null});
-        expect(two.getBandNames()).toEqual(["f1_b1", "f2_b1"]);   // several inputs without names
+        const two = await GeoTiffTileSetModel.create({sources: [{url: `${server.url}/s2-red-10m.tif`}, {url: `${server.url}/s2-nir-10m.tif`}], pool: null});
+        expect(two.getBandNames()).toEqual(["b1"]);   // sources without names that hold the same band: one band, a mosaic
+        await expect(GeoTiffTileSetModel.create({sources: [{url: `${server.url}/s2-red-10m.tif`}], bands: ["red"], pool: null}))
+            .rejects.toThrow(/bands goes with url or file: with sources, give each source its own bands/);
     });
 
     it("rejects (never throws) for a missing or double source and invalid options", async () => {
@@ -57,11 +59,11 @@ describe("create: one factory, one source", () => {
             style: {render: {type: "rgb", red: "nir", green: "b2", blue: "b3"}}})).rejects.toBeInstanceOf(StyleError);
     });
 
-    it("makes a mosaic of the same band name in several inputs: first input with data wins, union extent", async () => {
-        const west = {url: `${server.url}/elevation-3857-float32-west.tif`, bands: "h"};
-        const east = {url: `${server.url}/elevation-3857-float32-east.tif`, bands: "h"};
+    it("makes a mosaic of the same band name in several sources: first input with data wins, union extent", async () => {
+        const west = {url: `${server.url}/elevation-3857-float32-west.tif`, bands: ["h"]};
+        const east = {url: `${server.url}/elevation-3857-float32-east.tif`, bands: ["h"]};
         const single = await GeoTiffTileSetModel.create({url: `${server.url}/elevation-3857-float32.tif`, pool: null});
-        const mosaic = await GeoTiffTileSetModel.create({inputs: [west, east], pool: null});
+        const mosaic = await GeoTiffTileSetModel.create({sources: [west, east], pool: null});
         expect(mosaic.getBandNames()).toEqual(["h"]);
         expect(mosaic.getBands()[0].locations.map((l) => l.input)).toEqual([0, 1]);
         expect(mosaic.getDataExtent()).toEqual(single.getDataExtent());
@@ -69,7 +71,7 @@ describe("create: one factory, one source", () => {
             expect((await mosaic.getValuesAt(x, y))!.bands.h).toBeCloseTo(plane(x, y), 2);
         }
         // Priority: the first input (raised by 1000 m) wins where both have data; elsewhere the second shows.
-        const raised = await GeoTiffTileSetModel.create({inputs: [{...west, offset: 1000}, {url: `${server.url}/elevation-3857-float32.tif`, bands: "h"}], pool: null});
+        const raised = await GeoTiffTileSetModel.create({sources: [{...west, offset: 1000}, {url: `${server.url}/elevation-3857-float32.tif`, bands: ["h"]}], pool: null});
         const [xw, yw] = [1000000 + 1000, 6000000 - 1000], [xe, ye] = [1000000 + 8000, 6000000 - 5000];
         expect((await raised.getValuesAt(xw, yw))!.bands.h).toBeCloseTo(plane(xw, yw) + 1000, 2);
         expect((await raised.getValuesAt(xe, ye))!.bands.h).toBeCloseTo(plane(xe, ye), 2);
@@ -77,9 +79,9 @@ describe("create: one factory, one source", () => {
         expect(rgba.some((v, i) => i % 4 === 3 && v === 255)).toBe(true);
     });
 
-    it("rejects inputs in different references with REFERENCE_MISMATCH", async () => {
+    it("rejects sources in different references with REFERENCE_MISMATCH", async () => {
         await expect(GeoTiffTileSetModel.create({
-            inputs: [{file: await openFixture("s2-red-10m.tif"), bands: "red"}, {file: await openFixture("monthly-4326-float32.tif")}], pool: null,
+            sources: [{file: await openFixture("s2-red-10m.tif"), bands: ["red"]}, {file: await openFixture("monthly-4326-float32.tif")}], pool: null,
         })).rejects.toMatchObject({name: "GeoTiffModelError", cause: "REFERENCE_MISMATCH"});
     });
 });
@@ -102,7 +104,7 @@ describe("create: elevation", () => {
 
     it("computes heights from an expression over several bands", async () => {
         const model = await GeoTiffTileSetModel.create({
-            inputs: [{file: await dem(), bands: "a"}, {file: await dem(), bands: "b"}], pool: null,
+            sources: [{file: await dem(), bands: ["a"]}, {file: await dem(), bands: ["b"]}], pool: null,
             dataType: RasterDataType.ELEVATION, elevation: {height: "(a + b) / 2 + 10"},
         });
         const heights = await tileHeights(model, tile);
@@ -114,12 +116,12 @@ describe("create: elevation", () => {
     });
 
     it("needs elevation.height with several bands, and rejects a style", async () => {
-        const two = async () => [{file: await dem(), bands: "lidar"}, {file: await dem(), bands: "national"}];
-        await expect(GeoTiffTileSetModel.create({inputs: await two(), dataType: RasterDataType.ELEVATION, pool: null}))
+        const two = async () => [{file: await dem(), bands: ["lidar"]}, {file: await dem(), bands: ["national"]}];
+        await expect(GeoTiffTileSetModel.create({sources: await two(), dataType: RasterDataType.ELEVATION, pool: null}))
             .rejects.toThrow(new RangeError("elevation.height is required with several bands: name one or combine them with an expression (bands: lidar, national)"));
         await expect(GeoTiffTileSetModel.create({file: await dem(), dataType: RasterDataType.ELEVATION, pool: null, style: ndvi}))
             .rejects.toBeInstanceOf(RangeError);
-        await expect(GeoTiffTileSetModel.create({inputs: await two(), dataType: RasterDataType.ELEVATION, pool: null, elevation: {height: "lidr"}}))
+        await expect(GeoTiffTileSetModel.create({sources: await two(), dataType: RasterDataType.ELEVATION, pool: null, elevation: {height: "lidr"}}))
             .rejects.toMatchObject({name: "StyleError", path: "elevation.height"});
     });
 
@@ -187,22 +189,22 @@ describe("create: STAC items", () => {
 });
 
 describe("manifests", () => {
-    const valid: StackManifest = {type: "ria-geotiff/stack", version: 1, inputs: [{url: "s2-red-10m.tif", bands: "red"}]};
+    const valid: StackManifest = {type: "ria-geotiff/stack", version: 1, sources: [{url: "s2-red-10m.tif", bands: ["red"]}]};
 
     it("recognises the format and reports problems with JSON paths", () => {
         expect(validateManifest(valid)).toEqual([]);
-        const problems = validateManifest({type: "geojson", version: 2, inputs: [{url: "", bands: ["red", "9x"], nodata: "none", colour: 1}],
-            bands: {nir: "band 4"}, tileSze: 256, dataType: "terrain"});
-        expect(problems.map((p) => p.path)).toEqual(expect.arrayContaining(["type", "version", "tileSze", "inputs[0].url",
-            "inputs[0].bands", "inputs[0].nodata", "inputs[0].colour", "bands.nir", "dataType"]));
-        expect(validateManifest({type: "ria-geotiff/stack", version: 1})[0]).toMatchObject({path: "", message: "give either inputs or stac"});
+        const problems = validateManifest({type: "geojson", version: 2, sources: [{url: "", bands: ["red", "9x"], nodata: "none", colour: 1}],
+            bands: {nir: "f1_b4"}, tileSze: 256, dataType: "terrain"});
+        expect(problems.map((p) => p.path)).toEqual(expect.arrayContaining(["type", "version", "tileSze", "sources[0].url",
+            "sources[0].bands[1]", "sources[0].nodata", "sources[0].colour", "bands", "dataType"]));
+        expect(validateManifest({type: "ria-geotiff/stack", version: 1})[0]).toMatchObject({path: "", message: "give either sources or stac"});
     });
 
-    it("opens inputs relative to the manifest URL; options next to it override the manifest's", async () => {
+    it("opens sources relative to the manifest URL; options next to it override the manifest's", async () => {
         const manifest: StackManifest = {
             type: "ria-geotiff/stack", version: 1, title: "two files",
-            inputs: [{url: "s2-red-10m.tif", nodata: 0}, {url: "s2-nir-10m.tif", nodata: "nan", sign: "planetary-computer"}],
-            bands: {red: "f1_b1", nir: "f2_b1"}, style: ndvi, tileSize: 64,
+            sources: [{url: "s2-red-10m.tif", bands: ["red"], nodata: 0}, {url: "s2-nir-10m.tif", bands: ["nir"], nodata: "nan", sign: "planetary-computer"}],
+            style: ndvi, tileSize: 64,
         };
         vi.stubGlobal("fetch", globalThis.fetch);
         const model = await GeoTiffTileSetModel.create({manifest, base: `${server.url}/x.json`, pool: null});
@@ -214,22 +216,22 @@ describe("manifests", () => {
         // Round trip, including nodata and sign (regression: both were dropped).
         const saved = toManifest(model, {title: "saved"});
         expect(validateManifest(saved)).toEqual([]);
-        expect(saved.inputs).toEqual([
-            {url: `${server.url}/s2-red-10m.tif`, bands: "red", scale: 0.0001, offset: -0.1, nodata: 0},
-            {url: `${server.url}/s2-nir-10m.tif`, bands: "nir", scale: 0.0001, offset: -0.1, nodata: "nan", sign: "planetary-computer"},
+        expect(saved.sources).toEqual([
+            {url: `${server.url}/s2-red-10m.tif`, bands: ["red"], scale: 0.0001, offset: -0.1, nodata: 0},
+            {url: `${server.url}/s2-nir-10m.tif`, bands: ["nir"], scale: 0.0001, offset: -0.1, nodata: "nan", sign: "planetary-computer"},
         ]);
         expect(saved.tileSize).toBe(64);
     });
 
     it("reads manifests from JSON text and Blobs, resolves URLs through a hook, and saves elevation models", async () => {
-        expect((await readManifest(JSON.stringify(valid))).manifest.inputs![0].url).toBe("s2-red-10m.tif");
+        expect((await readManifest(JSON.stringify(valid))).manifest.sources![0].url).toBe("s2-red-10m.tif");
         expect((await readManifest(new Blob([JSON.stringify(valid)]))).manifest.version).toBe(1);
-        await expect(readManifest('{"type": "x", "version": 1, "inputs": []}')).rejects.toBeInstanceOf(ManifestError);
+        await expect(readManifest('{"type": "x", "version": 1, "sources": []}')).rejects.toBeInstanceOf(ManifestError);
         const model = await GeoTiffTileSetModel.create({manifest: valid, resolve: (url) => fixtureBytes(url), pool: null});
         expect(model.getBandNames()).toEqual(["red"]);
         await expect(GeoTiffTileSetModel.create({manifest: valid, pool: null})).rejects.toThrow(/needs a base/);
         const terrain = await GeoTiffTileSetModel.create({manifest: {type: "ria-geotiff/stack", version: 1, dataType: "elevation",
-            inputs: [{url: "elevation-3857-float32.tif"}], elevation: {noDataHeight: -5}}, base: `${server.url}/m.json`, pool: null});
+            sources: [{url: "elevation-3857-float32.tif"}], elevation: {noDataHeight: -5}}, base: `${server.url}/m.json`, pool: null});
         expect(terrain.dataType).toBe(RasterDataType.ELEVATION);
         expect(toManifest(terrain)).toMatchObject({dataType: "elevation", elevation: {height: "b1", noDataHeight: -5}});
     });
@@ -239,9 +241,9 @@ describe("manifests", () => {
         vi.stubGlobal("fetch", vi.fn(async (input: string | URL, init?: RequestInit) => (String(input) === "https://stac.test/item.json"
             ? new Response(JSON.stringify(s2Item("one", "2024-06-01T10:00:00Z")), {status: 200}) : realFetch(input, init))));
         const model = await GeoTiffTileSetModel.create({manifest: {type: "ria-geotiff/stack", version: 1, tileSize: 64,
-            stac: {items: ["https://stac.test/item.json"], assets: ["red"]}, bands: {r: "b1"},
-            style: {render: {type: "pseudocolor", band: "r", stretch: [0, 0.2]}}}, pool: null});
-        expect(model.getBandNames()).toEqual(["r"]);
+            stac: {items: ["https://stac.test/item.json"], assets: ["red"]},
+            style: {render: {type: "pseudocolor", band: "red", stretch: [0, 0.2]}}}, pool: null});
+        expect(model.getBandNames()).toEqual(["red"]);
         expect(model.levelCount).toBe(2);
         expect(model.getSource()).toMatchObject({kind: "manifest"});
         expect(model.getSource().items!.map((i) => i.id)).toEqual(["one"]);

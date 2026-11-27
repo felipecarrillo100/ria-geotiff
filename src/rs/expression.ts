@@ -168,7 +168,9 @@ function tokenize(src: string): Token[] {
             tokens.push({type: "num", value: m[0], pos: start});
             i += m[0].length;
         } else if (/[A-Za-z_]/.test(c)) {
-            const m = /^[A-Za-z_][A-Za-z0-9_]*/.exec(src.slice(i))!;
+            // A name, and for a band of another period `name@period`, the period written with letters, digits and
+            // `_` only (`nir@2024_07` for the period 2024-07), so that `nir@2024 - red` is always a subtraction.
+            const m = /^[A-Za-z_][A-Za-z0-9_]*(@[A-Za-z0-9_]+)?/.exec(src.slice(i))!;
             tokens.push({type: "id", value: m[0], pos: start});
             i += m[0].length;
         } else if (c === "(" || c === ")" || c === ",") {
@@ -272,7 +274,7 @@ export function parseExpression(src: string): ExpressionNode {
             case "num":
                 return {kind: "number", value: Number(t.value)};
             case "id": {
-                if (peek().type === "(") {
+                if (peek().type === "(" && !t.value.includes("@")) {
                     next();
                     const fn = t.value.toLowerCase();
                     if (!(fn in FUNCTIONS)) throw new ExpressionError(`Unknown function "${t.value}"`, t.pos);

@@ -79,7 +79,7 @@ export async function loadSwissArea(area: SwissArea, log: (message: string, erro
         `(${area.width} x ${area.height} km), ${Math.round(performance.now() - t0)} ms`);
 
     const elevationModel = await GeoTiffTileSetModel.create({
-        inputs: [...elevationTiles.values()].map((url) => ({url, bands: "height"})),
+        sources: [...elevationTiles.values()].map((url) => ({url, bands: ["height"]})),
         dataType: RasterDataType.ELEVATION,
         // Problems reading a tile's data while browsing: shown in the demo's log (the model recovers on its own).
         onReadError: (error) => log(`swissALTI3D: ${error.message}`, true),
@@ -92,7 +92,7 @@ export async function loadSwissArea(area: SwissArea, log: (message: string, erro
     try {
         // One mosaic: the same band names in every tile.
         const mosaic = await GeoTiffTileSetModel.create({
-            inputs: [...imageryTiles.values()].map((url) => ({url, bands: ["red", "green", "blue"]})),
+            sources: [...imageryTiles.values()].map((url) => ({url, bands: ["red", "green", "blue"]})),
             style: {render: {type: "rgb", red: "red", green: "green", blue: "blue", stretch: [0, 255]}},
             onReadError: (error) => log(`SWISSIMAGE: ${error.message}`, true),
         });

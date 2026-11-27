@@ -1,8 +1,8 @@
 /**
- * From STAC items to GeoTiffTileSetModel inputs: band names, scale/offset/nodata from the catalog, nearest
+ * From STAC items to GeoTiffTileSetModel sources: band names, scale/offset/nodata from the catalog, nearest
  * resampling for classes and bit masks, signing, and only the assets a style reads.
  */
-import type {BandInput} from "../GeoTiffTileSetModel.js";
+import type {GeoTiffSource} from "../GeoTiffTileSetModel.js";
 import {compileStyle} from "../rs/render.js";
 import type {BandStyle} from "../rs/style.js";
 import {DEFAULT_SIGNERS, resolveAsset, type AssetSigner} from "./assets.js";
@@ -151,7 +151,7 @@ export function assetBandMap(item: StacItemJson, options: Omit<ItemBandsOptions,
 }
 
 /**
- * Band inputs for an item's assets, ready for `GeoTiffTileSetModel.create({inputs})`. Single-band assets give one band
+ * Band sources for an item's assets, ready for `GeoTiffTileSetModel.create({sources})`. Single-band assets give one band
  * each; a multiband asset (NAIP's 4-band image) gives one input with a name per band, from its common names.
  *
  * Each input gets the asset's readable URL (an https href or alternate, passed through `rewriteUrl`), a `sign`
@@ -174,14 +174,14 @@ export function assetBandMap(item: StacItemJson, options: Omit<ItemBandsOptions,
  * const item: StacItemJson = searchResult; // an item returned by a search
  * const assets = ["...", "..."];          // asset keys chosen by the application
  * const style: BandStyle = userStyle;      // a style reading the bands of those assets
- * const inputs = toBandInputs(item, {assets});
- * const model = await GeoTiffTileSetModel.create({inputs, style});
+ * const sources = toBandInputs(item, {assets});
+ * const model = await GeoTiffTileSetModel.create({sources, style});
  * map.layerTree.addChild(new RasterTileSetLayer(model, {label: item.id})); // map: your LuciadRIA WebGLMap
  * ```
  *
  * @category Assets and bands
  */
-export function toBandInputs(item: StacItemJson, options: ItemBandsOptions = {}): BandInput[] {
+export function toBandInputs(item: StacItemJson, options: ItemBandsOptions = {}): GeoTiffSource[] {
     return bandInputsOf(item, options, options.rewriteUrl !== undefined);
 }
 
@@ -193,7 +193,7 @@ export function toBandInputs(item: StacItemJson, options: ItemBandsOptions = {})
  *
  * @category Assets and bands
  */
-export function bandInputsOf(item: StacItemJson, options: ItemBandsOptions, rewritten: boolean): BandInput[] {
+export function bandInputsOf(item: StacItemJson, options: ItemBandsOptions, rewritten: boolean): GeoTiffSource[] {
     const map = assetBandMap(item, options);
     const namesOf = (key: string) => map[key] ?? assetBandMap(item, {...options, assets: [key]})[key];
     let keys = options.assets ?? Object.keys(map);
@@ -211,13 +211,13 @@ export function bandInputsOf(item: StacItemJson, options: ItemBandsOptions, rewr
         const bandList = namesOf(key);
         return {
             url,
-            bands: bandList.length === 1 ? bandList[0] : bandList,
+            bands: bandList,
             scale: band.scale, offset: band.offset,
             nodata: band.nodata,
             resampling: options.resampling?.[key] ?? (categorical ? "nearest" : "bilinear"),
             sign: resolved.sign && (options.rewriteUrl ? async (u: string) => options.rewriteUrl!(await resolved.sign!(u)) : resolved.sign),
             crsName: crsNameOf(item, key),
-        } satisfies BandInput;
+        } satisfies GeoTiffSource;
     });
 }
 

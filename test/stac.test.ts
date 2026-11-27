@@ -403,7 +403,7 @@ describe("selection", () => {
     });
 });
 
-describe("assets and band inputs", () => {
+describe("assets and band sources", () => {
     const s2 = item("S2", {}, undefined, {
         // Earth Search style (STAC 1.0)
         red: {href: "https://e84.test/B04.tif", type: "image/tiff; application=geotiff; profile=cloud-optimized",
@@ -442,13 +442,13 @@ describe("assets and band inputs", () => {
     });
 
     it("opens only the assets a style reads, signs what needs it, and refuses unreadable assets", () => {
-        const inputs = toBandInputs(s2, {style: {render: {type: "pseudocolor", expression: "(nir - red) / (nir + red)"}, mask: [{band: "scl", values: [9]}]}});
-        expect(inputs.map((i) => [i.bands, i.resampling])).toEqual([["red", "bilinear"], ["nir", "bilinear"], ["scl", "nearest"]]);
-        expect(inputs[0]).toMatchObject({url: "https://e84.test/B04.tif", scale: 0.0001, offset: -0.1, nodata: 0, sign: undefined});
+        const sources = toBandInputs(s2, {style: {render: {type: "pseudocolor", expression: "(nir - red) / (nir + red)"}, mask: [{band: "scl", values: [9]}]}});
+        expect(sources.map((i) => [i.bands, i.resampling])).toEqual([[["red"], "bilinear"], [["nir"], "bilinear"], [["scl"], "nearest"]]);
+        expect(sources[0]).toMatchObject({url: "https://e84.test/B04.tif", scale: 0.0001, offset: -0.1, nodata: 0, sign: undefined});
         expect(resolveAsset(pc, "B04").readable).toBe("signed");
         expect(resolveAsset(pc, "SR_B5")).toMatchObject({readable: "no", reason: "requester-pays storage"});
         expect(() => toBandInputs(pc, {assets: ["SR_B5"]})).toThrow(/cannot be read from a browser/);
-        expect(toBandInputs(pc, {assets: ["B04"], rename: (b) => `${b}_2024`})[0].bands).toBe("red_2024");
+        expect(toBandInputs(pc, {assets: ["B04"], rename: (b) => `${b}_2024`})[0].bands).toEqual(["red_2024"]);
     });
 
     it("handles multiband assets: names from common names, or given per asset", () => {
@@ -468,8 +468,8 @@ describe("assets and band inputs", () => {
             scl: {href: "https://x/scl.tif", type: "image/tiff", roles: ["data"]},
             red: {href: "https://x/red.tif", type: "image/tiff", "eo:bands": [{common_name: "red"}]},
         });
-        expect(toBandInputs(it).map((i) => [i.bands, i.resampling])).toEqual([["map", "nearest"], ["qa", "nearest"], ["scl", "nearest"], ["red", "bilinear"]]);
-        expect(toBandInputs(it, {resampling: {scl: "bilinear"}}).find((i) => i.bands === "scl")!.resampling).toBe("bilinear");
+        expect(toBandInputs(it).map((i) => [i.bands, i.resampling])).toEqual([[["map"], "nearest"], [["qa"], "nearest"], [["scl"], "nearest"], [["red"], "bilinear"]]);
+        expect(toBandInputs(it, {resampling: {scl: "bilinear"}}).find((i) => i.bands?.[0] === "scl")!.resampling).toBe("bilinear");
     });
 
         it("signs Planetary Computer URLs with a cached token", async () => {

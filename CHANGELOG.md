@@ -5,6 +5,35 @@
 The versions before 1.0.0 are for fine-tuning: the API may still change from one 0.x version to the next, and each
 change is listed here. The published 0.0.x versions are the earlier, different API.
 
+### Sources and bands, described once (2026-11-27)
+
+Breaking, before the first release of this API. The option `inputs` is now `sources` (and the types `BandInput`,
+`ManifestInput`, `ResolvedInput` are `GeoTiffSource`, `ManifestSource`, `ResolvedSource`): a source is a file.
+
+- **Band descriptions.** A source's `bands` is a list: a name for each band in file order
+  (`["red", "green", "blue", "nir"]`), or descriptions (`BandDescription`): `name`, `band` (which band of the file,
+  from 1), `role`, `aliases`, `title`, `unit`, `wavelength`, `dataType`, `scale`, `offset`. `bands` on `create`
+  describes the one file of `url` or `file`.
+- **Name, role, alias.** A style names a band by its name, one of its aliases or its role (`red`, `nir`, ...), so a
+  style written by meaning works whatever the bands are called. `model.resolveBand(name)` says what a name finds
+  and how; `model.getRoles()`; `presetsFor(model)`. Two bands of one period cannot claim one role or alias.
+- **Time is a dimension.** A source's `period` (`"2024-07"`) makes its bands those of that period. The model shows
+  one period: `getPeriods()`, `period`, `setPeriod(p)` (the style stays, its names now mean that period's bands)
+  and `withPeriod(p)` (a twin, for a swipe of two dates). An expression names a period itself with
+  `name@period` (`nir@2024_07 - nir@2018_07`, see `periodId`). `getValuesAt` gives the current period by name and
+  the others as `name@period`.
+- `model.describeBands()`: every band once, with its description, its periods and whether it is open: a band table.
+  `BandInfo` gains `period`, `role`, `aliases`, `title`, `unit`, `wavelength` and `dataType` (what the description
+  declares, else what the file holds).
+- **Simpler defaults.** Without `bands`, a file's bands are its GDAL band descriptions, else `b1`…`bN`, whatever
+  the other sources are. Sources without `bands` that hold the same bands are therefore one mosaic.
+- **Removed:** the per-model `bands: {red: "f1_b3"}` map and its location codes (say `band` in a description);
+  `bands` as a bare string (write `["red"]`); `null` entries (a band not listed does not exist); the names
+  `f1_b1`, `f2_b1` for unnamed files. A wrong band list is refused with the place of the problem and what is
+  accepted.
+- Manifests and the JSON schema carry the same descriptions, `period` on a source and on the manifest; a manifest
+  with a `bands` map is refused.
+
 A new model engine and API: streamed Cloud Optimized GeoTIFFs as imagery styled with band math, or as terrain, from
 one file, several files, mosaics, STAC items or a manifest. Compared with 0.0.3, the last release on npm.
 
@@ -13,7 +42,7 @@ one file, several files, mosaics, STAC items or a manifest. Compared with 0.0.3,
 | 0.0.x | 0.1.0 |
 |---|---|
 | `createFromURL(url, {credentials, requestHeaders, requestParameters, reference, dataType})` | `GeoTiffTileSetModel.create({url, credentials, requestHeaders, requestParameters, reference, dataType})` |
-| `nodata: -9999` | `GeoTiffTileSetModel.create({inputs: [{url, nodata: -9999}]})` |
+| `nodata: -9999` | `GeoTiffTileSetModel.create({sources: [{url, nodata: -9999}]})` |
 | `gradient: {colorMap, range}` | `style: {render: {type: "pseudocolor", band: "b1", stretch: [range.min, range.max], colorMap: {stops: colorMap.map((s) => ({position: s.level, color: s.color}))}}}` |
 | `bandMapping: {rgb: true, red: 3, green: 2, blue: 1}` | `style: {render: {type: "rgb", red: "b4", green: "b3", blue: "b2", stretch: [0, 255]}}` (bands are 1-based) |
 | `setGradient`, `setBandMapping` / `getGradient`, `getBandMapping` | `model.setStyle(style)` / `model.getStyle()` |
@@ -93,7 +122,7 @@ See the developer guide, "Migrating from 0.0.x", for the full table.
   faster on some servers), to see what a collection holds when it declares no `item_assets`.
   **`elevationHint(collection)`**: whether a collection looks like elevation (keywords, title, description, asset
   keys; not vegetation height or relief shading), with the evidence, since STAC has no field for it.
-- **`BandInput.crsName`** (`"EPSG:2056"`): the reference of a file that declares no EPSG code; STAC sources set it
+- **`GeoTiffSource.crsName`** (`"EPSG:2056"`): the reference of a file that declares no EPSG code; STAC sources set it
   from `proj:code` / `proj:epsg`, and manifests keep it.
 - **`StacClient.connect(collectionUrl)`**: the client of the collection's API (its `root` link, when it has item
   search; otherwise the collection is crawled as a static catalog), with `collectionId` set.
@@ -120,7 +149,7 @@ See the developer guide, "Migrating from 0.0.x", for the full table.
 - **Static STAC catalogs** in `StacClient`: `capabilities.staticCatalog`, collections and items found by crawling
   links (`crawl` limits), searches filtered in the browser; relative asset hrefs resolve against the item's URL.
 - **`GeoTiffTileSetModel.create(options)`**, the one factory, with exactly one source: `url`, `file` (`Blob`,
-  `ArrayBuffer` or `GeoTIFF`), `inputs`, `stac` or `manifest`. It never throws synchronously. Files do not need to
+  `ArrayBuffer` or `GeoTIFF`), `sources`, `stac` or `manifest`. It never throws synchronously. Files do not need to
   be COGs.
 - **Named bands from one or more files** at different resolutions, resampled (bilinear or nearest) onto one tile
   quadtree, with a decoded tile cache shared by concurrent reads. Band names default to GDAL band descriptions, else
@@ -139,9 +168,9 @@ See the developer guide, "Migrating from 0.0.x", for the full table.
   spanning each tile edge to edge, encoded as LuciadElev0 PNG (16-bit + `biNy` chunk, 0.4 m steps), interpolated
   (bilinear, nodata aware) from the most suitable image. GDAL scale/offset is applied; missing data uses
   LuciadFusion's nodata marker (or `elevation.noDataHeight`). Options: `elevation.tileSize`, `elevation.noDataHeight`.
-- **Mosaics**: the same band name in several inputs is one band; the first input with data at a pixel wins, the
+- **Mosaics**: the same band name in several sources is one band; the first input with data at a pixel wins, the
   extent is the union. One elevation model over many COGs, seamless across file borders (LuciadRIA shows only one
-  elevation layer at a time). All inputs must share the reference (`REFERENCE_MISMATCH` otherwise).
+  elevation layer at a time). All sources must share the reference (`REFERENCE_MISMATCH` otherwise).
 - **Twins**: `withStyle(style)` (imagery) and `asElevation(elevation?)` (terrain) share files, downloads, decoded
   blocks and decoded tiles.
 - Inspection and diagnostics: `getValuesAt`, `computeStatistics(bounds?)`, `requestStatistics`, `getBands`,
@@ -205,7 +234,7 @@ See the developer guide, "Migrating from 0.0.x", for the full table.
 - GeoTIFF tie points with a raster offset and `PixelIsPoint` files are georeferenced correctly.
 - COGs with a user-defined projection (GeoKey 32767, the name only in a citation) opened from STAC failed with
   `BoundsMissing`, although the asset declares `proj:epsg` (swisstopo's `ch.agroscope.*` collections). New
-  `BandInput.crsName` (`"EPSG:2056"`) is used when the file declares no EPSG reference, before the `.prj` lookup;
+  `GeoTiffSource.crsName` (`"EPSG:2056"`) is used when the file declares no EPSG reference, before the `.prj` lookup;
   STAC sources set it from `proj:code` / `proj:epsg` of the asset, else the item, and manifests keep it. The
   `BoundsMissing` message now names `crsName`.
 - `StacClient.select` counted items without any GeoTIFF data asset towards `maxItems` (300): on swisstopo's

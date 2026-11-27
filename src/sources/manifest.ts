@@ -1,21 +1,22 @@
 /**
  * The ria-geotiff manifest: the options of `GeoTiffTileSetModel.create()` as a JSON file, ready for an application
- * to open with `GeoTiffTileSetModel.create({manifest})`. Same keys (`inputs`, `bands`, `style`, `dataType`, `tileSize`, ...), plus what
+ * to open with `GeoTiffTileSetModel.create({manifest})`. Same keys (`sources`, `bands`, `style`, `dataType`, `tileSize`, ...), plus what
  * only a file needs: `type` and `version`, a title and description, named `styles`, URLs relative to the file, and
  * JSON stand-ins for what JSON cannot hold (`"sign": "planetary-computer"` for a signing function, `"nodata": "nan"`
  * for NaN, `"dataType": "elevation"` for `RasterDataType.ELEVATION`).
  *
- * Instead of `inputs`, a manifest may give a `stac` source: item URLs, or a catalog and a selection.
+ * Instead of `sources`, a manifest may give a `stac` source: item URLs, or a catalog and a selection.
  * Specification: docs/manifest.md. JSON Schema: schema/ria-geotiff-stack-1.schema.json.
  */
 import {RasterDataType} from "@luciad/ria/model/tileset/RasterDataType.js";
-import type {BandInput, CreateModelOptions, ElevationOptions, GeoTiffTileSetModel, ResolvedInput} from "../GeoTiffTileSetModel.js";
+import type {GeoTiffSource, CreateModelOptions, ElevationOptions, GeoTiffTileSetModel, ResolvedSource} from "../GeoTiffTileSetModel.js";
 import {modelInputs} from "../GeoTiffTileSetModel.js";
 import type {HttpAccessOptions} from "../fileutils.js";
 import {accessFetch, discoveredInputs, originOf, type AccessHook, type RiaGeoTiffRequest, type RiaGeoTiffRequestListener} from "../http.js";
 import {RiaGeoTiffError, type RiaGeoTiffProblem} from "../errors.js";
 import {resolveReference} from "../shared.js";
 import type {BandStyle} from "../rs/style.js";
+import {describedBands, PERIOD, type BandDescription} from "../bands.js";
 import type {Bbox, GeoJsonArea} from "../stac/json.js";
 import type {Period} from "../stac/select.js";
 
@@ -24,15 +25,15 @@ import type {Period} from "../stac/select.js";
  * @category Manifests */
 export const MANIFEST_TYPE = "ria-geotiff/stack";
 
-/** A {@link BandInput} in JSON: `url` may be relative to the manifest; `sign` and `nodata: "nan"` stand in for non-JSON values.
+/** A {@link GeoTiffSource} in JSON: `url` may be relative to the manifest; `sign` and `nodata: "nan"` stand in for non-JSON values.
  *
  * @category Manifests */
-export interface ManifestInput extends Omit<BandInput, "url" | "file" | "sign" | "nodata"> {
+export interface ManifestSource extends Omit<GeoTiffSource, "url" | "file" | "sign" | "nodata"> {
     /** URL of the COG: absolute, or relative to the manifest (or to the `base` option). */
     url: string;
     /** Raw value that marks missing data; `"nan"` stands for NaN, `null` for none. Default: the file's GDAL_NODATA tag. */
     nodata?: number | "nan" | null;
-    /** `"planetary-computer"` signs the URL with Microsoft Planetary Computer SAS tokens (see {@link BandInput.sign}). */
+    /** `"planetary-computer"` signs the URL with Microsoft Planetary Computer SAS tokens (see {@link GeoTiffSource.sign}). */
     sign?: "planetary-computer";
 }
 
@@ -89,16 +90,16 @@ export interface ManifestStacSource {
 
 /** Model options that a manifest may set (the JSON ones of {@link CreateModelOptions}). */
 // Headers and parameters (secrets) are never part of a manifest: they are passed when opening it.
-const MODEL_OPTIONS = ["tileSize", "cacheSize", "byteCacheSize", "statisticsSize", "decodedBlocks", "credentials", "bands", "elevation"] as const;
+const MODEL_OPTIONS = ["tileSize", "cacheSize", "byteCacheSize", "statisticsSize", "decodedBlocks", "credentials", "elevation", "period"] as const;
 
 /**
  * A ria-geotiff manifest (`"type": "ria-geotiff/stack"`, version 1): the JSON form of {@link CreateModelOptions}.
  * It also holds the JSON model options `tileSize`, `cacheSize`, `byteCacheSize`, `statisticsSize`, `decodedBlocks`,
- * `credentials` (a mode, not a secret), `bands` (band names by 1-based location, `{"red": "f1_b3"}`) and
+ * `credentials` (a mode, not a secret), `period` (the period shown first) and
  * `elevation`, documented on {@link CreateModelOptions}, and `reference` as an identifier. `requestHeaders` and `requestParameters` are never in a manifest: secrets are
  * passed when opening it.
  *
- * Give either `inputs` or `stac`, not both.
+ * Give either `sources` or `stac`, not both.
  *
  * @category Manifests
  */
@@ -124,8 +125,8 @@ export interface StackManifest extends Partial<Pick<CreateModelOptions, typeof M
      */
     reference?: string;
     /** The COGs that provide the bands (instead of `stac`). */
-    inputs?: ManifestInput[];
-    /** STAC items, or a STAC search, that give the inputs when the manifest is opened (instead of `inputs`). */
+    sources?: ManifestSource[];
+    /** STAC items, or a STAC search, that give the sources when the manifest is opened (instead of `sources`). */
     stac?: ManifestStacSource;
     /** The style the model opens with (imagery). Default: {@link autoStyle}. */
     style?: BandStyle;
@@ -134,15 +135,15 @@ export interface StackManifest extends Partial<Pick<CreateModelOptions, typeof M
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
-const KNOWN = new Set(["$schema", "type", "version", "title", "description", "attribution", "dataType", "reference", "inputs", "stac", "style",
-    "styles", ...MODEL_OPTIONS]);
-const INPUT_KEYS = new Set(["url", "bands", "scale", "offset", "nodata", "resampling", "sign", "crsName"]);
+const KNOWN = new Set(["$schema", "type", "version", "title", "description", "attribution", "dataType", "reference", "sources", "stac", "style",
+    "styles", "bands", ...MODEL_OPTIONS]);
+const INPUT_KEYS = new Set(["url", "bands", "period", "scale", "offset", "nodata", "resampling", "sign", "crsName"]);
+const BAND_KEYS = new Set(["name", "band", "role", "aliases", "title", "unit", "wavelength", "dataType", "scale", "offset"]);
 const STAC_KEYS = new Set(["items", "per", "assets", "naming", "bandNames", "resampling", "catalog", "collection", "area", "datetime",
     "where", "maxCloud", "bands", "maxItems", "pick"]);
 
 /**
- * Checks a parsed manifest against the manifest format: `type` and `version`, unknown properties, either `inputs`
+ * Checks a parsed manifest against the manifest format: `type` and `version`, unknown properties, either `sources`
  * or `stac`, input properties, band names and locations, the data type and the positive numbers. Styles are only
  * checked for being objects: their content is checked when the model is created.
  *
@@ -165,20 +166,28 @@ export function validateManifest(value: unknown): RiaGeoTiffProblem[] {
     if (value.type !== MANIFEST_TYPE) add("type", `must be "${MANIFEST_TYPE}"`);
     if (value.version !== 1) add("version", "must be 1");
     for (const k of Object.keys(value)) if (!KNOWN.has(k)) add(k, "unknown property");
-    if ((value.inputs === undefined) === (value.stac === undefined)) add("", "give either inputs or stac");
-    if (value.inputs !== undefined) {
-        if (!Array.isArray(value.inputs) || value.inputs.length === 0) add("inputs", "must be a non-empty array");
-        else value.inputs.forEach((input: unknown, i: number) => {
-            const p = `inputs[${i}]`;
+    if ((value.sources === undefined) === (value.stac === undefined)) add("", "give either sources or stac");
+    if (value.sources !== undefined) {
+        if (!Array.isArray(value.sources) || value.sources.length === 0) add("sources", "must be a non-empty array");
+        else value.sources.forEach((input: unknown, i: number) => {
+            const p = `sources[${i}]`;
             if (!isObject(input)) return add(p, "must be an object");
             for (const k of Object.keys(input)) if (!INPUT_KEYS.has(k)) add(`${p}.${k}`, "unknown property");
             if (typeof input.url !== "string" || !input.url) add(`${p}.url`, "must be a URL or a path relative to the manifest");
-            const b = input.bands;
-            if (b !== undefined) {
-                const names = typeof b === "string" ? [b] : Array.isArray(b) ? b.filter((x) => x !== null) : null;
-                if (!names) add(`${p}.bands`, "must be a band name or a list of names in file order (null skips a band)");
-                else names.forEach((n) => { if (typeof n !== "string" || !IDENTIFIER.test(n)) add(`${p}.bands`, `"${String(n)}" is not a valid band name`); });
+            if (input.bands !== undefined) {
+                // The same check as for the option: one message, with the place of the problem.
+                try { describedBands(input.bands, `${p}.bands`); } catch (e) {
+                    const m = /^(\S+?)(?::| must)/.exec((e as Error).message);
+                    add(m ? m[1] : `${p}.bands`, (e as Error).message.replace(/^\S+?:? /, ""));
+                }
+                if (Array.isArray(input.bands)) input.bands.forEach((b: unknown, j: number) => {
+                    if (!isObject(b)) return;
+                    for (const k of Object.keys(b)) if (!BAND_KEYS.has(k)) add(`${p}.bands[${j}].${k}`, "unknown property");
+                    for (const k of ["wavelength", "scale", "offset"] as const) if (b[k] !== undefined && typeof b[k] !== "number") add(`${p}.bands[${j}].${k}`, "must be a number");
+                    for (const k of ["title", "unit", "dataType"] as const) if (b[k] !== undefined && typeof b[k] !== "string") add(`${p}.bands[${j}].${k}`, "must be text");
+                });
             }
+            if (input.period !== undefined && (typeof input.period !== "string" || !PERIOD.test(input.period))) add(`${p}.period`, 'must be a label of letters, digits, - and _, such as "2024-07"');
             for (const k of ["scale", "offset"] as const) if (input[k] !== undefined && typeof input[k] !== "number") add(`${p}.${k}`, "must be a number");
             if (input.nodata !== undefined && input.nodata !== null && input.nodata !== "nan" && typeof input.nodata !== "number") add(`${p}.nodata`, 'must be a number, "nan" or null');
             if (input.resampling !== undefined && input.resampling !== "nearest" && input.resampling !== "bilinear") add(`${p}.resampling`, 'must be "nearest" or "bilinear"');
@@ -202,13 +211,7 @@ export function validateManifest(value: unknown): RiaGeoTiffProblem[] {
             if (s.bands !== undefined && (!Array.isArray(s.bands) || s.bands.some((b) => typeof b !== "string"))) add("stac.bands", "must be a list of band names");
         }
     }
-    if (value.bands !== undefined) {
-        if (!isObject(value.bands)) add("bands", 'must map band names to locations ("f1_b3", or "b3" with one input)');
-        else Object.entries(value.bands).forEach(([n, ref]) => {
-            if (!IDENTIFIER.test(n)) add(`bands.${n}`, "is not a valid band name");
-            if (typeof ref !== "string" || !/^(f\d+_)?b\d+$/.test(ref)) add(`bands.${n}`, 'must be a location such as "f1_b3" (or "b3" with one input)');
-        });
-    }
+    if (value.bands !== undefined) add("bands", "a manifest has no bands of its own: each source lists its bands (sources[n].bands)");
     if (value.dataType !== undefined && value.dataType !== "image" && value.dataType !== "elevation") add("dataType", 'must be "image" or "elevation"');
     if (value.elevation !== undefined && !isObject(value.elevation)) add("elevation", "must be an object");
     if (value.dataType === "elevation" && value.style !== undefined) add("style", "an elevation manifest has no style");
@@ -307,32 +310,32 @@ export async function readManifest(source: string | URL | Blob | StackManifest, 
  * @category Manifests
  */
 export async function manifestToOptions(manifest: StackManifest, base: string | undefined,
-    resolve: ((url: string) => ResolvedInput | Promise<ResolvedInput>) | undefined): Promise<Partial<CreateModelOptions>> {
+    resolve: ((url: string) => ResolvedSource | Promise<ResolvedSource>) | undefined): Promise<Partial<CreateModelOptions>> {
     const out: Record<string, unknown> = {};
     for (const k of MODEL_OPTIONS) if (manifest[k] !== undefined) out[k] = manifest[k];
     if (manifest.dataType === "elevation") out.dataType = RasterDataType.ELEVATION;
     if (manifest.reference !== undefined) out.reference = resolveReference(manifest.reference);
     if (manifest.style !== undefined) out.style = manifest.style;
-    if (manifest.inputs) {
-        const needsSigner = manifest.inputs.some((i) => i.sign === "planetary-computer");
+    if (manifest.sources) {
+        const needsSigner = manifest.sources.some((i) => i.sign === "planetary-computer");
         const signer = needsSigner ? (await import("../stac/assets.js")).planetaryComputerSigner() : undefined;
-        const inputs: BandInput[] = [];
+        const sources: GeoTiffSource[] = [];
         // Listed files get the model's credentials, headers and parameters only on the manifest's own origin.
         const origin = base ? originOf(base) : null;
-        for (const entry of manifest.inputs) {
+        for (const entry of manifest.sources) {
             const {url, sign, nodata, ...rest} = entry;
             const target = resolve ? await resolve(url) : resolveUrl(url, base);
             const isUrl = typeof target === "string" || target instanceof URL;
-            const input: BandInput = {
+            const input: GeoTiffSource = {
                 ...rest,
                 ...(isUrl ? {url: String(target)} : {url, file: target}),
                 ...(nodata === undefined ? {} : {nodata: nodata === "nan" ? Number.NaN : nodata}),
                 ...(sign && signer ? {sign: signer} : {}),
             };
             if (!resolve) discoveredInputs.set(input, {kind: "file", origin});
-            inputs.push(input);
+            sources.push(input);
         }
-        out.inputs = inputs;
+        out.sources = sources;
     }
     if (manifest.stac) {
         const s = manifest.stac;
@@ -348,12 +351,12 @@ function resolveUrl(url: string, base: string | undefined): string {
 }
 
 /**
- * The manifest of a model whose inputs were opened from URLs: each input with its band names in file order, and
+ * The manifest of a model whose sources were opened from URLs: each input with its band names in file order, and
  * the current style (imagery) or the data type and elevation options (terrain). Throws when an input has no URL
  * (opened from a File or ArrayBuffer only) or the style uses functions.
  *
  * Each input gets its `url` (as given when the model was created), its band names (a string for a single band;
- * mosaic bands appear in each of their inputs), and `scale`, `offset` and `resampling` when they differ from 1, 0
+ * mosaic bands appear in each of their sources), and `scale`, `offset` and `resampling` when they differ from 1, 0
  * and bilinear, `nodata` when it was given for the input (NaN as `"nan"`), and `sign: "planetary-computer"` when
  * the input is signed by the Planetary Computer signer, and `crsName` when the input has one (a STAC asset's
  * `proj:code`, so that a file without an EPSG reference reopens). Inputs without any band in the model are left out. The
@@ -363,8 +366,8 @@ function resolveUrl(url: string, base: string | undefined): string {
  * Not written: `requestHeaders`, `requestParameters` and `credentials`; `cacheSize`, `byteCacheSize`,
  * `statisticsSize` and `decodedBlocks`; function options (`signers` other than Planetary Computer, `sign` functions, `rewriteUrl`,
  * `resolve`, `access`, `onReadError`, `pool`); the region of `computeStatistics`. A STAC source is written as its
- * asset inputs (unsigned URLs), not as items or a selection. URLs are written as the inputs were opened: the
- * inputs of a model opened from a manifest have absolute URLs.
+ * asset sources (unsigned URLs), not as items or a selection. URLs are written as the sources were opened: the
+ * sources of a model opened from a manifest have absolute URLs.
  *
  * @param model the model to describe
  * @param details `title`, `description`, `attribution` and named `styles` to add to the manifest. Default none.
@@ -387,22 +390,35 @@ function resolveUrl(url: string, base: string | undefined): string {
  */
 export function toManifest(model: GeoTiffTileSetModel, details: Pick<StackManifest, "title" | "description" | "attribution" | "styles"> = {}): StackManifest {
     const opened = modelInputs(model);
-    const byInput = new Map<number, { names: (string | null)[]; scale: number; offset: number; resampling: string }>();
+    const byInput = new Map<number, { bands: { sample: number; description: BandDescription }[]; scale: number; offset: number; resampling: string }>();
+    const declared = (input: number, name: string): BandDescription | undefined =>
+        (opened[input]?.input.bands ?? []).map((d) => (typeof d === "string" ? {name: d} : d)).find((d) => d.name === name);
     for (const b of model.getBands()) {
         b.locations.forEach((l, i) => {
-            const entry = byInput.get(l.input) ?? {names: [], scale: i === 0 ? b.scale : 1, offset: i === 0 ? b.offset : 0, resampling: b.resampling};
-            while (entry.names.length < l.sample) entry.names.push(null);
-            entry.names[l.sample] = b.name;
+            const entry = byInput.get(l.input) ?? {bands: [], scale: i === 0 ? b.scale : 1, offset: i === 0 ? b.offset : 0, resampling: b.resampling};
+            entry.bands.push({sample: l.sample, description: {name: b.name, ...(b.role ? {role: b.role} : {}), ...(b.aliases.length ? {aliases: b.aliases} : {}),
+                ...(b.title ? {title: b.title} : {}), ...(b.unit ? {unit: b.unit} : {}), ...(b.wavelength !== undefined ? {wavelength: b.wavelength} : {}),
+                // The data type only when the source declared it: otherwise the file says.
+                ...(declared(l.input, b.name)?.dataType ? {dataType: declared(l.input, b.name)!.dataType} : {})}});
             byInput.set(l.input, entry);
         });
     }
-    const inputs: ManifestInput[] = [...byInput.entries()].sort(([a], [b]) => a - b).map(([i, e]) => {
+    // Names alone where that says it all; `band` only where the list does not follow the file's order.
+    const written = (list: { sample: number; description: BandDescription }[]): (string | BandDescription)[] => {
+        const sorted = [...list].sort((x, y) => x.sample - y.sample);
+        const inOrder = sorted.every((x, i) => x.sample === i);
+        return sorted.map((x) => {
+            const d = {...x.description, ...(inOrder ? {} : {band: x.sample + 1})};
+            return Object.keys(d).length === 1 ? d.name : d;
+        });
+    };
+    const sources: ManifestSource[] = [...byInput.entries()].sort(([a], [b]) => a - b).map(([i, e]) => {
         const {input, url, sign} = opened[i];
         if (!url) throw new Error(`Input ${i + 1} was not opened from a URL: it cannot be written to a manifest`);
         const nodata = input.nodata;
         const signer = (sign as { signer?: { id?: string } } | undefined)?.signer?.id ?? (sign as { id?: string } | undefined)?.id;
         const resampling = input.resampling ?? e.resampling;
-        return {url, bands: e.names.length === 1 ? e.names[0]! : e.names,
+        return {url, bands: written(e.bands), ...(input.period !== undefined ? {period: input.period} : {}),
             ...(input.scale !== undefined ? {scale: input.scale} : e.scale !== 1 ? {scale: e.scale} : {}),
             ...(input.offset !== undefined ? {offset: input.offset} : e.offset !== 0 ? {offset: e.offset} : {}),
             ...(resampling !== "bilinear" ? {resampling: resampling as "nearest"} : {}),
@@ -411,7 +427,8 @@ export function toManifest(model: GeoTiffTileSetModel, details: Pick<StackManife
             ...(input.crsName ? {crsName: input.crsName} : {})};
     });
     const options = opened[0]?.options ?? {};
-    const common = {type: MANIFEST_TYPE as typeof MANIFEST_TYPE, version: 1 as const, ...details, inputs,
+    const common = {type: MANIFEST_TYPE as typeof MANIFEST_TYPE, version: 1 as const, ...details, sources,
+        ...(model.period !== null ? {period: model.period} : {}),
         ...(options.reference?.identifier ? {reference: options.reference.identifier} : {}),
         ...(options.tileSize !== undefined ? {tileSize: options.tileSize} : {})};
     const elevation = model.getElevation();

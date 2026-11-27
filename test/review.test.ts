@@ -172,38 +172,38 @@ describe("select: one coordinate reference", () => {
 describe("model options", () => {
     it("4. requests the .prj file through rewriteUrl and with the file's HTTP options", async () => {
         const rewriteUrl = (url: string) => url.replace("https://data.test", server.url);
-        const model = await GeoTiffTileSetModel.create({inputs: [{file: await withoutGeoKeys("s2-red-10m.tif"), url: "https://data.test/scene.tif"}],
+        const model = await GeoTiffTileSetModel.create({sources: [{file: await withoutGeoKeys("s2-red-10m.tif"), url: "https://data.test/scene.tif"}],
             rewriteUrl, pool: null, style: {render: {type: "pseudocolor", band: "b1", stretch: [0, 1]}}});
         expect(model.reference.identifier).toBe("EPSG:32633");
-        await expect(GeoTiffTileSetModel.create({inputs: [{file: await withoutGeoKeys("s2-red-10m.tif"), url: "https://data.test/scene.tif"}], pool: null}))
+        await expect(GeoTiffTileSetModel.create({sources: [{file: await withoutGeoKeys("s2-red-10m.tif"), url: "https://data.test/scene.tif"}], pool: null}))
             .rejects.toMatchObject({cause: "BoundsMissing"});
     });
 
     it("uses the input's crsName when the file declares no EPSG reference (user-defined GeoKeys)", async () => {
         const style = {render: {type: "pseudocolor" as const, band: "b1", stretch: [0, 1] as [number, number]}};
         // No GeoKeys, no URL (so no .prj): crsName gives the reference.
-        const model = await GeoTiffTileSetModel.create({inputs: [{file: await withoutGeoKeys("s2-red-10m.tif"), crsName: "EPSG:32633"}], style, pool: null});
+        const model = await GeoTiffTileSetModel.create({sources: [{file: await withoutGeoKeys("s2-red-10m.tif"), crsName: "EPSG:32633"}], style, pool: null});
         expect(model.reference.identifier).toBe("EPSG:32633");
         // The file's own EPSG reference wins over crsName.
-        const own = await GeoTiffTileSetModel.create({inputs: [{file: await openFixture("s2-red-10m.tif"), crsName: "EPSG:4326"}], style, pool: null});
+        const own = await GeoTiffTileSetModel.create({sources: [{file: await openFixture("s2-red-10m.tif"), crsName: "EPSG:4326"}], style, pool: null});
         expect(own.reference.identifier).toBe("EPSG:32633");
         // crsName comes before the .prj file: no request is made.
         const fetchSpy = vi.fn(async () => new Response("not found", {status: 404}));
         vi.stubGlobal("fetch", fetchSpy);
-        const before = await GeoTiffTileSetModel.create({inputs: [{file: await withoutGeoKeys("s2-red-10m.tif"), url: "https://data.test/scene.tif",
+        const before = await GeoTiffTileSetModel.create({sources: [{file: await withoutGeoKeys("s2-red-10m.tif"), url: "https://data.test/scene.tif",
             crsName: "EPSG:32633"}], style, pool: null});
         expect(before.reference.identifier).toBe("EPSG:32633");
         expect(fetchSpy).not.toHaveBeenCalled();
         // Written to manifests, and validated there.
-        expect(toManifest(before).inputs![0]).toMatchObject({url: "https://data.test/scene.tif", crsName: "EPSG:32633"});
-        expect(validateManifest({...toManifest(before), inputs: [{url: "a.tif", crsName: ""}]}).map((p) => p.path)).toContain("inputs[0].crsName");
+        expect(toManifest(before).sources![0]).toMatchObject({url: "https://data.test/scene.tif", crsName: "EPSG:32633"});
+        expect(validateManifest({...toManifest(before), sources: [{url: "a.tif", crsName: ""}]}).map((p) => p.path)).toContain("sources[0].crsName");
     });
 
-    it("takes crsName of STAC inputs from proj:code or proj:epsg, of the asset before the item", () => {
+    it("takes crsName of STAC sources from proj:code or proj:epsg, of the asset before the item", () => {
         const item = s2Item("a", "2024-06-01T10:00:00Z", {properties: {datetime: "2024-06-01T10:00:00Z", "proj:epsg": 32633}});
         (item.assets.red as Record<string, unknown>)["proj:code"] = "EPSG:2056";
-        const inputs = toBandInputs(item, {assets: ["red", "nir"]});
-        expect(inputs.map((i) => i.crsName)).toEqual(["EPSG:2056", "EPSG:32633"]);
+        const sources = toBandInputs(item, {assets: ["red", "nir"]});
+        expect(sources.map((i) => i.crsName)).toEqual(["EPSG:2056", "EPSG:32633"]);
         expect(toBandInputs(s2Item("b", "2024-06-01T10:00:00Z"), {assets: ["red"]})[0].crsName).toBeUndefined();
     });
 

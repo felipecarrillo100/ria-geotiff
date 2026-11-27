@@ -31,9 +31,9 @@ const redirect = (from: Server, to: string) => `${from.url}/__redirect/${encodeU
 describe("credentials, headers and parameters reach the intended server only", () => {
     it("sends the token to the input's origin, not to an input on another origin with its own options", async () => {
         const {a, b} = await origins();
-        const model = await GeoTiffTileSetModel.create({pool: null, inputs: [
-            {url: `${a.url}/s2-red-10m.tif`, bands: "red", requestHeaders: headers, requestParameters: {token: TOKEN}},
-            {url: `${b.url}/s2-nir-10m.tif`, bands: "nir"},
+        const model = await GeoTiffTileSetModel.create({pool: null, sources: [
+            {url: `${a.url}/s2-red-10m.tif`, bands: ["red"], requestHeaders: headers, requestParameters: {token: TOKEN}},
+            {url: `${b.url}/s2-nir-10m.tif`, bands: ["nir"]},
         ], style: {render: {type: "pseudocolor", band: "nir", stretch: [0, 1]}}});
         await tileData(model, {level: 0, x: 0, y: 0});
         expect(a.requests.length).toBeGreaterThan(0);
@@ -47,7 +47,7 @@ describe("credentials, headers and parameters reach the intended server only", (
     it("gives a manifest's files the token on the manifest's origin only", async () => {
         let other = "";
         const {a, b} = await origins({"/m.json": () => JSON.stringify({type: "ria-geotiff/stack", version: 1,
-            inputs: [{url: "s2-red-10m.tif", bands: "red"}, {url: `${other}/s2-nir-10m.tif`, bands: "nir"}],
+            sources: [{url: "s2-red-10m.tif", bands: ["red"]}, {url: `${other}/s2-nir-10m.tif`, bands: ["nir"]}],
             style: {render: {type: "pseudocolor", band: "nir", stretch: [0, 1]}}})});
         other = b.url;
         const model = await GeoTiffTileSetModel.create({manifest: `${a.url}/m.json`, requestHeaders: headers, pool: null});

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://unpkg.com/ria-geotiff/schema/ria-geotiff-stack-1.schema.json",
   "title": "ria-geotiff manifest, version 1",
-  "description": "The options of GeoTiffTileSetModel.create() as a JSON file: GeoTIFF inputs (or STAC items or a STAC selection), band names, data type and styles. Request headers and parameters (secrets) are never part of a manifest. See docs/manifest.md.",
+  "description": "The options of GeoTiffTileSetModel.create() as a JSON file: GeoTIFF sources (or STAC items or a STAC selection), band names, data type and styles. Request headers and parameters (secrets) are never part of a manifest. See docs/manifest.md.",
   "type": "object",
   "required": [
     "type",
@@ -11,7 +11,7 @@
   "oneOf": [
     {
       "required": [
-        "inputs"
+        "sources"
       ]
     },
     {
@@ -42,7 +42,7 @@
     "attribution": {
       "type": "string"
     },
-    "inputs": {
+    "sources": {
       "type": "array",
       "minItems": 1,
       "items": {
@@ -51,17 +51,6 @@
     },
     "stac": {
       "$ref": "#/$defs/stac"
-    },
-    "bands": {
-      "type": "object",
-      "description": "Band names by location: {\"red\": \"f1_b3\"} is band 3 of the first input; with one input \"b3\" is enough. Only these bands exist in the model.",
-      "propertyNames": {
-        "$ref": "#/$defs/bandName"
-      },
-      "additionalProperties": {
-        "type": "string",
-        "pattern": "^(f[0-9]+_)?b[0-9]+$"
-      }
     },
     "style": {
       "$ref": "#/$defs/style"
@@ -139,6 +128,11 @@
           "type": "number"
         }
       }
+    },
+    "period": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+      "description": "The period shown when the manifest is opened, for a time series (see the period of a source). Default: the last one."
     }
   },
   "$defs": {
@@ -159,25 +153,19 @@
           "description": "URL of a (Cloud Optimized) GeoTIFF, absolute or relative to the manifest."
         },
         "bands": {
-          "description": "Band names: one name, or a list in file order (null skips a band).",
-          "oneOf": [
-            {
-              "$ref": "#/$defs/bandName"
-            },
-            {
-              "type": "array",
-              "items": {
-                "oneOf": [
-                  {
-                    "$ref": "#/$defs/bandName"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+          "description": "The bands of the file: a name for each in file order, or descriptions. A band that is not listed does not exist in the model.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/bandName"
+              },
+              {
+                "$ref": "#/$defs/band"
               }
-            }
-          ]
+            ]
+          }
         },
         "scale": {
           "type": "number"
@@ -214,6 +202,11 @@
           "type": "string",
           "minLength": 1,
           "description": "Coordinate reference identifier (\"EPSG:2056\") used when the file declares no EPSG reference, as STAC sources take from proj:code or proj:epsg."
+        },
+        "period": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "description": "The period the file belongs to, for a time series: \"2024\", \"2024-07\", \"2024-Q3\". Sources of the same band names and different periods are those bands over time."
         }
       }
     },
@@ -435,6 +428,60 @@
         "quarter",
         "year"
       ]
+    },
+    "band": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false,
+      "description": "One band of a file, described.",
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/bandName",
+          "description": "The name of the band: its identity, used in styles and expressions."
+        },
+        "band": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Which band of the file, counted from 1. Default: its place in the list."
+        },
+        "role": {
+          "$ref": "#/$defs/bandName",
+          "description": "What the band means (\"red\", \"nir\"): a style may use it in place of the name."
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/bandName"
+          },
+          "description": "Other names that find the band."
+        },
+        "title": {
+          "type": "string",
+          "description": "A title for people."
+        },
+        "unit": {
+          "type": "string",
+          "description": "The unit of its values, after scale and offset."
+        },
+        "wavelength": {
+          "type": "number",
+          "description": "Its centre wavelength in micrometres."
+        },
+        "dataType": {
+          "type": "string",
+          "description": "The type of the raw values: \"uint8\", \"uint16\", \"int16\", \"float32\", ..."
+        },
+        "scale": {
+          "type": "number",
+          "description": "Multiplier of value = raw * scale + offset for this band."
+        },
+        "offset": {
+          "type": "number",
+          "description": "Offset of value = raw * scale + offset for this band."
+        }
+      }
     }
   }
 }

@@ -855,20 +855,20 @@ export function initStac(hooks: AddLayerHooks, elsewhere: (source: string) => vo
         const height = heights.find((h) => h.value.replace(/[^A-Za-z0-9:._-]/g, "_") === value) ?? heights[0];
         if (!height) { showError(new Error("None of the chosen items has a GeoTIFF asset to take heights from.")); return; }
         const items = newestPerFootprint(chosenItems);
-        const inputs = items.flatMap((item) => {
+        const sources = items.flatMap((item) => {
             const key = height.keyOf(item);
             return key ? toBandInputs(item, {assets: [key], rewriteUrl: relay}) : [];
-        }).map(({bands: _bands, ...input}) => ({...input, bands: "elevation"}));
-        if (!inputs.length) { showError(new Error(`None of the chosen items has ${height.label}.`)); return; }
+        }).map(({bands: _bands, ...input}) => ({...input, bands: ["elevation"]}));
+        if (!sources.length) { showError(new Error(`None of the chosen items has ${height.label}.`)); return; }
         const title = details?.title ?? details?.id ?? items[0].collection ?? "Terrain";
         const client = catalog?.client;
         const dropped = chosenItems.length - items.length;
-        const scene = opened(title, `${client ? new URL(client.url).host : "item collection"} · terrain · ${inputs.length} tile(s) · ${height.label}`,
-            `Chosen in the STAC tab as terrain: ${inputs.length} tile(s)${dropped ? ` (${dropped} older survey(s) of the same tiles left out)` : ""}.`,
+        const scene = opened(title, `${client ? new URL(client.url).host : "item collection"} · terrain · ${sources.length} tile(s) · ${height.label}`,
+            `Chosen in the STAC tab as terrain: ${sources.length} tile(s)${dropped ? ` (${dropped} older survey(s) of the same tiles left out)` : ""}.`,
             async (self) => {
                 // The shared create: logged, with the definitions of references LuciadRIA does not ship (LV95).
-                const model = await create({inputs, dataType: RasterDataType.ELEVATION});
-                self.details = `${inputs.length} tile(s): ${items.map((i) => `${i.id} ${dateOf(i)}`).join(", ")}`;
+                const model = await create({sources, dataType: RasterDataType.ELEVATION});
+                self.details = `${sources.length} tile(s): ${items.map((i) => `${i.id} ${dateOf(i)}`).join(", ")}`;
                 return model;
             }, found?.area ? {view: {bbox: found.area}} : {});
         const button = $<SlButton>("stac-show");

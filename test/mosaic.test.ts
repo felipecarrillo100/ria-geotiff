@@ -11,7 +11,7 @@ describe("create: one elevation model over several COGs (mosaic)", () => {
 
     const halves = () => [`${server.url}/elevation-3857-float32-west.tif`, `${server.url}/elevation-3857-float32-east.tif`];
     const mosaicOf = (urls: string[], options: { onReadError?: (e: GeoTiffReadError) => void } = {}) => GeoTiffTileSetModel.create({
-        inputs: urls.map((url) => ({url})), dataType: RasterDataType.ELEVATION, pool: null, ...options,
+        sources: urls.map((url) => ({url})), dataType: RasterDataType.ELEVATION, pool: null, ...options,
     });
 
     it("covers the union of the files with the single-file structure", async () => {
@@ -29,13 +29,14 @@ describe("create: one elevation model over several COGs (mosaic)", () => {
     it("makes unnamed single-band files one mosaic band, and keeps explicit names", async () => {
         expect((await mosaicOf(halves())).getBandNames()).toEqual(["elevation"]);
         const named = await GeoTiffTileSetModel.create({
-            inputs: halves().map((url) => ({url, bands: "height"})), dataType: RasterDataType.ELEVATION, pool: null,
+            sources: halves().map((url) => ({url, bands: ["height"]})), dataType: RasterDataType.ELEVATION, pool: null,
         });
         expect(named.getBandNames()).toEqual(["height"]);
-        // Imagery keeps one band per file: f1_b1, f2_b1 (no implicit mosaic).
-        const imagery = await GeoTiffTileSetModel.create({inputs: halves().map((url) => ({url})), pool: null,
-            style: {render: {type: "pseudocolor", band: "f1_b1", stretch: [0, 1000]}}});
-        expect(imagery.getBandNames()).toEqual(["f1_b1", "f2_b1"]);
+        // Imagery from files without names: the same band of each file is one band, a mosaic.
+        const imagery = await GeoTiffTileSetModel.create({sources: halves().map((url) => ({url})), pool: null,
+            style: {render: {type: "pseudocolor", band: "b1", stretch: [0, 1000]}}});
+        expect(imagery.getBandNames()).toEqual(["b1"]);
+        expect(imagery.getBands()[0].locations.map((l) => l.input)).toEqual([0, 1]);
     });
 
     it("reads every sample from the file that covers it, seamlessly across the files' border", async () => {

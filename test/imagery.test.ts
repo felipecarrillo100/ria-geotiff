@@ -9,7 +9,7 @@ import {openFixture, startRangeServer, tileData} from "./helpers.js";
 describe("imagery", () => {
     it("serves an RGB COG level by level, full resolution last", async () => {
         const model = await GeoTiffTileSetModel.create({
-            inputs: [{file: await openFixture("rgb-3857-uint8.tif"), resampling: "nearest"}], tileSize: 64, pool: null,
+            sources: [{file: await openFixture("rgb-3857-uint8.tif"), resampling: "nearest"}], tileSize: 64, pool: null,
             style: {render: {type: "rgb", red: "b1", green: "b2", blue: "b3", stretch: [0, 255]}},
         });
         expect(model.dataType).toBe(RasterDataType.IMAGE);
@@ -26,7 +26,7 @@ describe("imagery", () => {
 
     it("makes the part of partial edge tiles beyond the image transparent", async () => {
         const model = await GeoTiffTileSetModel.create({
-            inputs: [{file: await openFixture("rgb-3857-uint8.tif"), resampling: "nearest"}], tileSize: 64, pool: null,
+            sources: [{file: await openFixture("rgb-3857-uint8.tif"), resampling: "nearest"}], tileSize: 64, pool: null,
             style: {render: {type: "rgb", red: "b1", green: "b2", blue: "b3", stretch: [0, 255]}},
         });
         // The image is 96 rows high: the bottom tile row (y = 0) only has 32 rows of data.
@@ -39,14 +39,14 @@ describe("imagery", () => {
 
     it("declares the pixel format of the bytes it delivers for single-band data without nodata", async () => {
         // Regression: a missing GDAL nodata (null) produced 4-byte pixels declared as RGB_888.
-        const model = await GeoTiffTileSetModel.create({inputs: [{file: await openFixture("gray-3857-uint16.tif"), resampling: "nearest"}], tileSize: 64, pool: null});
+        const model = await GeoTiffTileSetModel.create({sources: [{file: await openFixture("gray-3857-uint16.tif"), resampling: "nearest"}], tileSize: 64, pool: null});
         const data = await tileData(model, {level: 1, x: 0, y: 1});
         expect(data.pixelFormat).toBe(PixelFormat.RGBA_8888);
         expect((data.data as ArrayBuffer).byteLength).toBe(64 * 64 * 4);
     });
 
     it("reports file information", async () => {
-        const model = await GeoTiffTileSetModel.create({inputs: [{file: await openFixture("elevation-3857-float32.tif"), resampling: "nearest"}], tileSize: 64, pool: null});
+        const model = await GeoTiffTileSetModel.create({sources: [{file: await openFixture("elevation-3857-float32.tif"), resampling: "nearest"}], tileSize: 64, pool: null});
         const info = model.getModelInfo();
         expect(info).toMatchObject({
             width: 300, height: 200, tileWidth: 64, tileHeight: 64, bands: 1, isCog: true,

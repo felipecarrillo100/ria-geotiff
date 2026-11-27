@@ -38,6 +38,12 @@ export function bitsPerSampleOf(image: GeoTIFFImage): number {
     return firstValue(image.getBitsPerSample(0), 8);
 }
 
+/** The type of the raw values of a file, as catalogs write it: `uint8`, `uint16`, `int16`, `float32`, ... */
+export function sampleTypeName(image: GeoTIFFImage): string {
+    const bits = bitsPerSampleOf(image), format = sampleFormatOf(image);
+    return `${format === 3 ? "float" : format === 2 ? "int" : "uint"}${bits}`;
+}
+
 /** TIFF SampleFormat of the first band (1 = unsigned int, 2 = signed int, 3 = float). */
 export function sampleFormatOf(image: GeoTIFFImage): number {
     try {

@@ -8,10 +8,13 @@
  */
 export {GeoTiffTileSetModel} from "./GeoTiffTileSetModel.js";
 export type {
-    BandInfo, BandInput, BandLocation, CreateModelOptions, ElevationOptions, ModelPerformance, ModelSource, Resampling,
-    ResolvedInput, GeoTiffTileSetModelInfo, GetInfoGeotiffFromUrlOptions,
+    BandInfo, GeoTiffSource, BandLocation, CreateModelOptions, ElevationOptions, ModelPerformance, ModelSource, Resampling,
+    ResolvedSource, GeoTiffTileSetModelInfo, GetInfoGeotiffFromUrlOptions,
 } from "./GeoTiffTileSetModel.js";
 export type {StacModelSource, StacItemsSource, StacCatalogSource, StacItemOptions} from "./stac/source.js";
+// Bands: descriptions, roles, periods.
+export {BAND_ROLES, periodId} from "./bands.js";
+export type {BandDescription, BandOverview, ResolvedBand} from "./bands.js";
 export {GeoTiffModelError, GeoTiffReadError, RiaGeoTiffError} from "./errors.js";
 export type {GeoTiffModelErrorCause, GeoTiffReadErrorListener, GeoTiffReadRecovery, RiaGeoTiffProblem} from "./errors.js";
 export {PixelMeaningEnum} from "./interfaces.js";
@@ -47,4 +50,4 @@ export type {CogProbe, ProbeCogOptions} from "./sources/cog.js";
 // The default style, and manifests (the create options as a JSON file).
 export {autoStyle} from "./sources/autoStyle.js";
 export {MANIFEST_TYPE, ManifestError, readManifest, toManifest, validateManifest} from "./sources/manifest.js";
-export type {StackManifest, ManifestInput, ManifestStacSource} from "./sources/manifest.js";
+export type {StackManifest, ManifestSource, ManifestStacSource} from "./sources/manifest.js";

@@ -31,9 +31,9 @@ export const IDENTIFY_MAX_JSON_BYTES = 32 * 1024 * 1024;
 export interface IdentifySourceOptions extends HttpAccessOptions {
     /** Decides the options of the requests instead (kind `"source"`), see {@link AccessHook}. */
     access?: AccessHook;
-    /** Rewrites the URL before it is requested (a CORS proxy), as for GeoTIFF inputs. The result shows the URL as given. */
+    /** Rewrites the URL before it is requested (a CORS proxy), as for GeoTIFF sources. The result shows the URL as given. */
     rewriteUrl?: (url: string) => string;
-    /** Signers tried on the URL, as for GeoTIFF inputs. Default {@link DEFAULT_SIGNERS}; `[]` signs nothing. */
+    /** Signers tried on the URL, as for GeoTIFF sources. Default {@link DEFAULT_SIGNERS}; `[]` signs nothing. */
     signers?: AssetSigner[];
     /** Aborts the requests: the promise then rejects with the signal's reason. */
     signal?: AbortSignal;

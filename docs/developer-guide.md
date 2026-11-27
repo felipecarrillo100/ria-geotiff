@@ -29,7 +29,7 @@ catalogs, and opens datasets described in a small JSON manifest.
 | You have | You call | You get |
 |---|---|---|
 | One COG: an orthophoto, a DEM, a single-band raster | `GeoTiffTileSetModel.create({url})` | Imagery with an automatic style, or terrain (`dataType: ELEVATION`) |
-| Several COGs: bands in separate files (Sentinel-2, Landsat), tiles of one dataset | `GeoTiffTileSetModel.create({inputs})` | Composites and indices from named bands; tiles with the same band name form a mosaic |
+| Several COGs: bands in separate files (Sentinel-2, Landsat), tiles of one dataset | `GeoTiffTileSetModel.create({sources})` | Composites and indices from named bands; tiles with the same band name form a mosaic |
 | A STAC catalog (Earth Search, Planetary Computer, …) | `StacClient` then `GeoTiffTileSetModel.create({stac})` | Search by area, date and properties, pick items, a mosaic or a time series |
 | A dataset description to share | `GeoTiffTileSetModel.create({manifest})` | The create options as a JSON file, opened in one call |
 
@@ -178,7 +178,7 @@ available names. To be independent of the file, name the bands yourself: `GeoTif
 ```ts
 const redUrl = ..., nirUrl = ...;        // single-band COGs
 const ndvi = await GeoTiffTileSetModel.create({
-  inputs: [{url: redUrl, bands: "red"}, {url: nirUrl, bands: "nir"}],
+  sources: [{url: redUrl, bands: "red"}, {url: nirUrl, bands: "nir"}],
   style: {render: {type: "pseudocolor", expression: "(nir - red) / (nir + red)", stretch: [-0.2, 0.9]}},
 });
 map.layerTree.addChild(new RasterTileSetLayer(ndvi, {label: "NDVI"}));
@@ -207,7 +207,7 @@ decoded blocks and decoded tiles, so showing one DEM as terrain and as a coloure
   which has as few tiles as cover the data. For each tile, every input is read from one image: the coarsest
   overview whose pixels are still at least as fine as the tile's pixels. That image is resampled onto the tile:
   bilinear by default, nearest when the input sets `resampling: "nearest"`. STAC sources choose nearest for class
-  and mask assets; for other inputs set it yourself.
+  and mask assets; for other sources set it yourself.
 - **Terrain** tiles are delivered as LuciadFusion delivers elevation: 64 × 64 point samples per tile spanning the
   tile edge to edge (neighbouring tiles share their edge samples, so there are no seams), encoded as LuciadElev0
   PNG (see the [glossary](#12-glossary)). The values are used as metres (see [4.4](#44-elevation)).
@@ -218,9 +218,9 @@ decoded blocks and decoded tiles, so showing one DEM as terrain and as a coloure
 
 | Source | Meaning |
 |---|---|
-| `url` | One GeoTIFF by URL (shortcut for `inputs: [{url}]`) |
+| `url` | One GeoTIFF by URL (shortcut for `sources: [{url}]`) |
 | `file` | One GeoTIFF from memory: a `File`/`Blob`, an `ArrayBuffer` or an opened geotiff.js `GeoTIFF` |
-| `inputs` | Several GeoTIFFs: as bands (different names) and/or as a mosaic (the same name) |
+| `sources` | Several GeoTIFFs: as bands (different names) and/or as a mosaic (the same name) |
 | `stac` | STAC items the user chose (`{items, per}`), or a selection to search (`{catalog, collection, ...}`) |
 | `manifest` | A manifest: these same options saved as JSON |
 
@@ -239,9 +239,9 @@ Styles and expressions only use band names, so name bands once, when the model i
 
 ```ts
 // Per input, in file order (null skips a band):
-inputs: [{url: naipUrl, bands: ["red", "green", "blue", "nir"]}]
+sources: [{url: naipUrl, bands: ["red", "green", "blue", "nir"]}]
 // Or by location for the whole model: input N, band M, both 1-based (as in GDAL). One input: "b3" is enough.
-inputs: [{url: rgbUrl}, {url: nirUrl}], bands: {red: "f1_b1", green: "f1_b2", blue: "f1_b3", nir: "f2_b1"}
+sources: [{url: rgbUrl}, {url: nirUrl}], bands: {red: "f1_b1", green: "f1_b2", blue: "f1_b3", nir: "f2_b1"}
 ```
 
 Without names, bands take the files' GDAL band descriptions (when every band of the file has one, all unique and
@@ -253,13 +253,13 @@ bands exist; with per-input names, `null` (or a missing entry at the end of the 
 not exist cannot be used in styles, expressions or `getValuesAt`, and is never read. Every input is still opened
 (its header is read), even when none of its bands is named.
 
-**The same band name in several inputs is a mosaic**: where inputs overlap, the first input with data at a pixel
+**The same band name in several sources is a mosaic**: where sources overlap, the first input with data at a pixel
 wins (input order is priority), and the extent is the union. "Data" means a value that is not nodata, not NaN and
 not hidden by the file's internal mask. This is how adjacent tiles of one dataset, or several STAC items of one
 date, become one picture.
 
 **Different resolutions** are allowed: each input is resampled onto the tiles from its best-matching overview
-([4.1](#41-one-model-two-data-types)). **Different references** are not: all inputs must declare the same one, else
+([4.1](#41-one-model-two-data-types)). **Different references** are not: all sources must declare the same one, else
 `GeoTiffTileSetModel.create` rejects with cause `REFERENCE_MISMATCH`. There is no reprojection: make one model per reference.
 
 ### 4.4 Elevation
@@ -295,7 +295,7 @@ const terrain = await GeoTiffTileSetModel.create({file: demFile, dataType: Raste
 ```ts
 const tileUrls: string[] = ...;   // the tiles of one DEM, in the same reference
 const terrain = await GeoTiffTileSetModel.create({
-  inputs: tileUrls.map((url) => ({url})),
+  sources: tileUrls.map((url) => ({url})),
   dataType: RasterDataType.ELEVATION,
 });
 ```
@@ -304,7 +304,7 @@ const terrain = await GeoTiffTileSetModel.create({
 
 ```ts
 const terrain = await GeoTiffTileSetModel.create({
-  inputs: [{url: demUrl, scale: 0.3048}],
+  sources: [{url: demUrl, scale: 0.3048}],
   dataType: RasterDataType.ELEVATION,
 });
 ```
@@ -320,12 +320,12 @@ const terrain = await GeoTiffTileSetModel.create({
 });
 ```
 
-**6. Two DEMs combined.** Name the inputs, then give the height as an expression: here a detailed lidar DEM,
+**6. Two DEMs combined.** Name the sources, then give the height as an expression: here a detailed lidar DEM,
 with its holes filled from a national DEM.
 
 ```ts
 const terrain = await GeoTiffTileSetModel.create({
-  inputs: [{url: lidarUrl, bands: "lidar"}, {url: nationalUrl, bands: "national"}],
+  sources: [{url: lidarUrl, bands: "lidar"}, {url: nationalUrl, bands: "national"}],
   dataType: RasterDataType.ELEVATION,
   elevation: {height: "where(isnan(lidar), national, lidar)"},
 });
@@ -614,12 +614,12 @@ A manifest is `GeoTiffTileSetModel.create` options as JSON plus `type: "ria-geot
 `attribution` and named `styles`. Relative URLs resolve against the manifest's URL (or `base`). Options passed next to
 `manifest` override the manifest's. `toManifest(model)` saves a model. See the [manifest specification](manifest.md).
 
-`toManifest` writes the inputs (URLs as opened, band names, `scale`, `offset`, `nodata`, `resampling`, Planetary
+`toManifest` writes the sources (URLs as opened, band names, `scale`, `offset`, `nodata`, `resampling`, Planetary
 Computer signing), `tileSize`, `reference` (its identifier, when the model was opened with `options.reference`) and
 the current style, or for terrain `dataType` and `elevation`. It does not write secrets (`requestHeaders`,
 `requestParameters`), `credentials`, cache sizes, function options (custom signers, `rewriteUrl`, `resolve`,
 `access`) or the `computeStatistics` region. A STAC source is written as its
-asset inputs. It throws an `Error` for inputs opened from a `File` or `ArrayBuffer`, and for styles with functions.
+asset sources. It throws an `Error` for sources opened from a `File` or `ArrayBuffer`, and for styles with functions.
 
 ---
 
@@ -733,7 +733,7 @@ import {WORLDCOVER_TABLE} from "ria-geotiff/ramps";
 
 const landCoverUrl = ...;                            // URL of an ESA WorldCover COG
 const model = await GeoTiffTileSetModel.create({
-  inputs: [{url: landCoverUrl, bands: "landcover", resampling: "nearest"}],   // nearest: never blend class codes
+  sources: [{url: landCoverUrl, bands: "landcover", resampling: "nearest"}],   // nearest: never blend class codes
   style: {render: {type: "pseudocolor", band: "landcover", colorMap: WORLDCOVER_TABLE}},
 });
 map.layerTree.addChild(new RasterTileSetLayer(model, {label: "Land cover"}));
@@ -794,7 +794,7 @@ are still among the fetched bytes in memory. Throttle it (for example to one cal
 ```ts
 import {toManifest} from "ria-geotiff";
 
-const json = JSON.stringify(toManifest(model, {title: "My analysis"}));   // inputs, band names, style
+const json = JSON.stringify(toManifest(model, {title: "My analysis"}));   // sources, band names, style
 const again = await GeoTiffTileSetModel.create({manifest: JSON.parse(json)});
 map.layerTree.addChild(new RasterTileSetLayer(again, {label: "My analysis"}));
 ```
@@ -930,7 +930,7 @@ GDAL), where 0.0.x band indices were 0-based.
 | `createFromURL(url, options)` | `GeoTiffTileSetModel.create({url, ...})` |
 | `credentials`, `requestHeaders`, `requestParameters`, `reference`, `dataType` | Same options of `GeoTiffTileSetModel.create` |
 | `dataType: RasterDataType.ELEVATION` (band 0 as heights) | `dataType: RasterDataType.ELEVATION`; a single band is used as heights, else `elevation: {height: "b1"}` |
-| `nodata: -9999` | `inputs: [{url, nodata: -9999}]` |
+| `nodata: -9999` | `sources: [{url, nodata: -9999}]` |
 | `gradient: {colorMap, range}` | `style: {render: {type: "pseudocolor", band: "b1", stretch: [range.min, range.max], colorMap: {stops: colorMap.map((s) => ({position: s.level, color: s.color}))}}}` |
 | `bandMapping: {gray: 2}` with a gradient | `style: {render: {type: "pseudocolor", band: "b3", ...}}` |
 | `bandMapping: {rgb: true, red: 3, green: 2, blue: 1}` | `style: {render: {type: "rgb", red: "b4", green: "b3", blue: "b2", stretch: [0, 255]}}` |
@@ -967,7 +967,7 @@ Where to start, following the workflow:
 |---|---|
 | 1. Capabilities | `StacClient.connect`, `StacClient.collections`, `StacClient.collection`; `GeoTiffTileSetModel.infoFromURL` for one file |
 | 2. Choose | `StacClient.check`, `StacClient.select`, `StacSelection`; `StacClient.search` for raw paging |
-| 3. Create | `GeoTiffTileSetModel.create`, `CreateModelOptions`, `BandInput` |
+| 3. Create | `GeoTiffTileSetModel.create`, `CreateModelOptions`, `GeoTiffSource` |
 | 4. Layer | LuciadRIA's `RasterTileSetLayer`, with the model |
 | 5. Style | `GeoTiffTileSetModel.setStyle`, `BandStyle`, `GeoTiffTileSetModel.withStyle`, `GeoTiffTileSetModel.getLegend` |
 
@@ -1012,7 +1012,7 @@ at all: they go to read error listeners.
 | `StyleError` | `GeoTiffTileSetModel.create`, `setStyle`, `withStyle`, `compileStyle`, `asElevation` (for `elevation.height`) | `path` (`render.red`, `mask[0].band`, `render.colorMap.stops[2].color`, `elevation.height`, …) |
 | `ExpressionError` | `parseExpression`, `compileExpression` (inside a style it becomes a `StyleError`) | `position`: 0-based index of the offending character, when known |
 | `ColorMapError` | The colour map functions (`resolveRamp`, `rampFromValues`, …); inside a style it becomes a `StyleError` | `path` inside the colour map, `reason` |
-| `ManifestError` | `GeoTiffTileSetModel.create({manifest})`, `readManifest` | `problems`: `[{path, severity: "error", message}]`, `path` a JSON path such as `inputs[0].url` |
+| `ManifestError` | `GeoTiffTileSetModel.create({manifest})`, `readManifest` | `problems`: `[{path, severity: "error", message}]`, `path` a JSON path such as `sources[0].url` |
 | `StacError` | `StacClient` methods, `GeoTiffTileSetModel.create({stac})` | `status` (HTTP status; undefined for network errors, timeouts and selection problems), `url`, `body` (parsed JSON or text), `problems` (for selections that do not fit or find nothing; empty for request errors) |
 | `RangeError` | `GeoTiffTileSetModel.create`, `setStyle` on an elevation model, `asElevation`, `resolveAsset`, `toBandInputs`, `ramp`, `presetStyle`, `bboxOf` | `message` names the problem: not exactly one source, invalid band locations or names, missing `elevation.height`, a style with elevation, an invalid `tileSize`, `elevation.tileSize` or `byteCacheSize`, unreadable STAC assets, an unknown ramp or preset (the message lists the names), a geometry without positions |
 | `Error` | `GeoTiffTileSetModel.create` (a manifest URL with an HTTP error, a relative manifest URL without a base), `toManifest` | `message` |
@@ -1025,7 +1025,7 @@ at all: they go to read error listeners.
 | `ERROR_LOADING_FILE` | A file cannot be fetched (network, CORS, HTTP status, refused redirect) or is not a TIFF | Check the URL, CORS and credentials; `originalError` says more |
 | `BoundsMissing` | A file has no georeferencing, or no EPSG reference (a user-defined projection, GeoKey 32767), no `crsName` and no `.prj` next to it | Give the input's `crsName` (`"EPSG:2056"`; STAC sources take it from `proj:code` / `proj:epsg`), or pass `reference` (`getReference("CRS:1")` for pixel coordinates) |
 | `UnknownIdentifier` | LuciadRIA does not know the reference in `identifier` | Pass `resolveReference`, or register its WKT and call `GeoTiffTileSetModel.create` again ([recipe](#unknown-coordinate-references)) |
-| `REFERENCE_MISMATCH` | The inputs declare different references | One model per reference |
+| `REFERENCE_MISMATCH` | The sources declare different references | One model per reference |
 | `INVALIDELEVATION` | Elevation from data that cannot hold heights (RGB, colour models) | Use imagery, or another band |
 | `READ_FAILED` | Only on `GeoTiffReadError` | See `recovery` |
 
@@ -1042,7 +1042,7 @@ fetched-bytes cache (`byteCacheSize`, 16 MiB per input) until it is pushed out.
 
 | Action | Requests |
 |---|---|
-| `GeoTiffTileSetModel.create`: opening | The header of each input (usually one block), at most 8 inputs at a time; one `.prj` request per input without an EPSG reference or `crsName` (signed and rewritten as the input) |
+| `GeoTiffTileSetModel.create`: opening | The header of each input (usually one block), at most 8 sources at a time; one `.prj` request per input without an EPSG reference or `crsName` (signed and rewritten as the input) |
 | `GeoTiffTileSetModel.create`, `setStyle`, `withStyle` with a statistics-based stretch | The statistics grid: a few blocks per input, from the overview that matches the grid |
 | Viewing an area for the first time | The blocks of the tiles in view, from the overview that matches the zoom level |
 | `setStyle` over bands already cached | None |
@@ -1075,7 +1075,7 @@ counts, cache hits and average read and render times.
   (`groupItems(items, "crs")`).
 - **Axis-aligned grids only** (no rotated GeoTIFFs); no zip archives.
 - **CORS**: servers must allow cross-origin range requests, or you need a proxy.
-- **Memory grows with inputs**: each input keeps up to `byteCacheSize` (default 16) MiB of fetched bytes; for a
+- **Memory grows with sources**: each input keeps up to `byteCacheSize` (default 16) MiB of fetched bytes; for a
   mosaic of hundreds of files lower it (`byteCacheSize: 2`).
 
 ---
@@ -1084,14 +1084,14 @@ counts, cache hits and average read and render times.
 
 **Credentials, headers and parameters** are LuciadRIA's `HttpRequestOptions`: `credentials` (`true` = `"include"`,
 `false` or unset = `"same-origin"`, or a fetch mode), `requestHeaders` and `requestParameters`. They are accepted in
-`GeoTiffTileSetModel.create()`, per input (`BandInput.requestHeaders`, …), in `StacClient.connect`, and as model properties
+`GeoTiffTileSetModel.create()`, per input (`GeoTiffSource.requestHeaders`, …), in `StacClient.connect`, and as model properties
 (`model.requestHeaders = {...}` renews a token for the next requests).
 
 They are sent **only to the origin of a URL the application gave for them**:
 
 | Request | Gets the options? |
 |---|---|
-| `url`, `inputs[i].url`, the `manifest` URL, STAC item URLs | Yes, on that URL's origin |
+| `url`, `sources[i].url`, the `manifest` URL, STAC item URLs | Yes, on that URL's origin |
 | Files a manifest lists on the manifest's origin | Yes |
 | Files a manifest lists on another origin | No |
 | STAC API requests on the API's origin | The client's options, yes |
@@ -1167,7 +1167,7 @@ every change); 0.1.0 replaces the 0.0.x API, see [Migrating from 0.0.x](#migrati
 
 In order: the manifest (one request) or the STAC items (one request each) or, for a STAC selection, the catalog
 (`connect`, the collection, one request per page of 100 items); then the header of each input (whole 64 KiB blocks,
-usually one per input, at most 8 inputs at a time); one `.prj` request per URL input without an EPSG reference or `crsName`; and,
+usually one per input, at most 8 sources at a time); one `.prj` request per URL input without an EPSG reference or `crsName`; and,
 for imagery with a statistics-based stretch (the default style has one), the statistics grid. Nothing else is read
 until LuciadRIA requests tiles. With a fixed stretch, or for terrain, `GeoTiffTileSetModel.create` reads no pixel data.
 
@@ -1187,15 +1187,15 @@ resolve without applying their style. A `StyleError` rejects the call and leaves
 #### Which bands does a model have, and what are they called?
 
 `model.getBandNames()`. Names come, in this order of precedence, from `options.bands` (locations), each input's
-`bands`, the files' GDAL band descriptions, or `b1`…`bN` (one input) and `f1_b1`… (several inputs). STAC models use
+`bands`, the files' GDAL band descriptions, or `b1`…`bN` (one input) and `f1_b1`… (several sources). STAC models use
 EO common names (`red`, `nir`), else asset keys, with a period suffix in a time series. Only the bands that exist
 can be styled; unnamed bands are never read.
 
-#### What happens when inputs overlap, differ in resolution, or differ in reference?
+#### What happens when sources overlap, differ in resolution, or differ in reference?
 
-Overlap: inputs with the same band name form a mosaic, and the first input with data at a pixel wins. Resolution:
+Overlap: sources with the same band name form a mosaic, and the first input with data at a pixel wins. Resolution:
 each input is resampled onto the tiles from its best-matching overview; the finest input sets the deepest level.
-Reference: all inputs must declare the same one, else `GeoTiffTileSetModel.create` rejects with `REFERENCE_MISMATCH`. There is no
+Reference: all sources must declare the same one, else `GeoTiffTileSetModel.create` rejects with `REFERENCE_MISMATCH`. There is no
 reprojection, but the model itself is shown on a map in any reference: LuciadRIA reprojects the tiles.
 
 #### How do I give the values under the mouse to the user?
@@ -1212,7 +1212,7 @@ in `plan.degradations`. No item search at all: `select` rejects with a `StacErro
 
 #### Which of my credentials go where?
 
-Options given to `GeoTiffTileSetModel.create` go to the URLs you gave (`url`, inputs, the manifest, STAC item URLs) and, for a manifest,
+Options given to `GeoTiffTileSetModel.create` go to the URLs you gave (`url`, sources, the manifest, STAC item URLs) and, for a manifest,
 to the files it lists on its own origin. Options given to `StacClient.connect` go to the API's origin. STAC assets get
 nothing unless you pass `stac.assetAccess` or a signer. See [section 9](#9-security-and-protected-data).
 
@@ -1259,7 +1259,7 @@ gdal_translate -of COG in.tif out.tif
 | **Overview** | A reduced-resolution copy of the image inside the COG, used when zoomed out |
 | **Band** | One channel of a raster (red, near-infrared, a month, a class code) |
 | **Input** | One file of a model |
-| **Mosaic** | One band from several inputs; the first input with data at a pixel wins |
+| **Mosaic** | One band from several sources; the first input with data at a pixel wins |
 | **Twin** | A second model over the same files and caches, with another style or as terrain |
 | **Stretch** | The mapping of data values to the 0..1 display range |
 | **Ramp** / **class table** | A colour gradient over the stretch / an exact value-to-colour mapping |
@@ -1268,7 +1268,7 @@ gdal_translate -of COG in.tif out.tif
 | **Common name** | The EO extension's role name of a band (`red`, `nir`, `swir16`) |
 | **CQL2** | OGC Common Query Language, used by STAC filters |
 | **Manifest** | A ria-geotiff JSON file holding the options of `GeoTiffTileSetModel.create()` for one model |
-| **Source** | What a model is opened from: `url`, `file`, `inputs`, `stac` or `manifest` ([4.2](#42-sources)) |
+| **Source** | What a model is opened from: `url`, `file`, `sources`, `stac` or `manifest` ([4.2](#42-sources)) |
 | **Value source** | A band or expression a style reads; statistics are kept per value source ([4.5](#45-styles)) |
 | **Statistics** | Count, min, max, mean, standard deviation and histogram of a value source, from a coarse grid over the data extent |
 | **Block** | A tile of the GeoTIFF file itself (for example 512 × 512 pixels); not a LuciadRIA tile |

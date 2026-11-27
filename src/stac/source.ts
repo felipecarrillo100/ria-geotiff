@@ -3,7 +3,7 @@
  * period into a mosaic (one period) or a time series (several), with only the assets the style reads.
  */
 import {RasterDataType} from "@luciad/ria/model/tileset/RasterDataType.js";
-import type {BandInput, CreateModelOptions, Resampling} from "../GeoTiffTileSetModel.js";
+import type {GeoTiffSource, CreateModelOptions, Resampling} from "../GeoTiffTileSetModel.js";
 import {accessFetch, discoveredInputs, originOf, type AccessHook} from "../http.js";
 import {expressionBands, toExpressionNode} from "../rs/expression.js";
 import {compileStyle} from "../rs/render.js";
@@ -131,9 +131,9 @@ export type StacModelSource = StacItemsSource | StacCatalogSource;
  * @category Choosing data
  */
 export async function resolveStac(source: StacModelSource, options: CreateModelOptions, itemOrigin?: string | null): Promise<{
-    inputs: BandInput[];
-    /** Inputs opened when a style first reads their bands (a subset of `inputs`). */
-    deferred: Set<BandInput>;
+    sources: GeoTiffSource[];
+    /** Inputs opened when a style first reads their bands (a subset of `sources`). */
+    deferred: Set<GeoTiffSource>;
     style?: CreateModelOptions["style"];
     info: { items: StacItemJson[]; periods?: string[]; plan?: SearchPlan; found?: number };
 }> {
@@ -188,7 +188,7 @@ export async function resolveStac(source: StacModelSource, options: CreateModelO
     let style: CreateModelOptions["style"];
     let required: Set<string> | null = null;
     if (options.bands) {
-        // Locations name the bands: the style refers to those names, known once the inputs are open.
+        // Locations name the bands: the style refers to those names, known once the sources are open.
         style = options.style;
     } else if (options.dataType === RasterDataType.ELEVATION) {
         const height = options.elevation?.height?.trim();
@@ -203,12 +203,12 @@ export async function resolveStac(source: StacModelSource, options: CreateModelO
     }
     if (options.bands || source.assets) required = null;   // locations refer to every input; assets are explicit
 
-    const inputs: BandInput[] = [];
-    const deferred = new Set<BandInput>();
+    const sources: GeoTiffSource[] = [];
+    const deferred = new Set<GeoTiffSource>();
     for (const {period, item, map} of slices) {
         for (const key of Object.keys(map)) {
             const later = required !== null && !map[key].some((n) => required!.has(n));
-            let input: BandInput;
+            let input: GeoTiffSource;
             try {
                 [input] = bandInputsOf(item, {...naming, assets: [key], resampling: source.resampling, rename: rename(period),
                     signers: options.signers}, options.rewriteUrl !== undefined);
@@ -219,12 +219,12 @@ export async function resolveStac(source: StacModelSource, options: CreateModelO
             }
             // Assets are discovered URLs: no credentials, headers or parameters unless assetAccess gives them.
             discoveredInputs.set(input, {kind: "stac-asset", origin: null, hook: source.assetAccess});
-            inputs.push(input);
+            sources.push(input);
             if (later) deferred.add(input);
         }
     }
-    if (inputs.length === deferred.size) throw new RangeError(`No asset of the STAC items holds the bands needed: ${[...required ?? []].join(", ")}`);
-    return {inputs, deferred, style, info: {items, ...(series ? {periods} : {}), ...info}};
+    if (sources.length === deferred.size) throw new RangeError(`No asset of the STAC items holds the bands needed: ${[...required ?? []].join(", ")}`);
+    return {sources, deferred, style, info: {items, ...(series ? {periods} : {}), ...info}};
 }
 
 /** True colour when possible (of the last period for a time series), else the first band in grey. */

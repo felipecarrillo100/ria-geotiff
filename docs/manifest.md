@@ -44,8 +44,8 @@ errors too, so typos are reported rather than ignored.
 | `version` | `1` | Required. Format version. |
 | `$schema` | string | Optional. URL of the JSON Schema, for editors. |
 | `title`, `description`, `attribution` | string | Optional, for user interfaces. |
-| `inputs` | array of inputs | The GeoTIFFs (or `stac`, not both). The same band name in several inputs is a mosaic. |
-| `stac` | object | STAC items, or a STAC selection, that give the GeoTIFFs when the manifest is opened (or `inputs`). |
+| `sources` | array of sources | The GeoTIFFs (or `stac`, not both). The same band name in several sources is a mosaic. |
+| `stac` | object | STAC items, or a STAC selection, that give the GeoTIFFs when the manifest is opened (or `sources`). |
 | `bands` | object | Optional. Band names by location, as the `bands` option: `{"red": "f1_b3", "nir": "f2_b1"}`. |
 | `dataType` | `"image"` or `"elevation"` | Optional. Default `"image"`; `"elevation"` opens terrain (then no `style`). |
 | `reference` | string | Optional. The model reference as a LuciadRIA identifier (`"EPSG:32633"`, `"CRS:1"` for pixel coordinates), as the `reference` option; default the files' own. |
@@ -60,7 +60,7 @@ on that server, never to files on other servers. `credentials` (a mode, not a se
 
 ### Inputs
 
-Each input is a `BandInput` in JSON:
+Each input is a `GeoTiffSource` in JSON:
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -74,7 +74,7 @@ Each input is a `BandInput` in JSON:
 JSON cannot hold functions or NaN, so two values have JSON stand-ins: `"sign": "planetary-computer"` for a signing
 function, and `"nodata": "nan"` for NaN. Applications needing other signing pass a `resolve` hook to `GeoTiffTileSetModel.create`.
 
-Name bands one way: per input (`bands` inside inputs), or by location at the top level (`bands`). With top-level
+Name bands one way: per input (`bands` inside sources), or by location at the top level (`bands`). With top-level
 `bands`, only the bands named there exist in the model.
 
 ### A STAC source
@@ -134,7 +134,7 @@ A 4-band file, NDVI with a second style:
   "type": "ria-geotiff/stack", "version": 1,
   "title": "NAIP 60 cm, Santa Cruz 2024",
   "attribution": "USDA Farm Service Agency, NAIP",
-  "inputs": [{"url": "https://naipeuwest.blob.core.windows.net/naip/v002/ca/2024/ca_060cm_2024/36122/m_3612208_ne_10_060_20240529.tif",
+  "sources": [{"url": "https://naipeuwest.blob.core.windows.net/naip/v002/ca/2024/ca_060cm_2024/36122/m_3612208_ne_10_060_20240529.tif",
               "bands": ["red", "green", "blue", "nir"]}],
   "style": {"render": {"type": "rgb", "red": "nir", "green": "red", "blue": "green", "stretch": {"type": "percentile", "low": 1, "high": 99}}},
   "styles": {"ndvi": {"render": {"type": "pseudocolor", "expression": "(nir - red) / (nir + red)", "stretch": [-0.2, 0.8]}}}
@@ -146,7 +146,7 @@ Separate files next to the manifest, named by location:
 ```json
 {
   "type": "ria-geotiff/stack", "version": 1,
-  "inputs": [{"url": "rgb.tif"}, {"url": "nir.tif"}],
+  "sources": [{"url": "rgb.tif"}, {"url": "nir.tif"}],
   "bands": {"red": "f1_b1", "green": "f1_b2", "blue": "f1_b3", "nir": "f2_b1"}
 }
 ```
@@ -161,5 +161,5 @@ Separate files next to the manifest, named by location:
   `sign`, `tileSize`, `reference` (when the model was opened with one) and, for terrain, `dataType` and `elevation`;
   never headers or parameters. Also not written: `credentials`, `cacheSize`, `byteCacheSize`, `statisticsSize`,
   `decodedBlocks`, function options (custom signers,
-  `rewriteUrl`, `resolve`, `access`). A STAC source is written as its asset inputs. It throws an `Error` for inputs
+  `rewriteUrl`, `resolve`, `access`). A STAC source is written as its asset sources. It throws an `Error` for sources
   opened from a `File` or `ArrayBuffer`, and for styles with functions.

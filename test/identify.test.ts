@@ -61,12 +61,12 @@ describe("identifySource", () => {
     });
 
     it("recognises a manifest and reports its problems instead of throwing", async () => {
-        const s = await serve({"/broken.json": JSON.stringify({type: "ria-geotiff/stack", version: 2, inputs: []})});
+        const s = await serve({"/broken.json": JSON.stringify({type: "ria-geotiff/stack", version: 2, sources: []})});
         const good = expectKind(await identifySource(`${s.url}/manifest-s2.json`), "manifest");
         expect(good.problems).toEqual([]);
         expect(good.manifest.title).toBe("Red and NIR sample");
         const bad = expectKind(await identifySource(`${s.url}/broken.json`), "manifest");
-        expect(bad.problems.map((p) => p.path)).toEqual(expect.arrayContaining(["version", "inputs"]));
+        expect(bad.problems.map((p) => p.path)).toEqual(expect.arrayContaining(["version", "sources"]));
     });
 
     it("tells a STAC API, a static catalog, a collection, an item and an item collection apart", async () => {

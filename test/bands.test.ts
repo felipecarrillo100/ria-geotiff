@@ -224,10 +224,10 @@ function tile(model: GeoTiffTileSetModel, t: TileCoordinate): Promise<TileData> 
 
 async function sentinelModel(style: BandStyle) {
     return GeoTiffTileSetModel.create({
-        inputs: [
-            {file: await openFixture("s2-red-10m.tif"), bands: "red"},
-            {file: await openFixture("s2-nir-10m.tif"), bands: "nir"},
-            {file: await openFixture("s2-scl-20m.tif"), bands: "scl", resampling: "nearest"},
+        sources: [
+            {file: await openFixture("s2-red-10m.tif"), bands: ["red"]},
+            {file: await openFixture("s2-nir-10m.tif"), bands: ["nir"]},
+            {file: await openFixture("s2-scl-20m.tif"), bands: ["scl"], resampling: "nearest"},
         ],
         style, tileSize: 64, pool: null,
     });
@@ -339,7 +339,7 @@ describe("GeoTiffTileSetModel: bands, styles, statistics", () => {
 
     it("names bands from GDAL descriptions, for time series", async () => {
         const model = await GeoTiffTileSetModel.create({
-            inputs: [{file: await openFixture("monthly-4326-float32.tif")}],
+            sources: [{file: await openFixture("monthly-4326-float32.tif")}],
             style: {render: {type: "pseudocolor", expression: "Jul - Jan", stretch: [0, 10], colorMap: RAMPS.coolwarm}},
             pool: null,
         });
@@ -349,36 +349,126 @@ describe("GeoTiffTileSetModel: bands, styles, statistics", () => {
         expect(v.sources["Jul - Jan"]).toBeCloseTo(6, 5);
     });
 
-    it("names bands once, by location, at creation; only those bands exist", async () => {
+    it("describes bands: a name for each, or a description that says which band of the file it is", async () => {
         const tiff = await openFixture("monthly-4326-float32.tif");
+        // Only the bands listed exist; `band` picks them by their number in the file (from 1).
         const model = await GeoTiffTileSetModel.create({
-            inputs: [{file: tiff}], bands: {winter: "b1", summer: "b7"}, pool: null,
+            file: tiff, bands: [{name: "winter", band: 1, title: "January", unit: "degC"}, {name: "summer", band: 7}], pool: null,
             style: {render: {type: "pseudocolor", expression: "summer - winter", stretch: [0, 10]}},
         });
         expect(model.getBandNames()).toEqual(["winter", "summer"]);
-        expect(model.getBands().map((b) => b.sample)).toEqual([0, 6]);
+        expect(model.getBands().map((b) => [b.name, b.sample, b.title, b.unit])).toEqual([["winter", 0, "January", "degC"], ["summer", 6, undefined, undefined]]);
         expect((await model.getValuesAt(10.05, 49.95))!.sources["summer - winter"]).toBeCloseTo(6, 5);
 
         const two = await GeoTiffTileSetModel.create({
-            inputs: [{file: await openFixture("s2-red-10m.tif")}, {file: await openFixture("s2-nir-10m.tif")}],
-            bands: {red: "f1_b1", nir: "f2_b1"}, pool: null,
+            sources: [{file: await openFixture("s2-red-10m.tif"), bands: ["red"]}, {file: await openFixture("s2-nir-10m.tif"), bands: ["nir"]}], pool: null,
             style: {render: {type: "pseudocolor", expression: "(nir - red) / (nir + red)", stretch: [-1, 1]}},
         });
         expect(two.getBands().map((b) => [b.name, b.input, b.sample])).toEqual([["red", 0, 0], ["nir", 1, 0]]);
-
-        const fail = async (bands: Record<string, string>) => GeoTiffTileSetModel.create({
-            inputs: [{file: await openFixture("s2-red-10m.tif")}, {file: await openFixture("s2-nir-10m.tif")}], bands, pool: null,
-            style: {render: {type: "pseudocolor", band: Object.keys(bands)[0]}},
-        });
-        await expect(fail({red: "b1"})).rejects.toThrow(/ambiguous with 2 inputs/);
-        await expect(fail({red: "f3_b1"})).rejects.toThrow(/no input 3/);
-        await expect(fail({red: "f1_b2"})).rejects.toThrow(/has 1 band\(s\), not 2/);
-        await expect(fail({red: "band one"})).rejects.toThrow(/not a band reference/);
     });
 
-        it("rejects inputs in different references", async () => {
+    it("refuses band lists that cannot be right, saying where and what is accepted", async () => {
+        const file = await openFixture("s2-red-10m.tif");
+        const fail = (bands: unknown) => GeoTiffTileSetModel.create({file, bands: bands as never, pool: null});
+        await expect(fail("red")).rejects.toThrow(/sources\[0\]\.bands must be a list of band names or descriptions, such as \["red", "green", "blue"\]/);
+        await expect(fail([])).rejects.toThrow(/must be a list of band names or descriptions/);
+        await expect(fail(["9x"])).rejects.toThrow(/sources\[0\]\.bands\[0\]: the band name "9x" must be an identifier/);
+        await expect(fail([null])).rejects.toThrow(/sources\[0\]\.bands\[0\] must be a band name or a description with a name/);
+        await expect(fail(["red", "red"])).rejects.toThrow(/the band name "red" is given twice in this source/);
+        await expect(fail([{name: "red", band: 2}])).rejects.toThrow(/sources\[0\]\.bands\[0\]: the file has 1 band, there is no band 2/);
+        await expect(fail([{name: "red", band: 0}])).rejects.toThrow(/\.band must be the number of a band of the file, counted from 1/);
+        await expect(fail([{name: "red", role: "not a role"}])).rejects.toThrow(/\.role: "not a role" must be an identifier/);
+    });
+
+    it("finds a band by its name, an alias or its role, and says how", async () => {
+        // As a catalog names them: B04 and B08, with what they mean.
+        const model = await GeoTiffTileSetModel.create({
+            sources: [{file: await openFixture("s2-red-10m.tif"), bands: [{name: "B04", role: "red", aliases: ["red_10m"]}]},
+                {file: await openFixture("s2-nir-10m.tif"), bands: [{name: "B08", role: "nir"}]}], pool: null,
+            style: {render: {type: "pseudocolor", expression: "(nir - red) / (nir + red)", stretch: [-1, 1]}},
+        });
+        expect(model.getBandNames()).toEqual(["B04", "B08"]);
+        expect(model.getRoles()).toEqual(["red", "nir"]);
+        expect(model.getBands().map((b) => [b.name, b.role, b.aliases])).toEqual([["B04", "red", ["red_10m"]], ["B08", "nir", []]]);
+        expect(model.resolveBand("B04")).toEqual({name: "B04", via: "name"});
+        expect(model.resolveBand("red")).toEqual({name: "B04", via: "role"});
+        expect(model.resolveBand("red_10m")).toEqual({name: "B04", via: "alias"});
+        expect(model.resolveBand("swir16")).toBeNull();
+        // The style is kept as it was written; the three ways of naming a band read the same data.
+        expect(model.getStyle()!.render).toMatchObject({expression: "(nir - red) / (nir + red)"});
+        const here: [number, number] = [500000 + 205, 5000000 - 305];
+        const at = async (expression: string) => {
+            await model.setStyle({render: {type: "pseudocolor", expression, stretch: [-1, 1]}});
+            return Object.values((await model.getValuesAt(...here))!.sources)[0];
+        };
+        const byRole = await at("(nir - red) / (nir + red)");
+        expect(await at("(B08 - B04) / (B08 + B04)")).toBe(byRole);
+        expect(await at("(B08 - red_10m) / (B08 + red_10m)")).toBe(byRole);
+        expect((await model.getValuesAt(...here))!.bands).toHaveProperty("B04");
+        await expect(model.setStyle({render: {type: "pseudocolor", band: "swir16"}}))
+            .rejects.toThrow(/render\.band: unknown band "swir16"\. Available: B04, B08, red_10m, red, nir/);
+    });
+
+    it("refuses two bands that claim one role or alias, and a role that is another band's name", async () => {
+        const red = await openFixture("s2-red-10m.tif"), nir = await openFixture("s2-nir-10m.tif");
+        const fail = (a: object, b: object) => GeoTiffTileSetModel.create({sources: [{file: red, bands: [a as never]}, {file: nir, bands: [b as never]}], pool: null});
+        await expect(fail({name: "B04", role: "red"}, {name: "B05", role: "red"})).rejects.toThrow(/Bands "B04" and "B05" both have the role "red": give it to one of them/);
+        await expect(fail({name: "B04", aliases: ["x"]}, {name: "B05", aliases: ["x"]})).rejects.toThrow(/both have the alias "x"/);
+        await expect(fail({name: "red"}, {name: "B05", role: "red"})).rejects.toThrow(/The role "red" of band "B05" is the name of another band/);
+    });
+
+    it("keeps time apart from names: periods, a current period, and name@period", async () => {
+        // The 12 bands of one file stand in for 12 files: one band over three periods.
+        const tiff = await openFixture("monthly-4326-float32.tif");
+        const month = (band: number, period: string) => ({file: tiff, bands: [{name: "tavg", band}], period});
+        const model = await GeoTiffTileSetModel.create({
+            sources: [month(1, "2024-01"), month(7, "2024-07"), month(12, "2024-12")], pool: null,
+            style: {render: {type: "pseudocolor", band: "tavg", stretch: [0, 12]}},
+        });
+        expect(model.getBandNames()).toEqual(["tavg"]);
+        expect(model.getPeriods()).toEqual(["2024-01", "2024-07", "2024-12"]);
+        expect(model.period).toBe("2024-12");   // the last one, by default
+        expect(model.getBands().map((b) => [b.name, b.period, b.sample])).toEqual([["tavg", "2024-01", 0], ["tavg", "2024-07", 6], ["tavg", "2024-12", 11]]);
+        const value = async (m: GeoTiffTileSetModel) => (await m.getValuesAt(10.05, 49.95))!.sources.tavg;
+        const december = await value(model);
+
+        // Another period: the style is untouched, its names mean the bands of that period.
+        const changes = vi.fn();
+        model.addStyleChangeListener(changes);
+        await model.setPeriod("2024-07");
+        expect(model.period).toBe("2024-07");
+        expect(model.getStyle()!.render).toMatchObject({band: "tavg"});
+        expect(changes).toHaveBeenCalledTimes(1);
+        const july = await value(model);
+        expect(july).not.toBe(december);
+        expect(model.resolveBand("tavg")).toEqual({name: "tavg", period: "2024-07", via: "name"});
+        // The values of a point: the current period by name, the others by name@period.
+        expect(Object.keys((await model.getValuesAt(10.05, 49.95))!.bands).sort()).toEqual(["tavg", "tavg@2024_01", "tavg@2024_12"]);
+
+        // A twin shows another period under the same style: a swipe of two dates.
+        const twin = await model.withPeriod("2024-01");
+        expect([twin.period, model.period]).toEqual(["2024-01", "2024-07"]);
+        expect(await value(twin)).not.toBe(july);
+
+        // An expression names periods itself: the change between two dates, whatever the current period.
+        await model.setStyle({render: {type: "pseudocolor", expression: "tavg@2024_07 - tavg@2024_01", stretch: [0, 12]}});
+        const change = Object.values((await model.getValuesAt(10.05, 49.95))!.sources)[0];
+        expect(change).toBeCloseTo(6, 5);
+        await model.setPeriod("2024-12");
+        expect(Object.values((await model.getValuesAt(10.05, 49.95))!.sources)[0]).toBe(change);
+
+        await expect(model.setPeriod("2030")).rejects.toThrow(/"2030" is not a period of the model \(2024-01, 2024-07, 2024-12\)/);
+        await expect(model.setStyle({render: {type: "pseudocolor", band: "tavg@2030"}})).rejects.toThrow(/unknown band "tavg@2030"/);
+        await expect(GeoTiffTileSetModel.create({sources: [month(1, "2024/01")], pool: null}))
+            .rejects.toThrow(/sources\[0\]\.period must be a label of letters, digits, - and _, such as "2024-07"; got "2024\/01"/);
+        // The period to start with.
+        const started = await GeoTiffTileSetModel.create({sources: [month(1, "2024-01"), month(7, "2024-07")], period: "2024-01", pool: null});
+        expect(started.period).toBe("2024-01");
+    });
+
+        it("rejects sources in different references", async () => {
         await expect(GeoTiffTileSetModel.create({
-            inputs: [{file: await openFixture("s2-red-10m.tif"), bands: "red"}, {file: await openFixture("monthly-4326-float32.tif")}],
+            sources: [{file: await openFixture("s2-red-10m.tif"), bands: ["red"]}, {file: await openFixture("monthly-4326-float32.tif")}],
             style: ndvi, pool: null,
         })).rejects.toMatchObject({cause: "REFERENCE_MISMATCH"});
     });
