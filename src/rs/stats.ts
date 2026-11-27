@@ -49,6 +49,11 @@ export interface BandStatistics {
         /** Number of valid values in each bin; its length is the bin count. When min equals max, all values are in bin 0. */
         counts: number[];
     };
+    /**
+     * True for statistics that were not read from the data but known beforehand (see
+     * {@link statisticsFromSummary} and `BandDescription.statistics`): `count` is then not a number of pixels.
+     */
+    declared?: boolean;
 }
 
 /**
@@ -93,6 +98,52 @@ export function computeStatistics(values: ArrayLike<number>, bins = 256): BandSt
         counts[Math.min(bins - 1, Math.floor((v - min) * scale))]++;
     }
     return {count, min, max, mean, std, histogram: {min, max, counts}};
+}
+
+/**
+ * Statistics made from a summary known beforehand (a catalog's, the file's metadata) instead of from the data:
+ * minimum and maximum, and when given the mean, the standard deviation and a histogram. Without a histogram the
+ * values are taken to be spread as a bell curve around the mean (when mean and standard deviation are given), else
+ * evenly. `declared` is set on the result. `scale` and `offset` turn raw values into data units.
+ *
+ * @param summary - `minimum` and `maximum`; optionally `mean`, `stddev` and `histogram` (`min`, `max`, `counts`).
+ * @param scale - Multiplier of `value = raw * scale + offset`. Default 1.
+ * @param offset - Offset of `value = raw * scale + offset`. Default 0.
+ * @returns The statistics, or null when minimum and maximum are not two finite numbers.
+ *
+ * @example
+ * ```ts
+ * const stats = statisticsFromSummary({minimum: 0, maximum: 10000, mean: 1200, stddev: 600}, 0.0001);
+ * resolveStretch({type: "percentile", low: 2, high: 98}, stats);   // a range around 0.12, with no data read
+ * ```
+ *
+ * @category Statistics
+ */
+export function statisticsFromSummary(summary: { minimum: number; maximum: number; mean?: number; stddev?: number;
+    histogram?: { min: number; max: number; counts: number[] } }, scale = 1, offset = 0): BandStatistics | null {
+    const to = (v: number) => v * scale + offset;
+    if (!Number.isFinite(summary.minimum) || !Number.isFinite(summary.maximum)) return null;
+    // A negative scale turns the range around.
+    const min = Math.min(to(summary.minimum), to(summary.maximum)), max = Math.max(to(summary.minimum), to(summary.maximum));
+    const mean = summary.mean !== undefined && Number.isFinite(summary.mean) ? to(summary.mean) : (min + max) / 2;
+    const known = summary.stddev !== undefined && Number.isFinite(summary.stddev) && summary.stddev > 0;
+    const std = known ? Math.abs(summary.stddev! * scale) : (max - min) / Math.sqrt(12);
+    const given = summary.histogram;
+    let histogram: BandStatistics["histogram"];
+    if (given && Array.isArray(given.counts) && given.counts.length && Number.isFinite(given.min) && Number.isFinite(given.max)) {
+        const reversed = scale < 0;
+        histogram = {min: Math.min(to(given.min), to(given.max)), max: Math.max(to(given.min), to(given.max)), counts: reversed ? [...given.counts].reverse() : [...given.counts]};
+    } else {
+        const bins = 256, width = (max - min) / bins;
+        const counts = Array.from({length: bins}, (_, i) => {
+            if (!known || !(width > 0)) return 1;
+            const z = (min + (i + 0.5) * width - mean) / std;
+            return Math.exp(-0.5 * z * z);
+        });
+        histogram = {min, max, counts};
+    }
+    const count = histogram.counts.reduce((n, c) => n + c, 0);
+    return {count, min, max, mean, std, histogram, declared: true};
 }
 
 /**

@@ -6,7 +6,7 @@
 import type {HttpRequestOptions} from "@luciad/ria/util/HttpRequestOptions.js";
 import type {HttpAccessOptions} from "../fileutils.js";
 import {accessFetch, RedirectWithheldError, type AccessHook, type RiaGeoTiffRequest, type RiaGeoTiffRequestListener} from "../http.js";
-import {DEFAULT_SIGNERS, type AssetSigner} from "../stac/assets.js";
+import type {UrlSigner} from "../signers.js";
 import {parseCapabilities} from "../stac/capabilities.js";
 import type {StacCatalogJson, StacCollectionJson, StacItemJson, StacLink} from "../stac/json.js";
 import {absolutize, linkHref} from "../stac/links.js";
@@ -33,8 +33,8 @@ export interface IdentifySourceOptions extends HttpAccessOptions {
     access?: AccessHook;
     /** Rewrites the URL before it is requested (a CORS proxy), as for GeoTIFF sources. The result shows the URL as given. */
     rewriteUrl?: (url: string) => string;
-    /** Signers tried on the URL, as for GeoTIFF sources. Default {@link DEFAULT_SIGNERS}; `[]` signs nothing. */
-    signers?: AssetSigner[];
+    /** Signers tried on the URL, as for GeoTIFF sources (see {@link UrlSigner}). Default: none. */
+    signers?: UrlSigner[];
     /** Aborts the requests: the promise then rejects with the signal's reason. */
     signal?: AbortSignal;
     /** Called after every request (kind `"source"`), for logs and request counters; see {@link RiaGeoTiffRequest}. */
@@ -275,7 +275,7 @@ export async function identifySource(source: string | URL | Blob, options: Ident
     }
     const signal = options.signal;
     const access: HttpRequestOptions | null = options.access ? options.access(new URL(url), "source") : options;
-    const signer = (options.signers ?? DEFAULT_SIGNERS).find((s) => s.matches(url));
+    const signer = (options.signers ?? []).find((s) => s.matches(url));
     const target = async () => {
         const signed = signer ? await signer.sign(url) : url;
         return options.rewriteUrl ? options.rewriteUrl(signed) : signed;

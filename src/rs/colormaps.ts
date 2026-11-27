@@ -247,7 +247,7 @@ export class ColorMapError extends RiaGeoTiffError {
      *   whole.
      */
     constructor(readonly reason: string, readonly path = "") {
-        super(path ? `${path}: ${reason}` : reason, [{path, severity: "error", message: reason}]);
+        super(path ? `${path}: ${reason}` : reason, [{code: "colormap.invalid", path, severity: "error", message: reason}], {code: "colormap.invalid", params: {path}});
         this.name = "ColorMapError";
     }
 }

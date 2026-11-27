@@ -87,11 +87,11 @@ describe("one error shape", () => {
             expect(Array.isArray((error as RiaGeoTiffError).problems)).toBe(true);
         }
         const path = (style as StyleError).path;
-        expect((style as StyleError).problems).toEqual([{path, severity: "error", message: expect.stringContaining('unknown band "nir"')}]);
+        expect((style as StyleError).problems).toEqual([{code: "style.invalid", path, severity: "error", message: expect.stringContaining('unknown band "nir"')}]);
         expect((style as StyleError).details()).toEqual({path});
-        expect((manifest as ManifestError).problems).toContainEqual({path: "version", severity: "error", message: "must be 1"});
+        expect((manifest as ManifestError).problems).toContainEqual({code: "manifest.invalid", path: "version", severity: "error", message: "must be 1"});
         expect(model.details()).toEqual({cause: "UnknownIdentifier", identifier: "EPSG:25832"});
-        expect(JSON.parse(JSON.stringify(stac))).toEqual({name: "StacError", message: "HTTP 404", problems: [], status: 404, url: "https://stac.test/x"});
+        expect(JSON.parse(JSON.stringify(stac))).toEqual({name: "StacError", code: "geotiff.error", params: {}, message: "HTTP 404", problems: [], status: 404, url: "https://stac.test/x"});
     });
 });
 
@@ -397,7 +397,7 @@ describe("onRequest, empty-selection reasons, band naming, per-input COG", () =>
         const client = await StacClient.connect(`${s.url}/static-catalog/catalog.json`);
         const area: [number, number, number, number] = [15.002, 45.145, 15.012, 45.15];
         const error = await client.select({collection: "s2-sample", area, datetime: ["2024-07-01", "2025-05-31"]}).catch((e: unknown) => e);
-        expect((error as StacError).problems).toEqual([{path: "datetime", severity: "warning", message: "excluded 2 of the 2 item(s) read: widen it to keep them"}]);
+        expect((error as StacError).problems).toEqual([{code: "stac.problem", path: "datetime", severity: "warning", message: "excluded 2 of the 2 item(s) read: widen it to keep them"}]);
         const cloud = await client.select({collection: "s2-sample", area, maxCloud: 1}).catch((e: unknown) => e);
         expect((cloud as StacError).problems.map((p) => p.path)).toEqual(["maxCloud"]);
         expect((await client.collections())[0].bandNaming).toBe("common-names");

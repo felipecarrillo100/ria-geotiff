@@ -19,6 +19,7 @@ export {GeoTiffModelError, GeoTiffReadError, RiaGeoTiffError} from "./errors.js"
 export type {GeoTiffModelErrorCause, GeoTiffReadErrorListener, GeoTiffReadRecovery, RiaGeoTiffProblem} from "./errors.js";
 export {PixelMeaningEnum} from "./interfaces.js";
 export type {HttpAccessOptions} from "./fileutils.js";
+export type {UrlSigner} from "./signers.js";
 export type {AccessHook, AccessKind, RiaGeoTiffRequest, RiaGeoTiffRequestListener} from "./http.js";
 export {DEFAULT_ELEVATION_TILE_SIZE} from "./elevation.js";
 
@@ -28,7 +29,7 @@ export type {BandStyle, ChannelSpec, CustomRender, MaskRule, PseudocolorRender, 
 export {StyleError, DEFAULT_STRETCH} from "./rs/style.js";
 export {compileStyle, legendOf} from "./rs/render.js";
 export type {ColorFunction, CompiledStyle, Legend} from "./rs/render.js";
-export {computeStatistics, percentile, resolveStretch} from "./rs/stats.js";
+export {computeStatistics, percentile, resolveStretch, statisticsFromSummary} from "./rs/stats.js";
 export type {BandStatistics, ResolvedStretch, StretchSpec} from "./rs/stats.js";
 export {
     buildRampLut, ColorMapError, cssGradient, formatColor, GREY_RAMP, isColorTable, LUT_SIZE, parseColor, rampFromColors,

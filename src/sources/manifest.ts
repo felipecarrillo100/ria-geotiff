@@ -10,7 +10,7 @@
  */
 import {RasterDataType} from "@luciad/ria/model/tileset/RasterDataType.js";
 import type {GeoTiffSource, CreateModelOptions, ElevationOptions, GeoTiffTileSetModel, ResolvedSource} from "../GeoTiffTileSetModel.js";
-import {modelInputs} from "../GeoTiffTileSetModel.js";
+import {modelInputs, modelSources} from "../GeoTiffTileSetModel.js";
 import type {HttpAccessOptions} from "../fileutils.js";
 import {accessFetch, discoveredInputs, originOf, type AccessHook, type RiaGeoTiffRequest, type RiaGeoTiffRequestListener} from "../http.js";
 import {RiaGeoTiffError, type RiaGeoTiffProblem} from "../errors.js";
@@ -28,13 +28,15 @@ export const MANIFEST_TYPE = "ria-geotiff/stack";
 /** A {@link GeoTiffSource} in JSON: `url` may be relative to the manifest; `sign` and `nodata: "nan"` stand in for non-JSON values.
  *
  * @category Manifests */
-export interface ManifestSource extends Omit<GeoTiffSource, "url" | "file" | "sign" | "nodata"> {
+export interface ManifestSource extends Omit<GeoTiffSource, "url" | "file" | "sign" | "nodata" | "access"> {
+    /** `"none"`: the credentials, headers and parameters given when the manifest is opened are not sent to this URL. */
+    access?: "none";
     /** URL of the COG: absolute, or relative to the manifest (or to the `base` option). */
     url: string;
     /** Raw value that marks missing data; `"nan"` stands for NaN, `null` for none. Default: the file's GDAL_NODATA tag. */
     nodata?: number | "nan" | null;
-    /** `"planetary-computer"` signs the URL with Microsoft Planetary Computer SAS tokens (see {@link GeoTiffSource.sign}). */
-    sign?: "planetary-computer";
+    /** The `id` of the signer that signs the URL (`"planetary-computer"`): one of the `signers` given when the manifest is opened. */
+    sign?: string;
 }
 
 /**
@@ -137,8 +139,8 @@ export interface StackManifest extends Partial<Pick<CreateModelOptions, typeof M
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const KNOWN = new Set(["$schema", "type", "version", "title", "description", "attribution", "dataType", "reference", "sources", "stac", "style",
     "styles", "bands", ...MODEL_OPTIONS]);
-const INPUT_KEYS = new Set(["url", "bands", "period", "scale", "offset", "nodata", "resampling", "sign", "crsName"]);
-const BAND_KEYS = new Set(["name", "band", "role", "aliases", "title", "unit", "wavelength", "dataType", "scale", "offset"]);
+const INPUT_KEYS = new Set(["url", "bands", "period", "scale", "offset", "nodata", "resampling", "sign", "crsName", "lazy", "extent", "resolution", "access"]);
+const BAND_KEYS = new Set(["name", "band", "role", "aliases", "title", "unit", "wavelength", "dataType", "scale", "offset", "statistics"]);
 const STAC_KEYS = new Set(["items", "per", "assets", "naming", "bandNames", "resampling", "catalog", "collection", "area", "datetime",
     "where", "maxCloud", "bands", "maxItems", "pick"]);
 
@@ -161,8 +163,8 @@ const STAC_KEYS = new Set(["items", "per", "assets", "naming", "bandNames", "res
  */
 export function validateManifest(value: unknown): RiaGeoTiffProblem[] {
     const problems: RiaGeoTiffProblem[] = [];
-    const add = (path: string, message: string) => problems.push({path, severity: "error", message});
-    if (!isObject(value)) return [{path: "", severity: "error", message: "a manifest is a JSON object"}];
+    const add = (path: string, message: string) => problems.push({code: "manifest.invalid", path, severity: "error", message});
+    if (!isObject(value)) return [{code: "manifest.invalid", path: "", severity: "error", message: "a manifest is a JSON object"}];
     if (value.type !== MANIFEST_TYPE) add("type", `must be "${MANIFEST_TYPE}"`);
     if (value.version !== 1) add("version", "must be 1");
     for (const k of Object.keys(value)) if (!KNOWN.has(k)) add(k, "unknown property");
@@ -191,7 +193,11 @@ export function validateManifest(value: unknown): RiaGeoTiffProblem[] {
             for (const k of ["scale", "offset"] as const) if (input[k] !== undefined && typeof input[k] !== "number") add(`${p}.${k}`, "must be a number");
             if (input.nodata !== undefined && input.nodata !== null && input.nodata !== "nan" && typeof input.nodata !== "number") add(`${p}.nodata`, 'must be a number, "nan" or null');
             if (input.resampling !== undefined && input.resampling !== "nearest" && input.resampling !== "bilinear") add(`${p}.resampling`, 'must be "nearest" or "bilinear"');
-            if (input.sign !== undefined && input.sign !== "planetary-computer") add(`${p}.sign`, 'must be "planetary-computer"');
+            if (input.sign !== undefined && (typeof input.sign !== "string" || !input.sign)) add(`${p}.sign`, 'must be the id of a signer, such as "planetary-computer"');
+            if (input.lazy !== undefined && typeof input.lazy !== "boolean") add(`${p}.lazy`, "must be true or false");
+            if (input.access !== undefined && input.access !== "none") add(`${p}.access`, 'must be "none"');
+            if (input.extent !== undefined && !(Array.isArray(input.extent) && input.extent.length === 4 && input.extent.every((v) => typeof v === "number"))) add(`${p}.extent`, "must be [minX, minY, maxX, maxY]");
+            if (input.resolution !== undefined && typeof input.resolution !== "number" && !(Array.isArray(input.resolution) && input.resolution.length === 2)) add(`${p}.resolution`, "must be a pixel size or [x, y]");
             if (input.crsName !== undefined && (typeof input.crsName !== "string" || !input.crsName.trim())) add(`${p}.crsName`, 'must be a reference identifier such as "EPSG:2056"');
         });
     }
@@ -238,7 +244,7 @@ export class ManifestError extends RiaGeoTiffError {
      */
     constructor(
         problems: RiaGeoTiffProblem[]) {
-        super(`Invalid manifest: ${problems.map((p) => (p.path ? `${p.path}: ${p.message}` : p.message)).join("; ")}`, problems);
+        super(`Invalid manifest: ${problems.map((p) => (p.path ? `${p.path}: ${p.message}` : p.message)).join("; ")}`, problems, {code: "manifest.invalid"});
         this.name = "ManifestError";
     }
 }
@@ -317,8 +323,6 @@ export async function manifestToOptions(manifest: StackManifest, base: string | 
     if (manifest.reference !== undefined) out.reference = resolveReference(manifest.reference);
     if (manifest.style !== undefined) out.style = manifest.style;
     if (manifest.sources) {
-        const needsSigner = manifest.sources.some((i) => i.sign === "planetary-computer");
-        const signer = needsSigner ? (await import("../stac/assets.js")).planetaryComputerSigner() : undefined;
         const sources: GeoTiffSource[] = [];
         // Listed files get the model's credentials, headers and parameters only on the manifest's own origin.
         const origin = base ? originOf(base) : null;
@@ -330,7 +334,8 @@ export async function manifestToOptions(manifest: StackManifest, base: string | 
                 ...rest,
                 ...(isUrl ? {url: String(target)} : {url, file: target}),
                 ...(nodata === undefined ? {} : {nodata: nodata === "nan" ? Number.NaN : nodata}),
-                ...(sign && signer ? {sign: signer} : {}),
+                // A signer is named by its id: the `signers` given when the manifest is opened hold it.
+                ...(sign ? {sign} : {}),
             };
             if (!resolve) discoveredInputs.set(input, {kind: "file", origin});
             sources.push(input);
@@ -364,7 +369,7 @@ function resolveUrl(url: string, base: string | undefined): string {
  * `options.reference`, so that the manifest reopens in that reference.
  *
  * Not written: `requestHeaders`, `requestParameters` and `credentials`; `cacheSize`, `byteCacheSize`,
- * `statisticsSize` and `decodedBlocks`; function options (`signers` other than Planetary Computer, `sign` functions, `rewriteUrl`,
+ * `statisticsSize` and `decodedBlocks`; function options (`signers`, `sign` functions (a signer named by its id is written), `rewriteUrl`,
  * `resolve`, `access`, `onReadError`, `pool`); the region of `computeStatistics`. A STAC source is written as its
  * asset sources (unsigned URLs), not as items or a selection. URLs are written as the sources were opened: the
  * sources of a model opened from a manifest have absolute URLs.
@@ -412,20 +417,41 @@ export function toManifest(model: GeoTiffTileSetModel, details: Pick<StackManife
             return Object.keys(d).length === 1 ? d.name : d;
         });
     };
-    const sources: ManifestSource[] = [...byInput.entries()].sort(([a], [b]) => a - b).map(([i, e]) => {
-        const {input, url, sign} = opened[i];
-        if (!url) throw new Error(`Input ${i + 1} was not opened from a URL: it cannot be written to a manifest`);
+    // What every source says about itself, opened or not.
+    const said = (input: GeoTiffSource) => {
         const nodata = input.nodata;
-        const signer = (sign as { signer?: { id?: string } } | undefined)?.signer?.id ?? (sign as { id?: string } | undefined)?.id;
+        return {
+            ...(input.period !== undefined ? {period: input.period} : {}),
+            ...(nodata !== undefined ? {nodata: nodata !== null && Number.isNaN(nodata) ? "nan" as const : nodata} : {}),
+            ...(input.crsName ? {crsName: input.crsName} : {}),
+            ...(input.lazy ? {lazy: true} : {}), ...(input.extent ? {extent: input.extent} : {}), ...(input.resolution !== undefined ? {resolution: input.resolution} : {}),
+            ...(input.access === "none" ? {access: "none" as const} : {}),
+        };
+    };
+    const bySource = new Map<GeoTiffSource, ManifestSource>();
+    for (const [i, e] of byInput) {
+        const {input, url, sign} = opened[i];
+        if (!url) throw new Error(`Source ${i + 1} was not opened from a URL: it cannot be written to a manifest`);
+        const signer = typeof input.sign === "string" ? input.sign
+            : (sign as { signer?: { id?: string } } | undefined)?.signer?.id ?? (sign as { id?: string } | undefined)?.id;
         const resampling = input.resampling ?? e.resampling;
-        return {url, bands: written(e.bands), ...(input.period !== undefined ? {period: input.period} : {}),
+        bySource.set(input, {url, bands: written(e.bands),
             ...(input.scale !== undefined ? {scale: input.scale} : e.scale !== 1 ? {scale: e.scale} : {}),
             ...(input.offset !== undefined ? {offset: input.offset} : e.offset !== 0 ? {offset: e.offset} : {}),
             ...(resampling !== "bilinear" ? {resampling: resampling as "nearest"} : {}),
-            ...(nodata !== undefined ? {nodata: nodata !== null && Number.isNaN(nodata) ? "nan" as const : nodata} : {}),
-            ...(signer === "planetary-computer" ? {sign: "planetary-computer" as const} : {}),
-            ...(input.crsName ? {crsName: input.crsName} : {})};
-    });
+            ...(signer ? {sign: signer} : {}), ...said(input)});
+    }
+    // Sources that are not open yet are written as they were given: opening the manifest opens them when needed.
+    const {all, pending} = modelSources(model);
+    for (const input of pending) {
+        if (input.url === undefined) continue;
+        bySource.set(input, {url: String(input.url), ...(input.bands ? {bands: input.bands} : {}),
+            ...(input.scale !== undefined ? {scale: input.scale} : {}), ...(input.offset !== undefined ? {offset: input.offset} : {}),
+            ...(input.resampling && input.resampling !== "bilinear" ? {resampling: input.resampling} : {}),
+            ...(typeof input.sign === "string" ? {sign: input.sign} : {}), ...said(input), lazy: true});
+    }
+    // In the order the model was given them: among the tiles of a mosaic, the first with data wins.
+    const sources: ManifestSource[] = all.filter((input) => bySource.has(input)).map((input) => bySource.get(input)!);
     const options = opened[0]?.options ?? {};
     const common = {type: MANIFEST_TYPE as typeof MANIFEST_TYPE, version: 1 as const, ...details, sources,
         ...(model.period !== null ? {period: model.period} : {}),

@@ -52,15 +52,29 @@ export type GeoTiffModelErrorCause =
  */
 export interface RiaGeoTiffProblem {
     /**
+     * What kind of problem it is, as a stable identifier: `"style.invalid"`, `"expression.invalid"`,
+     * `"colormap.invalid"`, `"manifest.invalid"`. For applications that show their own, translated texts; `message`
+     * is the English text for developers and logs. A code keeps its meaning within a major version.
+     */
+    code: string;
+    /** The values the message is made of, by name; absent when the code needs none. */
+    params?: Record<string, unknown>;
+    /**
      * Where the problem is, as a JSON path into what was passed: `"sources[0].url"` (manifest), `"datetime"` or
      * `"where.eo:cloud_cover"` (STAC selection), `"render.red"` (style); `""` for the whole value.
      */
     path: string;
     /** `"error"`: it cannot work as given; `"warning"`: it works, but perhaps not as expected. */
     severity: "error" | "warning";
-    /** What is wrong, in English, for display. */
+    /** What is wrong, in English: for developers and logs, and for display where no translation of `code` exists. */
     message: string;
 }
+
+/** The code of each {@link GeoTiffModelErrorCause}. */
+const CAUSE_CODES: Record<GeoTiffModelErrorCause, string> = {
+    ERROR_LOADING_FILE: "file.load-failed", UnknownIdentifier: "reference.unknown", BoundsMissing: "file.bounds-missing",
+    INVALIDELEVATION: "elevation.invalid-band", READ_FAILED: "read.failed", READ_TOO_LARGE: "read.too-large", REFERENCE_MISMATCH: "reference.mismatch",
+};
 
 /**
  * The base class of every error this library throws or rejects with: {@link GeoTiffModelError} (and
@@ -94,31 +108,47 @@ export interface RiaGeoTiffProblem {
 export class RiaGeoTiffError extends Error {
     /** The problems one by one (path, severity, message); empty when the error is not about a value passed. */
     readonly problems: RiaGeoTiffProblem[];
+    /**
+     * What kind of error it is, as a stable identifier, for applications that show their own, translated texts:
+     * `"file.load-failed"`, `"reference.unknown"` (params `identifier`), `"reference.mismatch"`,
+     * `"file.bounds-missing"`, `"elevation.invalid-band"` (params `pixelFormat`), `"read.failed"` (params `url`,
+     * `image`, `recovery`), `"read.too-large"`, `"style.invalid"` (params `path`), `"expression.invalid"` (params
+     * `position`), `"colormap.invalid"` (params `path`), `"manifest.invalid"`, else `"geotiff.error"`. `message` is
+     * the English text for developers and logs. A code keeps its meaning and its params within a major version.
+     * Options that cannot be right are refused with a built-in `RangeError`, which has no code: they are mistakes
+     * in the program, not something to tell its user.
+     */
+    readonly code: string;
+    /** The values the message is made of, by name: `{identifier: "EPSG:25832"}` for `"reference.unknown"`. */
+    readonly params: Record<string, unknown>;
 
     /**
      * Creates an error. Applications normally only catch these errors; the library creates them.
      *
      * @param message human readable description, available as `error.message`
      * @param problems the problems one by one; default none
+     * @param info the error's `code` (default `"geotiff.error"`) and `params` (default none)
      */
-    constructor(message: string, problems: RiaGeoTiffProblem[] = []) {
+    constructor(message: string, problems: RiaGeoTiffProblem[] = [], info: { code?: string; params?: Record<string, unknown> } = {}) {
         super(message);
         this.name = "RiaGeoTiffError";
         this.problems = problems;
+        this.code = info.code ?? "geotiff.error";
+        this.params = info.params ?? {};
     }
 
     /**
      * The fields of the subclass that are set, for display: for example `{status: 404, url: "..."}` for a
      * `StacError`, `{cause: "UnknownIdentifier", identifier: "EPSG:25832"}` for a {@link GeoTiffModelError},
      * `{path: "render.red"}` for a `StyleError`. A lower-level error (`originalError`) is given as its message.
-     * `name`, `message`, `stack` and `problems` are not included.
+     * `name`, `message`, `stack`, `problems`, `code` and `params` are not included.
      *
      * @returns a new object with every field that is not undefined
      */
     details(): Record<string, unknown> {
         const out: Record<string, unknown> = {};
         for (const [key, value] of Object.entries(this)) {
-            if (value === undefined || key === "name" || key === "message" || key === "stack" || key === "problems") continue;
+            if (value === undefined || key === "name" || key === "message" || key === "stack" || key === "problems" || key === "code" || key === "params") continue;
             out[key] = value instanceof Error ? value.message : value;
         }
         return out;
@@ -130,7 +160,7 @@ export class RiaGeoTiffError extends Error {
      * @returns `{name, message, problems, ...details()}`
      */
     toJSON(): Record<string, unknown> {
-        return {name: this.name, message: this.message, problems: this.problems, ...this.details()};
+        return {name: this.name, code: this.code, params: this.params, message: this.message, problems: this.problems, ...this.details()};
     }
 }
 
@@ -176,8 +206,10 @@ export class GeoTiffModelError extends RiaGeoTiffError {
      * @param details optional extra information: `identifier` (for `UnknownIdentifier`), `pixelFormat` (for
      *   `INVALIDELEVATION`) and `error`, the lower-level error, stored as {@link GeoTiffModelError.originalError}
      */
-    constructor(message: string, cause: GeoTiffModelErrorCause, details: { identifier?: string; pixelFormat?: string; error?: unknown } = {}) {
-        super(message);
+    constructor(message: string, cause: GeoTiffModelErrorCause, details: { identifier?: string; pixelFormat?: string; error?: unknown; params?: Record<string, unknown> } = {}) {
+        super(message, [], {code: CAUSE_CODES[cause] ?? "geotiff.error", params: {
+            ...(details.identifier !== undefined ? {identifier: details.identifier} : {}),
+            ...(details.pixelFormat !== undefined ? {pixelFormat: details.pixelFormat} : {}), ...details.params}});
         this.name = "GeoTiffModelError";
         this.cause = cause;
         this.identifier = details.identifier;
@@ -226,7 +258,7 @@ export class GeoTiffReadError extends GeoTiffModelError {
             `Cannot read image ${details.image} of ${details.url} (${reason}); `
             + (details.recovery === "finerImage" ? "using a more detailed image instead" : "its area is shown as no data"),
             "READ_FAILED",
-            {error: details.error},
+            {error: details.error, params: {url: details.url, image: details.image, recovery: details.recovery}},
         );
         this.name = "GeoTiffReadError";
         this.url = details.url;

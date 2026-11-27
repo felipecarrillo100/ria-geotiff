@@ -34,12 +34,12 @@ import {bandKey, checkBandEntries, describedBands, findBand, mapExpressionBands,
     type BandDescription, type BandEntry, type BandOverview, type ResolvedBand} from "./bands.js";
 import {renderSources} from "./rs/style.js";
 import {compileStyle, legendOf, type CompiledStyle, type Legend} from "./rs/render.js";
-import {computeStatistics, type BandStatistics, type ResolvedStretch} from "./rs/stats.js";
+import {computeStatistics, statisticsFromSummary, type BandStatistics, type ResolvedStretch} from "./rs/stats.js";
 import {StyleError, type BandStyle} from "./rs/style.js";
 import {autoStyle} from "./sources/autoStyle.js";
 import {analyzeCog, type CogProbe} from "./sources/cog.js";
 import type {StackManifest} from "./sources/manifest.js";
-import {DEFAULT_SIGNERS, type AssetSigner} from "./stac/assets.js";
+import type {UrlSigner} from "./signers.js";
 import type {StacItemJson} from "./stac/json.js";
 import type {SearchPlan} from "./stac/plan.js";
 import type {StacModelSource} from "./stac/source.js";
@@ -142,12 +142,64 @@ export interface GeoTiffSource extends HttpAccessOptions {
      */
     resampling?: Resampling;
     /**
-     * Returns a fresh URL for `url`, for services with expiring tokens (Planetary Computer SAS tokens). Called once
-     * when the input is opened, and again when a read fails: the file is then reopened with the new URL and the
-     * read is retried once. It is not called for each range request. Default: the first of
-     * {@link CreateModelOptions.signers} that matches the URL, if any. Not used with `file`.
+     * How the URL is signed, for storage whose URLs need a token that expires: the `id` of one of
+     * {@link CreateModelOptions.signers} (plain JSON: what a manifest or a catalog library writes), or a function
+     * that returns a fresh URL for `url`. Called once when the source is opened, and again when a read fails: the
+     * file is then reopened with the new URL and the read is retried once. It is not called for each range request.
+     * Default: the first of {@link CreateModelOptions.signers} that matches the URL, if any. Not used with `file`.
      */
-    sign?: (url: string) => Promise<string>;
+    sign?: string | ((url: string) => Promise<string>);
+    /**
+     * Opens the file later, when it is first needed, instead of when the model is created: its header is then not
+     * requested until then. Needs `bands` (their names cannot come from a file that is not open). At least one
+     * source must not be lazy.
+     *
+     * - Without `extent`: the file is opened when a style (or a height, or `getValuesAt`) first reads one of its
+     *   bands. For the files of bands the first style does not show. It should lie where the other sources lie: the
+     *   model's area is fixed when it is created.
+     * - With `extent`: the file is opened when the map first needs data there. For the many tiles of a large
+     *   mosaic, of which a view shows a few.
+     *
+     * @example
+     * ```ts
+     * // Four bands in four files: red, green and blue open now, nir when a style first asks for it.
+     * const model = await GeoTiffTileSetModel.create({sources: [
+     *     {url: redUrl, bands: ["red"]}, {url: greenUrl, bands: ["green"]}, {url: blueUrl, bands: ["blue"]},
+     *     {url: nirUrl, bands: ["nir"], lazy: true},
+     * ]});
+     * await model.setStyle({render: {type: "rgb", red: "nir", green: "red", blue: "green"}});   // opens nirUrl
+     * ```
+     */
+    lazy?: boolean;
+    /**
+     * Where the file's data is, as `[minX, minY, maxX, maxY]` in the coordinate reference of the model: for a
+     * `lazy` source, so that the model covers its area without opening it, and opens it only when the map needs
+     * data there. A catalog usually knows it (STAC's `proj:bbox`). Without `lazy` it is not used: the file says.
+     */
+    extent?: [number, number, number, number];
+    /**
+     * The pixel size of the file, in the units of the model's reference: one number, or `[x, y]`. With `extent`
+     * on a `lazy` source, so that the model is as detailed as its finest file without opening it. Without it, the
+     * model is as detailed as the files opened when it is created.
+     */
+    resolution?: number | [number, number];
+    /**
+     * Who the URL's requests are sent as. `"none"`: nothing of the model's `credentials`, `requestHeaders` and
+     * `requestParameters` goes to this URL, nor this source's own: for a URL that was discovered (a file a catalog
+     * lists), which must not receive the catalog's token. A function decides per request and returns the options
+     * to use, or null for none: for storage with a token of its own.
+     *
+     * @example
+     * ```ts
+     * // A token for the catalog's files only, and another for the storage that holds one file.
+     * const model = await GeoTiffTileSetModel.create({requestHeaders: {Authorization: `Bearer ${catalogToken}`}, sources: [
+     *     {url: sameHostUrl},
+     *     {url: discoveredUrl, access: "none"},
+     *     {url: storageUrl, access: () => ({requestHeaders: {Authorization: `Bearer ${storageToken()}`}})},
+     * ]});
+     * ```
+     */
+    access?: "none" | AccessHook;
     /**
      * Identifier of the input's coordinate reference (`"EPSG:2056"`), used when the file itself declares no EPSG
      * reference: GeoTIFFs with a user-defined projection (GeoKey 32767) that only name it in a citation. The file's
@@ -354,11 +406,12 @@ export interface CreateModelOptions extends HttpAccessOptions {
      */
     statisticsSize?: number;
     /**
-     * Signers for URLs that need tokens, tried in order on every input URL without its own `sign`; the first whose
-     * `matches(url)` is true signs it. Default {@link DEFAULT_SIGNERS} (Planetary Computer storage of Planetary
-     * Computer items). Pass `[]` to sign nothing. Not used for `file` sources.
+     * Signers for URLs that need tokens (see {@link UrlSigner}). A source names one by its `id` (`sign: "..."`);
+     * a source without `sign` is signed by the first whose `matches(url)` is true. Default: none. A catalog
+     * library provides the signers of the storage it knows (`DEFAULT_SIGNERS` of `stac-finder`). Not used for
+     * `file` sources.
      */
-    signers?: AssetSigner[];
+    signers?: UrlSigner[];
     /**
      * Rewrites every input URL before it is opened, after signing, for example through a CORS proxy. It applies
      * to GeoTIFF URLs and to the `.prj` files next to them (signed and rewritten as their GeoTIFF), not to the
@@ -491,6 +544,8 @@ export interface BandInfo {
     wavelength?: number;
     /** The type of its raw values (`"uint16"`, `"float32"`, ...): what its description declares, else what the file holds. */
     dataType: string;
+    /** The statistics its description declares (of the raw values), when it declares any: see {@link BandDescription.statistics}. */
+    statistics?: BandDescription["statistics"];
     /** Zero-based index of the (first) source of the band in `sources`. */
     input: number;
     /** URL of the (first) input, when it was opened from a URL (unsigned, as given). */
@@ -608,13 +663,16 @@ interface Shared {
     models: number;
 }
 
+/** A source that is not open yet: the keys and descriptions of its bands, and where it is when it says. */
+interface PendingSource { input: GeoTiffSource; names: string[]; bands: BandDescription[]; extent?: [number, number, number, number] }
+
 /**
  * Inputs of a STAC model that are opened when a style first reads their bands. Shared by a model and its twins:
  * an input opened by one is opened for all.
  */
 interface DeferredInputs {
     /** Sources not opened yet, in source order, with the keys and descriptions of the bands each gives. */
-    pending: { input: GeoTiffSource; names: string[]; bands: BandDescription[] }[];
+    pending: PendingSource[];
     /** The opening in flight of each pending input (cleared on failure, so it is retried). */
     opening: Map<GeoTiffSource, Promise<void>>;
     blocks: DecodedBlockCache;
@@ -637,6 +695,10 @@ interface ModelInit {
     options: CreateModelOptions;
     shared: Shared;
     source: ModelSource;
+    /** Every source the model was given, in the order given (opened or not). */
+    all: GeoTiffSource[];
+    /** The finest pixel size of the model, x and y: of the files opened at creation and of what lazy sources declare. */
+    finest: [number, number];
     /** The period shown (a twin may show another); null for a model without periods. */
     period: string | null;
     /** The style as given (with the names its author used); null for terrain. */
@@ -843,9 +905,15 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      *
      * @internal
      */
-    static async build(all: GeoTiffSource[], options: CreateModelOptions, source: ModelSource, deferredInputs: Set<GeoTiffSource> = new Set()): Promise<GeoTiffTileSetModel> {
-        const sources = all?.filter((i) => !deferredInputs.has(i));
-        if (!sources?.length) throw new RangeError("GeoTiffTileSetModel needs at least one input");
+    static async build(all: GeoTiffSource[], options: CreateModelOptions, source: ModelSource, later: Set<GeoTiffSource> = new Set()): Promise<GeoTiffTileSetModel> {
+        if (!all?.length) throw new RangeError("GeoTiffTileSetModel needs at least one source");
+        all.forEach((source, i) => checkSource(source, i));
+        // The sources opened later: those that say so.
+        const deferredInputs = new Set([...later, ...all.filter((i) => i.lazy)]);
+        const sources = all.filter((i) => !deferredInputs.has(i));
+        if (!sources.length) {
+            throw new RangeError("Every source is lazy: at least one must be opened when the model is created (it gives the model its coordinate reference)");
+        }
         const elevationRequested = options.dataType === RasterDataType.ELEVATION;
         if (elevationRequested && options.style !== undefined) {
             throw new RangeError("A style cannot be used with dataType ELEVATION: create the terrain model, then an imagery twin with withStyle()");
@@ -891,13 +959,21 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         }
         if (bands.length === 0) throw new RangeError("The sources name no band: the model would have no bands");
 
-        const areas = files.map((f) => areaExtent(f.grids[0]));
+        // The model covers the files opened now and what the lazy sources declare, as finely as the finest of them.
+        const lazy = all.filter((i) => deferredInputs.has(i));
+        const areas = [...files.map((f) => areaExtent(f.grids[0])), ...lazy.flatMap((i) => (i.extent ? [i.extent] : []))];
         const extent: [number, number, number, number] = [
             Math.min(...areas.map((a) => a[0])), Math.min(...areas.map((a) => a[1])),
             Math.max(...areas.map((a) => a[2])), Math.max(...areas.map((a) => a[3])),
         ];
+        const declared = lazy.flatMap((i) => (i.resolution === undefined ? [] : [typeof i.resolution === "number" ? [i.resolution, i.resolution] : i.resolution]));
+        const finest: [number, number] = [
+            Math.min(...files.map((f) => f.grids[0].resX), ...declared.map((r) => r[0])),
+            Math.min(...files.map((f) => f.grids[0].resY), ...declared.map((r) => r[1])),
+        ];
         const deferred: DeferredInputs | null = deferredInputs.size ? {
-            pending: all.filter((i) => deferredInputs.has(i)).map((input) => ({input, names: declaredKeys(input), bands: describedBands(input.bands, "bands") ?? []})),
+            pending: lazy.map((input) => ({input, names: declaredKeys(input), bands: describedBands(input.bands, "bands") ?? [],
+                ...(input.extent ? {extent: input.extent} : {})})),
             opening: new Map(), blocks, http, referenceId,
             names: [...new Set(all.flatMap((i) => (deferredInputs.has(i) ? declaredKeys(i) : files[sources.indexOf(i)] ? bandsOfFile(bands, files[sources.indexOf(i)]) : [])))],
         } : null;
@@ -910,7 +986,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         const period = options.period ?? periods[periods.length - 1] ?? null;
         const shared: Shared = {entries: new Map(), bytes: 0, inflight: new Map(), listeners: new Set(), reported: new Set(), http, models: 0};
         if (options.onReadError) shared.listeners.add(options.onReadError);
-        const base = {reference, files, bands, deferred, extent, options, shared, source, period};
+        const base = {reference, files, bands, deferred, extent, finest, all, options, shared, source, period};
         if (elevationRequested) {
             return new GeoTiffTileSetModel({...base, spec: null, mode: elevationMode(bands, options.elevation ?? {}, entries, period)});
         }
@@ -931,10 +1007,23 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
 
     /** Opens the deferred sources that hold any of `names` (once each, shared with twins). */
     private async openBands(names: Iterable<string>): Promise<void> {
+        const wanted = new Set(names);
+        // Sources that say where they are wait until the map needs that area (openArea).
+        await this.openPending((p) => p.extent === undefined && p.names.some((n) => wanted.has(n)));
+    }
+
+    /** Opens the lazy sources that hold any of `names` and whose declared extent meets `area` (once each, shared with twins). */
+    private async openArea(names: Iterable<string>, area: [number, number, number, number]): Promise<void> {
+        if (!this._init.deferred?.pending.some((p) => p.extent)) return;
+        const wanted = new Set(names);
+        await this.openPending((p) => p.extent !== undefined && p.names.some((n) => wanted.has(n))
+            && p.extent[0] <= area[2] && p.extent[2] >= area[0] && p.extent[1] <= area[3] && p.extent[3] >= area[1]);
+    }
+
+    private async openPending(needs: (p: PendingSource) => boolean): Promise<void> {
         const deferred = this._init.deferred;
         if (deferred) {
-            const wanted = new Set(names);
-            const needed = deferred.pending.filter((p) => p.names.some((n) => wanted.has(n)));
+            const needed = deferred.pending.filter(needs);
             const fresh = needed.filter((p) => !deferred.opening.has(p.input));
             if (fresh.length) {
                 const job = this.openDeferred(fresh);
@@ -946,7 +1035,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         this.syncBands();
     }
 
-    private async openDeferred(entries: { input: GeoTiffSource; names: string[]; bands: BandDescription[] }[]): Promise<void> {
+    private async openDeferred(entries: PendingSource[]): Promise<void> {
         const deferred = this._init.deferred!;
         const options = this._init.options;
         const files = await mapLimited(entries.map((e) => e.input), 8, (input) => openInput(input, options, deferred.blocks, deferred.http));
@@ -1918,7 +2007,9 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
     // ------------------------------------------------------------------------------------------------- sampling
 
     /** Values of the given bands at the lattice points (NaN where missing), with scale/offset applied; mosaics merged. */
-    private async sampleBands(names: string[], lattice: Lattice, signal: AbortSignal | null, fullResolution: boolean): Promise<BandArrays> {
+    private async sampleBands(names: string[], lattice: Lattice, signal: AbortSignal | null, fullResolution: boolean, open = true): Promise<BandArrays> {
+        // The lazy sources of this area are opened first (not for statistics: they describe what is open).
+        if (open) await this.openArea(names, latticeArea(lattice.xs, lattice.ys, lattice.spacingX, lattice.spacingY));
         const byFile = new Map<OpenFile, BandPart[]>();
         const sources = names.map((name) => {
             const source = this._bands.get(name);
@@ -2052,6 +2143,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
     private async sampleHeights(names: string[], xs: Float64Array, ys: Float64Array, spacingX: number, spacingY: number,
         signal: AbortSignal | null): Promise<BandArrays> {
         const nx = xs.length, ny = ys.length;
+        await this.openArea(names, latticeArea(xs, ys, spacingX, spacingY));
         const result: BandArrays = {};
         await Promise.all(names.map(async (name) => {
             const source = this._bands.get(name);
@@ -2181,6 +2273,16 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
 
     /** Computes the statistics `style` lacks (one computation at a time), in the region of the last computation. */
     private ensureStatistics(style: CompiledStyle, always = false): Promise<void> {
+        // A band whose description declares statistics needs no sample of the data (unless they were asked for).
+        if (!always) {
+            for (const s of style.sources) {
+                const key = this.statisticsKey(style, s.key);
+                const band = s.band ? this._bands.get(s.band) : undefined;
+                if (this._statistics.has(key) || !band?.info.statistics) continue;
+                const declared = statisticsFromSummary(band.info.statistics, band.info.scale, band.info.offset);
+                if (declared) this._statistics.set(key, declared);
+            }
+        }
         if (this.statisticsReady(style, always)) return Promise.resolve();
         const run = (this._statisticsPending ?? Promise.resolve()).then(async () => {
             if (this.statisticsReady(style, always)) return;
@@ -2206,7 +2308,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
             : {lattice: latticeOf(minX, minY, maxX, maxY, nx, ny), bands: {} as BandArrays, bounds: area};
         const n = sample.lattice.xs.length * sample.lattice.ys.length;
         const missing = style.requiredBands.filter((b) => !sample.bands[b]);
-        if (missing.length) Object.assign(sample.bands, await this.sampleBands(missing, sample.lattice, null, false));
+        if (missing.length) Object.assign(sample.bands, await this.sampleBands(missing, sample.lattice, null, false, false));
         const values = style.evaluate(sample.bands, n);
         const hidden = style.mask(sample.bands, n);
         style.sources.forEach((s, i) => {
@@ -2249,6 +2351,37 @@ function now(): number {
 }
 
 /** Pixel centres of an nx x ny raster over the extent. */
+/** The area a lattice of sample positions covers (x west to east, y north to south), half a spacing around it. */
+function latticeArea(xs: Float64Array, ys: Float64Array, spacingX: number, spacingY: number): [number, number, number, number] {
+    return [xs[0] - spacingX / 2, ys[ys.length - 1] - spacingY / 2, xs[xs.length - 1] + spacingX / 2, ys[0] + spacingY / 2];
+}
+
+/** Checks the fields of a source that say how and when it is opened; `index` is its place in `sources`. */
+function checkSource(source: GeoTiffSource, index: number): void {
+    const at = `sources[${index}]`;
+    if (!source || typeof source !== "object") throw new RangeError(`${at} must be a source: {url} or {file}, with what it holds; got ${JSON.stringify(source)}`);
+    if (source.lazy !== undefined && typeof source.lazy !== "boolean") throw new RangeError(`${at}.lazy must be true or false; got ${JSON.stringify(source.lazy)}`);
+    if (source.lazy && !source.bands) {
+        throw new RangeError(`${at} is lazy and has no bands: name its bands (bands: ["red"]), since their names cannot come from a file that is not open`);
+    }
+    if (source.lazy && source.file !== undefined) throw new RangeError(`${at} is lazy and has a file: only a url can be opened later`);
+    const e = source.extent;
+    if (e !== undefined && !(Array.isArray(e) && e.length === 4 && e.every((v) => Number.isFinite(v)) && e[2] > e[0] && e[3] > e[1])) {
+        throw new RangeError(`${at}.extent must be [minX, minY, maxX, maxY] in the model's coordinate reference, with minX < maxX and minY < maxY; got ${JSON.stringify(e)}`);
+    }
+    const r = source.resolution;
+    const sizes = typeof r === "number" ? [r] : r;
+    if (r !== undefined && !(Array.isArray(sizes) && (typeof r === "number" || sizes.length === 2) && sizes.every((v) => Number.isFinite(v) && v > 0))) {
+        throw new RangeError(`${at}.resolution must be a pixel size above 0, or [x, y]; got ${JSON.stringify(r)}`);
+    }
+    if (source.access !== undefined && source.access !== "none" && typeof source.access !== "function") {
+        throw new RangeError(`${at}.access must be "none" or a function (url, kind) => options; got ${JSON.stringify(source.access)}`);
+    }
+    if (source.sign !== undefined && typeof source.sign !== "string" && typeof source.sign !== "function") {
+        throw new RangeError(`${at}.sign must be the id of a signer or a function (url) => Promise<url>; got ${JSON.stringify(source.sign)}`);
+    }
+}
+
 function latticeOf(minX: number, minY: number, maxX: number, maxY: number, nx: number, ny: number): Lattice {
     const sx = (maxX - minX) / nx, sy = (maxY - minY) / ny;
     const xs = new Float64Array(nx), ys = new Float64Array(ny);
@@ -2293,6 +2426,10 @@ async function addBandTo(bands: BandSource[], file: OpenFile, sample: number, de
         existing.info.resolution = Math.min(existing.info.resolution, file.grids[0].resX);
         // A later tile of a mosaic may say what the first left out.
         existing.info.role ??= description.role;
+        // Statistics of a mosaic: the range of all its tiles when each declares one, else unknown (they are read).
+        const a = existing.info.statistics, b = description.statistics;
+        if (a && b) existing.info.statistics = {minimum: Math.min(a.minimum, b.minimum), maximum: Math.max(a.maximum, b.maximum)};
+        else delete existing.info.statistics;
         for (const a of description.aliases ?? []) if (!existing.info.aliases.includes(a)) existing.info.aliases.push(a);
         return;
     }
@@ -2302,6 +2439,7 @@ async function addBandTo(bands: BandSource[], file: OpenFile, sample: number, de
         ...(d.title ? {title: d.title} : {}), ...(d.unit ? {unit: d.unit} : {}), ...(d.wavelength !== undefined ? {wavelength: d.wavelength} : {}),
         // What the description declares, else what the file is.
         dataType: d.dataType ?? (file.colourModel ? "uint8" : sampleTypeName(file.images[0])),
+        ...(d.statistics ? {statistics: d.statistics} : {}),
         input: file.index, url: file.url, sample, scale: part.scale, offset: part.offset,
         resolution: file.grids[0].resX, resampling: file.resampling, locations: [location],
     }});
@@ -2391,7 +2529,7 @@ function structureOf(init: ModelInit): ConstructorParameters<typeof RasterTileSe
     const [minX, minY, maxX, maxY] = init.extent;
     if (elevation) {
         // The union of all files as one grid with the finest pixel size: the deepest level matches the finest data.
-        const resX = Math.min(...init.files.map((f) => f.grids[0].resX)), resY = Math.min(...init.files.map((f) => f.grids[0].resY));
+        const [resX, resY] = init.finest;
         const union: RasterGrid = {
             west: minX, north: maxY, resX, resY,
             width: Math.max(2, Math.round((maxX - minX) / resX)),
@@ -2411,7 +2549,7 @@ function structureOf(init: ModelInit): ConstructorParameters<typeof RasterTileSe
     }
     const tileSize = init.options.tileSize ?? 256;
     const width = maxX - minX, height = maxY - minY;
-    const finest = Math.min(...init.files.map((f) => Math.min(f.grids[0].resX, f.grids[0].resY)));
+    const finest = Math.min(...init.finest);
     // Quadtree aligned with the north-west corner of the data; its deepest level has the finest file's pixels.
     const pixels = Math.max(width, height) / finest;
     const levelCount = Math.max(1, Math.ceil(Math.log2(pixels / tileSize) - 1e-9) + 1);
@@ -2578,6 +2716,9 @@ function accessOf(input: GeoTiffSource, url: string | undefined, options: Create
     });
     if (!url) return () => null;
     const target = () => new URL(url, typeof location !== "undefined" ? location.href : undefined);
+    // What the source says about its own URL comes first.
+    if (input.access === "none") return () => null;
+    if (typeof input.access === "function") { const hook = input.access; return () => hook(target(), "file"); }
     if (rule?.hook) return () => rule.hook!(target(), rule.kind);
     if (options.access) return () => options.access!(target(), rule?.kind ?? "file");
     if (rule) return () => (rule.origin !== null && originOf(url) === rule.origin ? own() : null);
@@ -2593,7 +2734,7 @@ async function openInput(input: GeoTiffSource, options: CreateModelOptions, bloc
     const url = input.url !== undefined ? String(input.url) : undefined;
     const access = accessOf(input, url, options, http);
     let tiff: GeoTIFF;
-    let sign = input.sign;
+    let sign = typeof input.sign === "function" ? input.sign : undefined;
     if (input.file !== undefined && input.file !== null) {
         const f = input.file;
         try {
@@ -2607,7 +2748,13 @@ async function openInput(input: GeoTiffSource, options: CreateModelOptions, bloc
     } else {
         if (!url) throw new RangeError("A band input needs a url or a file");
         if (!sign) {
-            const signer = (options.signers ?? DEFAULT_SIGNERS).find((s) => s.matches(url));
+            // The signer the source names, else the first that says the URL is its own.
+            const named = typeof input.sign === "string" ? input.sign : undefined;
+            const signer = (options.signers ?? []).find((s) => (named !== undefined ? s.id === named : s.matches(url)));
+            if (named !== undefined && !signer) {
+                const known = (options.signers ?? []).map((s) => s.id).filter(Boolean);
+                throw new RangeError(`The source ${url} is to be signed by "${named}", but signers has ${known.length ? `only ${known.join(", ")}` : "none with an id"}: pass that signer in the signers option`);
+            }
             if (signer) sign = Object.assign((u: string) => signer.sign(u), {signer});
         }
         tiff = await openURL(await signedUrl(url, sign, options.rewriteUrl), access, byteCacheBlocks(options), url, observeOf(input, options));
@@ -2685,6 +2832,18 @@ async function declaredBands(file: OpenFile, index: number): Promise<DeclaredBan
         if (descriptions.every((d) => d && IDENTIFIER.test(d)) && new Set(descriptions).size === count) names = descriptions as string[];
     }
     return names.map((name, sample) => ({sample, description: {name}}));
+}
+
+/**
+ * Every source a model was given, in the order given, and those among them that are not open yet; for manifests.
+ *
+ * @internal
+ *
+ * @category Model
+ */
+export function modelSources(model: GeoTiffTileSetModel): { all: GeoTiffSource[]; pending: GeoTiffSource[] } {
+    const m = model as unknown as { _init: ModelInit };
+    return {all: m._init.all, pending: (m._init.deferred?.pending ?? []).map((p) => p.input)};
 }
 
 /**

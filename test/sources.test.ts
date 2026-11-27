@@ -207,11 +207,15 @@ describe("manifests", () => {
             style: ndvi, tileSize: 64,
         };
         vi.stubGlobal("fetch", globalThis.fetch);
-        const model = await GeoTiffTileSetModel.create({manifest, base: `${server.url}/x.json`, pool: null});
+        // A manifest names a signer by its id: the application passes the signers when it opens the manifest.
+        const signers = [{id: "planetary-computer", matches: () => false, sign: async (url: string) => url}];
+        await expect(GeoTiffTileSetModel.create({manifest, base: `${server.url}/x.json`, pool: null}))
+            .rejects.toThrow(/is to be signed by "planetary-computer", but signers has none with an id: pass that signer in the signers option/);
+        const model = await GeoTiffTileSetModel.create({manifest, base: `${server.url}/x.json`, pool: null, signers});
         expect(model.getBandNames()).toEqual(["red", "nir"]);
         expect(model.levelCount).toBe(2);   // tileSize 64 from the manifest
         expect(model.getSource()).toMatchObject({kind: "manifest", manifest});
-        const bigger = await GeoTiffTileSetModel.create({manifest, base: `${server.url}/x.json`, pool: null, tileSize: 128});
+        const bigger = await GeoTiffTileSetModel.create({manifest, base: `${server.url}/x.json`, pool: null, tileSize: 128, signers});
         expect(bigger.levelCount).toBe(1);
         // Round trip, including nodata and sign (regression: both were dropped).
         const saved = toManifest(model, {title: "saved"});

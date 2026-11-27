@@ -193,10 +193,9 @@
           ]
         },
         "sign": {
-          "enum": [
-            "planetary-computer"
-          ],
-          "description": "Sign the URL with a Planetary Computer SAS token."
+          "type": "string",
+          "minLength": 1,
+          "description": "The id of the signer that signs the URL before it is read (\"planetary-computer\"): one of the signers the application gives the model."
         },
         "crsName": {
           "type": "string",
@@ -207,6 +206,41 @@
           "type": "string",
           "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
           "description": "The period the file belongs to, for a time series: \"2024\", \"2024-07\", \"2024-Q3\". Sources of the same band names and different periods are those bands over time."
+        },
+        "lazy": {
+          "type": "boolean",
+          "description": "Open the file only when it is needed: when a style first reads one of its bands, or, with extent, when the map first shows its area. Needs bands."
+        },
+        "extent": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "number"
+          },
+          "description": "The area the file covers, [minX, minY, maxX, maxY] in the coordinate reference of the model. With lazy, the file is opened when that area is first needed."
+        },
+        "resolution": {
+          "oneOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          ],
+          "description": "The size of one pixel in units of the coordinate reference, or [x, y]: lets the model plan its levels for a lazy file with an extent."
+        },
+        "access": {
+          "const": "none",
+          "description": "A discovered URL: the credentials, headers and parameters of the model are never sent to it."
         }
       }
     },
@@ -480,6 +514,55 @@
         "offset": {
           "type": "number",
           "description": "Offset of value = raw * scale + offset for this band."
+        },
+        "statistics": {
+          "type": "object",
+          "required": [
+            "minimum",
+            "maximum"
+          ],
+          "additionalProperties": false,
+          "description": "Statistics of the raw values, known beforehand: the first stretch is made from them without reading pixels.",
+          "properties": {
+            "minimum": {
+              "type": "number"
+            },
+            "maximum": {
+              "type": "number"
+            },
+            "mean": {
+              "type": "number"
+            },
+            "stddev": {
+              "type": "number",
+              "minimum": 0
+            },
+            "histogram": {
+              "type": "object",
+              "required": [
+                "min",
+                "max",
+                "counts"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                },
+                "counts": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
         }
       }
     }

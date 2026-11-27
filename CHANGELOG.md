@@ -5,6 +5,32 @@
 The versions before 1.0.0 are for fine-tuning: the API may still change from one 0.x version to the next, and each
 change is listed here. The published 0.0.x versions are the earlier, different API.
 
+### Sources that open when needed, access, signing, declared statistics, error codes (2026-11-27)
+
+- **Lazy sources.** `lazy: true` on a source (it needs `bands`) keeps the file closed until it is needed: when a
+  style, a twin or `getValuesAt` first reads one of its bands. Its bands are known from the start
+  (`getBandNames`, `describeBands` with `opened: false`). At least one source must open at once.
+- **Lazy by area.** A lazy source that also says its `extent` (`[minX, minY, maxX, maxY]` in the model's
+  reference, with `resolution` when known) is a tile of a mosaic that is opened when the map first needs data in
+  that area: a mosaic of hundreds of files starts with one request per file it shows, not per file it has.
+- **`access` on a source.** `"none"`: the model's `credentials`, `requestHeaders` and `requestParameters` are
+  never sent to it (a URL found in a catalog); or a hook for that file alone.
+- **`sign` by id.** `sign: "planetary-computer"` names one of the `signers` by its `id`, so a source stays plain
+  JSON; a function is still accepted. `signers` has **no default** any more: pass the ones the data needs. The
+  type is `UrlSigner` (`{id?, matches(url), sign(url)}`). A source that names a signer the model was not given is
+  refused.
+- **Declared statistics.** A band description's `statistics` (`minimum`, `maximum`, optional `mean`, `stddev`,
+  `histogram`, of the raw values) gives the first stretch without reading pixels; `getStatistics()` marks them
+  `declared: true` until `computeStatistics()` reads the data. `statisticsFromSummary(summary, scale, offset)`.
+- **Error codes.** Every `RiaGeoTiffError` has a stable `code` and `params` beside its English message, and so
+  has every problem: `style.invalid` (`path`), `expression.invalid` (`position`), `colormap.invalid` (`path`),
+  `manifest.invalid`, `file.load-failed`, `file.bounds-missing`, `reference.unknown` (`identifier`),
+  `reference.mismatch`, `elevation.invalid-band` (`pixelFormat`), `read.failed` (`url`, `image`, `recovery`),
+  `read.too-large`. `toJSON()` includes them.
+- Manifests and the JSON schema carry `lazy`, `extent`, `resolution`, `access: "none"`, `sign` (any signer id) and
+  band `statistics`; `toManifest` also writes the lazy sources that were never opened.
+- `modelSources(model)`: every source of a model, opened or not.
+
 ### Sources and bands, described once (2026-11-27)
 
 Breaking, before the first release of this API. The option `inputs` is now `sources` (and the types `BandInput`,

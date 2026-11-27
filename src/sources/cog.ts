@@ -4,7 +4,6 @@
  */
 import type {HttpRequestOptions} from "@luciad/ria/util/HttpRequestOptions.js";
 import {accessFetch} from "../http.js";
-import {DEFAULT_SIGNERS} from "../stac/assets.js";
 import type {IdentifySourceOptions} from "./identify.js";
 
 /** Bytes requested (and read) to identify a source or probe a GeoTIFF: `bytes=0-65535`.
@@ -301,7 +300,7 @@ export async function probeCog(source: string | URL | Blob, options: ProbeCogOpt
  */
 export function urlReader(url: string, options: ProbeCogOptions): { reader: Reader; failed: (e: unknown) => boolean } {
     const signal = options.signal;
-    const signer = (options.signers ?? DEFAULT_SIGNERS).find((s) => s.matches(url));
+    const signer = (options.signers ?? []).find((s) => s.matches(url));
     let target: string | undefined;
     let failure: CogProbe | undefined;
     const reader: Reader = async (offset, length) => {

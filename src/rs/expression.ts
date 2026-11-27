@@ -146,7 +146,9 @@ export class ExpressionError extends RiaGeoTiffError {
      */
     constructor(message: string, readonly position?: number) {
         super(position === undefined ? message : `${message} (at character ${position + 1})`,
-            [{path: "", severity: "error", message: position === undefined ? message : `${message} (at character ${position + 1})`}]);
+            [{code: "expression.invalid", ...(position !== undefined ? {params: {position}} : {}), path: "", severity: "error",
+                message: position === undefined ? message : `${message} (at character ${position + 1})`}],
+            {code: "expression.invalid", params: position !== undefined ? {position} : {}});
         this.name = "ExpressionError";
     }
 }

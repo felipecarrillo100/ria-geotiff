@@ -56,6 +56,32 @@ export interface BandDescription {
     scale?: number;
     /** Offset of `value = raw * scale + offset` for this band. Default: the source's `offset`, else the file's. */
     offset?: number;
+    /**
+     * Statistics of the band's raw values, when they are known beforehand (a catalog's `raster:bands` statistics,
+     * the file's GDAL statistics). With them, a style that stretches this band by its statistics is drawn at once:
+     * the model does not read a sample of the data first. `minimum` and `maximum` are needed; with `mean` and
+     * `stddev`, or a `histogram`, percentile and standard deviation stretches are closer to the data.
+     * {@link GeoTiffTileSetModel.computeStatistics} replaces them with statistics read from the data.
+     */
+    statistics?: {
+        /** The smallest value. */
+        minimum: number;
+        /** The largest value. */
+        maximum: number;
+        /** The mean. */
+        mean?: number;
+        /** The standard deviation. */
+        stddev?: number;
+        /** How the values are spread: counts of equal-width bins from `min` to `max`. */
+        histogram?: {
+            /** Lower edge of the first bin. */
+            min: number;
+            /** Upper edge of the last bin. */
+            max: number;
+            /** The number of values in each bin. */
+            counts: number[];
+        };
+    };
 }
 
 /**

@@ -1,0 +1,42 @@
+/**
+ * Signers: for storage whose URLs need a token that expires (Microsoft Planetary Computer's SAS tokens).
+ */
+
+/**
+ * Signs URLs that need a token. Pass signers in {@link CreateModelOptions.signers}; a catalog library that knows a
+ * storage service provides them (`DEFAULT_SIGNERS` of `stac-finder`, for the Planetary Computer).
+ *
+ * @example
+ * ```ts
+ * const signer: UrlSigner = {
+ *     id: "my-storage",
+ *     matches: (url) => new URL(url).hostname.endsWith(".my-storage.example"),
+ *     sign: async (url) => `${url}?token=${await currentToken()}`,   // currentToken: the application's
+ * };
+ * const model = await GeoTiffTileSetModel.create({url, signers: [signer]});
+ * ```
+ *
+ * @category Sources
+ */
+export interface UrlSigner {
+    /**
+     * A name for the signer. A source may ask for it by this name (`sign: "my-storage"`), which is how a manifest or
+     * a list of sources written as JSON says that a URL needs signing.
+     */
+    id?: string;
+    /**
+     * Whether this signer handles a URL that names no signer itself.
+     *
+     * @param url The URL of a source.
+     * @returns True when {@link UrlSigner.sign} should be used for it.
+     */
+    matches(url: string): boolean;
+    /**
+     * Signs a URL, for example by appending a token. Called once when the source is opened, and again when a read
+     * fails: the file is then reopened with the new URL and the read is retried once.
+     *
+     * @param url The URL as given.
+     * @returns A promise of the URL to request.
+     */
+    sign(url: string): Promise<string>;
+}

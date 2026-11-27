@@ -343,13 +343,13 @@ export function summarise(d: CollectionDescription): CollectionSummary {
  */
 export function checkSelection(selection: StacSelection, collection: CollectionDetails | undefined): RiaGeoTiffProblem[] {
     const problems: RiaGeoTiffProblem[] = [];
-    if (!collection) return [{path: "collection", severity: "error", message: `the catalog has no collection "${selection.collection}"`}];
+    if (!collection) return [{code: "stac.problem", path: "collection", severity: "error", message: `the catalog has no collection "${selection.collection}"`}];
     const max = selection.maxItems;
     if (max !== undefined && !(Number.isInteger(max) && max >= 1 && max <= SELECT_MAX_ITEMS_LIMIT)) {
-        problems.push({path: "maxItems", severity: "error", message: `must be a whole number from 1 to ${SELECT_MAX_ITEMS_LIMIT}; got ${max}`});
+        problems.push({code: "stac.problem", path: "maxItems", severity: "error", message: `must be a whole number from 1 to ${SELECT_MAX_ITEMS_LIMIT}; got ${max}`});
     }
     if (selection.area && collection.bbox && !bboxesIntersect(bboxOf(selection.area), collection.bbox)) {
-        problems.push({path: "area", severity: "error", message: `outside the collection's extent ${collection.bbox.map((v) => v.toFixed(2)).join(", ")}`});
+        problems.push({code: "stac.problem", path: "area", severity: "error", message: `outside the collection's extent ${collection.bbox.map((v) => v.toFixed(2)).join(", ")}`});
     }
     const dt = normaliseDatetime(selection.datetime);
     if (dt) {
@@ -357,16 +357,16 @@ export function checkSelection(selection: StacSelection, collection: CollectionD
         const start = a === ".." ? -Infinity : Date.parse(a), end = b === ".." ? Infinity : Date.parse(b);
         const c0 = collection.interval[0] ? Date.parse(collection.interval[0]) : -Infinity, c1 = collection.interval[1] ? Date.parse(collection.interval[1]) : Infinity;
         if (start > c1 || end < c0) {
-            problems.push({path: "datetime", severity: "error", message: `outside the collection's period ${collection.interval[0] ?? ".."} – ${collection.interval[1] ?? ".."}`});
+            problems.push({code: "stac.problem", path: "datetime", severity: "error", message: `outside the collection's period ${collection.interval[0] ?? ".."} – ${collection.interval[1] ?? ".."}`});
         }
     }
     if (selection.bands?.length) {
         const missing = selection.bands.filter((b) => !collection.bands.includes(b));
         if (!collection.bands.length || collection.bandNaming !== "common-names") {
             // Collections often describe their assets less than their items do (INPE: item_assets without common names).
-            if (missing.length) problems.push({path: "bands", severity: "warning", message: `the collection does not name its bands by role (assets: ${collection.bands.join(", ") || "not described"}): ${missing.join(", ")} can only be checked on the items`});
+            if (missing.length) problems.push({code: "stac.problem", path: "bands", severity: "warning", message: `the collection does not name its bands by role (assets: ${collection.bands.join(", ") || "not described"}): ${missing.join(", ")} can only be checked on the items`});
         } else if (missing.length) {
-            problems.push({path: "bands", severity: "error", message: `not offered: ${missing.join(", ")} (available: ${collection.bands.join(", ")})`});
+            problems.push({code: "stac.problem", path: "bands", severity: "error", message: `not offered: ${missing.join(", ")} (available: ${collection.bands.join(", ")})`});
         }
     }
     // Only the server's own queryables count: collection summaries are often incomplete.
@@ -374,7 +374,7 @@ export function checkSelection(selection: StacSelection, collection: CollectionD
     const filtered = [...Object.keys(selection.where ?? {}), ...(selection.maxCloud !== undefined ? ["eo:cloud_cover"] : [])];
     for (const p of filtered) {
         if (queryables.length && !queryables.includes(p)) {
-            problems.push({path: p === "eo:cloud_cover" && selection.maxCloud !== undefined ? "maxCloud" : `where.${p}`, severity: "warning",
+            problems.push({code: "stac.problem", path: p === "eo:cloud_cover" && selection.maxCloud !== undefined ? "maxCloud" : `where.${p}`, severity: "warning",
                 message: `the collection does not describe "${p}": items may lack it, and a filter on it may remove everything`});
         }
     }
@@ -497,7 +497,7 @@ export async function selectItems(client: StacClient, selection: StacSelection &
     if (!formats.length || formats.some((f) => f !== "COG" && f !== "GeoTIFF")) {
         const message = `must list "COG", "GeoTIFF" or both, the formats a model opens; got ${JSON.stringify(formats)}`;
         throw new StacError(`The selection does not fit ${selection.collection}: formats ${message}`, undefined, undefined, undefined,
-            [...problems, {path: "formats", severity: "error", message}]);
+            [...problems, {code: "stac.problem", path: "formats", severity: "error", message}]);
     }
     const wanted = cql2Predicate(formatsFilter(formats));
     const limit = selection.maxItems ?? SELECT_MAX_ITEMS;
@@ -517,7 +517,7 @@ export async function selectItems(client: StacClient, selection: StacSelection &
         if (signal?.aborted || !found.length) throw e;
         const status = e instanceof StacError ? e.status : undefined;
         interrupted = {page: last.pages + 1, ...(status !== undefined ? {status} : {}), message: e instanceof Error ? e.message : String(e)};
-        problems.push({path: "search", severity: "warning",
+        problems.push({code: "stac.problem", path: "search", severity: "warning",
             message: `page ${interrupted.page} failed (${status !== undefined ? `HTTP ${status}` : interrupted.message.slice(0, 120)}): `
                 + `picked among the ${last.scanned} item(s) of the pages before it; more may lie beyond. Narrow the area or the period to read them all`});
     }
@@ -560,7 +560,7 @@ export async function selectItems(client: StacClient, selection: StacSelection &
         exclude(found, "rank");
         return {
             items, found: found.length, skipped, scanned, truncated, ...(interrupted ? {interrupted} : {}), plan: search.plan, dropped, candidates: [...records.values()],
-            problems: dropped.length ? [...problems, {path: "pick", severity: "warning",
+            problems: dropped.length ? [...problems, {code: "stac.problem", path: "pick", severity: "warning",
                 message: `left out ${dropped.reduce((n, d) => n + d.items.length, 0)} item(s) in ${dropped.map((d) => d.reference).join(", ")}: a model needs one coordinate reference`}] : problems,
         };
     };
@@ -586,7 +586,7 @@ function emptyReasons(found: StacItemJson[], records: StacCandidate[], selection
     rejected: Record<string, number>, scan: { skipped: number; truncated: boolean; formats: string[] }): RiaGeoTiffProblem[] {
     if (!found.length && scan.skipped) {
         // Items were found, in other formats: widening would only bring more of them.
-        return [{path: "formats", severity: "warning", message: scan.truncated
+        return [{code: "stac.problem", path: "formats", severity: "warning", message: scan.truncated
             ? `none of the ${scan.skipped} item(s) read has a ${scan.formats.join(" or ")} asset, and the search stopped there: narrow the area or the period so it reaches further, or raise maxScanned`
             : `none of the ${scan.skipped} item(s) found has a ${scan.formats.join(" or ")} asset: the collection holds no such item in this area and period`}];
     }
@@ -596,6 +596,7 @@ function emptyReasons(found: StacItemJson[], records: StacCandidate[], selection
         if (counted.length) {
             const read = counted.reduce((n, [, c]) => n + c, 0);
             return counted.map(([key, n]) => ({
+                code: "stac.problem",
                 path: key === "where.eo:cloud_cover" && selection.maxCloud !== undefined && !selection.where?.["eo:cloud_cover"] ? "maxCloud" : key,
                 severity: "warning" as const,
                 message: `excluded ${n} of the ${read} item(s) read: widen it to keep them`,
@@ -603,15 +604,15 @@ function emptyReasons(found: StacItemJson[], records: StacCandidate[], selection
         }
         const filters = [selection.area ? "the area" : "", selection.datetime ? "the period (datetime)" : "",
             selection.maxCloud !== undefined ? "maxCloud" : "", ...Object.keys(selection.where ?? {}).map((k) => `where.${k}`)].filter(Boolean);
-        return [{path: "", severity: "warning", message: `the search found no item${filters.length ? `: widen ${filters.join(", ")}` : ""}`}];
+        return [{code: "stac.problem", path: "", severity: "warning", message: `the search found no item${filters.length ? `: widen ${filters.join(", ")}` : ""}`}];
     }
     const out: RiaGeoTiffProblem[] = [];
     const months = records.filter((r) => r.reason === "months").length;
-    if (months) out.push({path: "pick.months", severity: "warning", message: `excluded ${months} of ${found.length} item(s) found: none of their months is in [${selection.pick!.months!.join(", ")}]`});
+    if (months) out.push({code: "stac.problem", path: "pick.months", severity: "warning", message: `excluded ${months} of ${found.length} item(s) found: none of their months is in [${selection.pick!.months!.join(", ")}]`});
     const partial = records.filter((r) => r.reason === "coverage");
     if (partial.length) {
         const best = Math.max(...partial.map((r) => r.coverage ?? 0));
-        out.push({path: "pick.coverage", severity: "warning",
+        out.push({code: "stac.problem", path: "pick.coverage", severity: "warning",
             message: `excluded ${partial.length} of ${found.length} item(s) found: none covers the whole area (the best covers ${Math.round(best * 100)} %); use coverage "best" for a mosaic`});
     }
     return out;

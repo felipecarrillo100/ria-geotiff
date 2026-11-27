@@ -282,7 +282,7 @@ export class StyleError extends RiaGeoTiffError {
      *   style itself.
      */
     constructor(message: string, readonly path: string) {
-        super(path ? `${path}: ${message}` : message, [{path, severity: "error", message}]);
+        super(path ? `${path}: ${message}` : message, [{code: "style.invalid", path, severity: "error", message}], {code: "style.invalid", params: {path}});
         this.name = "StyleError";
     }
 }

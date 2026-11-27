@@ -150,13 +150,13 @@ describe("select: one coordinate reference", () => {
     });
 
     it("6. declares StacError.problems", async () => {
-        const problem = {path: "area", severity: "error" as const, message: "outside"};
+        const problem = {code: "stac.problem", path: "area", severity: "error" as const, message: "outside"};
         expect(new StacError("x", undefined, undefined, undefined, [problem]).problems).toEqual([problem]);
         stubCatalog([]);
         const catalog = await StacClient.connect("https://stac.test/v1");
         const error = await catalog.select({collection: "s2", area}).catch((e: StacError) => e);
         expect(error).toBeInstanceOf(StacError);
-        expect((error as StacError).problems).toEqual([{path: "", severity: "warning", message: "the search found no item: widen the area"}]);
+        expect((error as StacError).problems).toEqual([{code: "stac.problem", path: "", severity: "warning", message: "the search found no item: widen the area"}]);
     });
 
     it("5. calls the client's rewriteUrl with the URL only", async () => {
