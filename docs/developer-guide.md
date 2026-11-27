@@ -922,10 +922,10 @@ shown at a time) from imagery without importing LuciadRIA's `RasterDataType`.
 ### Migrating from 0.0.x
 
 0.0.x had one factory for a URL, and setters for its gradient, band mapping and nodata value.
-1.0.0 replaces them with `GeoTiffTileSetModel.create` and a `style`. Bands are named `b1`…`bN` (1-based, as in
+0.1.0 replaces them with `GeoTiffTileSetModel.create` and a `style`. Bands are named `b1`…`bN` (1-based, as in
 GDAL), where 0.0.x band indices were 0-based.
 
-| 0.0.x | 1.0.0 |
+| 0.0.x | 0.1.0 |
 |---|---|
 | `createFromURL(url, options)` | `GeoTiffTileSetModel.create({url, ...})` |
 | `credentials`, `requestHeaders`, `requestParameters`, `reference`, `dataType` | Same options of `GeoTiffTileSetModel.create` |
@@ -1135,7 +1135,8 @@ untrusted sources (`validateManifest`) and consider a `resolve` hook that only a
 | STAC | Core 1.0 and 1.1 metadata (`eo:bands`/`raster:bands` and unified `bands`), STAC API 1.0 |
 | Manifest | Version 1 (`"type": "ria-geotiff/stack"`, `"version": 1`) |
 
-The package follows semantic versioning. 1.0.0 replaces the 0.0.x API, see [Migrating from 0.0.x](#migrating-from-00x).
+The package follows semantic versioning. Before 1.0.0 the API may change between 0.x versions (the changelog lists
+every change); 0.1.0 replaces the 0.0.x API, see [Migrating from 0.0.x](#migrating-from-00x).
 
 ---
 

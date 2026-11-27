@@ -86,6 +86,4 @@ export default defineConfig({
         target: "es2022", outDir: resolve(here, "dist"), emptyOutDir: true,
         rollupOptions: {input: {studio: resolve(here, "studio.html"), classic: resolve(here, "index.html")}},
     },
-    esbuild: {target: "es2022"},
-    optimizeDeps: {esbuildOptions: {target: "es2022"}},
 });

@@ -1,13 +1,16 @@
 # Changelog
 
-## 1.0.0
+## 0.1.0 (unreleased)
+
+The versions before 1.0.0 are for fine-tuning: the API may still change from one 0.x version to the next, and each
+change is listed here. The published 0.0.x versions are the earlier, different API.
 
 A new model engine and API: streamed Cloud Optimized GeoTIFFs as imagery styled with band math, or as terrain, from
 one file, several files, mosaics, STAC items or a manifest. Compared with 0.0.3, the last release on npm.
 
 ### Migrating from 0.0.x
 
-| 0.0.x | 1.0.0 |
+| 0.0.x | 0.1.0 |
 |---|---|
 | `createFromURL(url, {credentials, requestHeaders, requestParameters, reference, dataType})` | `GeoTiffTileSetModel.create({url, credentials, requestHeaders, requestParameters, reference, dataType})` |
 | `nodata: -9999` | `GeoTiffTileSetModel.create({inputs: [{url, nodata: -9999}]})` |

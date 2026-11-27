@@ -1,0 +1,7 @@
+{
+  "name": "ria-geotiff-demo",
+  "private": true,
+  "type": "module",
+  "description": "The ria-geotiff demos. Their modules have side effects (they start the applications), unlike the library's: without this file the root package.json's \"sideEffects\": false would let a bundler drop them.",
+  "sideEffects": true
+}

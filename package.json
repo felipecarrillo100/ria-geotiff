@@ -1,6 +1,6 @@
 {
   "name": "ria-geotiff",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "LuciadRIA RasterTileSetModel that streams Cloud Optimized GeoTIFFs (COG): imagery, single and multiband data, and elevation (terrain)",
   "type": "module",
   "main": "./lib/index.js",
@@ -98,7 +98,7 @@
     "typedoc": "^0.28.20",
     "typedoc-plugin-markdown": "~4.14.1",
     "typescript": "~5.7.3",
-    "vite": "^6.4.3",
-    "vitest": "^3.2.7"
+    "vite": "^8.3.8",
+    "vitest": "^4.1.12"
   }
 }
