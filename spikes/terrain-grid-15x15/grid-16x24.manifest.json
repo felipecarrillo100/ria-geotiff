@@ -1,0 +1,3850 @@
+{
+ "type": "ria-geotiff/stack",
+ "version": 1,
+ "title": "swissALTI3D, a complete 16 × 24 km grid as terrain",
+ "description": "384 tiles of 1 km × 1 km (2 m pixels), LV95 squares 2655–2670 by 1180–1203, near Sarnen. The newest tile of each square.",
+ "attribution": "© swisstopo, swissALTI3D.",
+ "dataType": "elevation",
+ "sources": [
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2655-1180/swissalti3d_2022_2655-1180_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2656-1180/swissalti3d_2022_2656-1180_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2657-1180/swissalti3d_2025_2657-1180_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2658-1180/swissalti3d_2025_2658-1180_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2659-1180/swissalti3d_2022_2659-1180_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2660-1180/swissalti3d_2022_2660-1180_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2661-1180/swissalti3d_2025_2661-1180_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2662-1180/swissalti3d_2022_2662-1180_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2663-1180/swissalti3d_2022_2663-1180_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2664-1180/swissalti3d_2022_2664-1180_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2665-1180/swissalti3d_2022_2665-1180_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2666-1180/swissalti3d_2025_2666-1180_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2667-1180/swissalti3d_2025_2667-1180_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2668-1180/swissalti3d_2025_2668-1180_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2669-1180/swissalti3d_2025_2669-1180_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2670-1180/swissalti3d_2025_2670-1180_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2655-1181/swissalti3d_2022_2655-1181_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2656-1181/swissalti3d_2022_2656-1181_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2657-1181/swissalti3d_2022_2657-1181_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2658-1181/swissalti3d_2022_2658-1181_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2659-1181/swissalti3d_2022_2659-1181_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2660-1181/swissalti3d_2022_2660-1181_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2661-1181/swissalti3d_2022_2661-1181_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2662-1181/swissalti3d_2022_2662-1181_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2663-1181/swissalti3d_2022_2663-1181_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2664-1181/swissalti3d_2022_2664-1181_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2665-1181/swissalti3d_2022_2665-1181_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2666-1181/swissalti3d_2022_2666-1181_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2667-1181/swissalti3d_2025_2667-1181_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2668-1181/swissalti3d_2025_2668-1181_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2669-1181/swissalti3d_2025_2669-1181_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2670-1181/swissalti3d_2025_2670-1181_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2655-1182/swissalti3d_2022_2655-1182_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2656-1182/swissalti3d_2022_2656-1182_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2657-1182/swissalti3d_2022_2657-1182_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2658-1182/swissalti3d_2022_2658-1182_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2659-1182/swissalti3d_2022_2659-1182_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2660-1182/swissalti3d_2022_2660-1182_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2661-1182/swissalti3d_2022_2661-1182_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2662-1182/swissalti3d_2022_2662-1182_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2663-1182/swissalti3d_2022_2663-1182_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2664-1182/swissalti3d_2022_2664-1182_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2665-1182/swissalti3d_2022_2665-1182_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2666-1182/swissalti3d_2022_2666-1182_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2667-1182/swissalti3d_2022_2667-1182_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2668-1182/swissalti3d_2022_2668-1182_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2669-1182/swissalti3d_2022_2669-1182_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2025_2670-1182/swissalti3d_2025_2670-1182_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2655-1183/swissalti3d_2022_2655-1183_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2656-1183/swissalti3d_2022_2656-1183_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2657-1183/swissalti3d_2022_2657-1183_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2658-1183/swissalti3d_2022_2658-1183_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2659-1183/swissalti3d_2022_2659-1183_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2660-1183/swissalti3d_2022_2660-1183_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2661-1183/swissalti3d_2022_2661-1183_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2662-1183/swissalti3d_2022_2662-1183_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2663-1183/swissalti3d_2022_2663-1183_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2664-1183/swissalti3d_2022_2664-1183_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2665-1183/swissalti3d_2022_2665-1183_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2666-1183/swissalti3d_2022_2666-1183_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2667-1183/swissalti3d_2022_2667-1183_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2668-1183/swissalti3d_2022_2668-1183_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2669-1183/swissalti3d_2022_2669-1183_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2670-1183/swissalti3d_2022_2670-1183_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2655-1184/swissalti3d_2022_2655-1184_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2656-1184/swissalti3d_2022_2656-1184_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2657-1184/swissalti3d_2022_2657-1184_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2658-1184/swissalti3d_2022_2658-1184_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2659-1184/swissalti3d_2022_2659-1184_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2660-1184/swissalti3d_2022_2660-1184_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2661-1184/swissalti3d_2022_2661-1184_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2662-1184/swissalti3d_2022_2662-1184_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2663-1184/swissalti3d_2022_2663-1184_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2664-1184/swissalti3d_2022_2664-1184_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2665-1184/swissalti3d_2022_2665-1184_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2666-1184/swissalti3d_2022_2666-1184_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2667-1184/swissalti3d_2022_2667-1184_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2668-1184/swissalti3d_2022_2668-1184_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2669-1184/swissalti3d_2022_2669-1184_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2670-1184/swissalti3d_2022_2670-1184_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2655-1185/swissalti3d_2022_2655-1185_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2656-1185/swissalti3d_2022_2656-1185_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2657-1185/swissalti3d_2022_2657-1185_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2658-1185/swissalti3d_2022_2658-1185_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2659-1185/swissalti3d_2022_2659-1185_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2660-1185/swissalti3d_2022_2660-1185_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2661-1185/swissalti3d_2022_2661-1185_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2662-1185/swissalti3d_2022_2662-1185_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2663-1185/swissalti3d_2022_2663-1185_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2664-1185/swissalti3d_2022_2664-1185_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2665-1185/swissalti3d_2022_2665-1185_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2666-1185/swissalti3d_2022_2666-1185_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2667-1185/swissalti3d_2022_2667-1185_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2668-1185/swissalti3d_2022_2668-1185_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2669-1185/swissalti3d_2022_2669-1185_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2670-1185/swissalti3d_2022_2670-1185_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2655-1186/swissalti3d_2022_2655-1186_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2656-1186/swissalti3d_2022_2656-1186_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2657-1186/swissalti3d_2022_2657-1186_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2658-1186/swissalti3d_2022_2658-1186_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2659-1186/swissalti3d_2022_2659-1186_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2660-1186/swissalti3d_2022_2660-1186_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2661-1186/swissalti3d_2022_2661-1186_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2662-1186/swissalti3d_2022_2662-1186_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2663-1186/swissalti3d_2022_2663-1186_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2664-1186/swissalti3d_2022_2664-1186_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2665-1186/swissalti3d_2022_2665-1186_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2666-1186/swissalti3d_2022_2666-1186_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2667-1186/swissalti3d_2022_2667-1186_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2668-1186/swissalti3d_2022_2668-1186_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2669-1186/swissalti3d_2022_2669-1186_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2670-1186/swissalti3d_2022_2670-1186_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2655-1187/swissalti3d_2022_2655-1187_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2656-1187/swissalti3d_2022_2656-1187_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2657-1187/swissalti3d_2022_2657-1187_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2658-1187/swissalti3d_2022_2658-1187_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2659-1187/swissalti3d_2022_2659-1187_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2660-1187/swissalti3d_2022_2660-1187_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2661-1187/swissalti3d_2022_2661-1187_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2662-1187/swissalti3d_2022_2662-1187_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2663-1187/swissalti3d_2022_2663-1187_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2664-1187/swissalti3d_2022_2664-1187_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2665-1187/swissalti3d_2022_2665-1187_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2666-1187/swissalti3d_2022_2666-1187_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2667-1187/swissalti3d_2022_2667-1187_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2668-1187/swissalti3d_2022_2668-1187_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2669-1187/swissalti3d_2022_2669-1187_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2670-1187/swissalti3d_2022_2670-1187_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2655-1188/swissalti3d_2022_2655-1188_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2656-1188/swissalti3d_2022_2656-1188_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2657-1188/swissalti3d_2022_2657-1188_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2658-1188/swissalti3d_2022_2658-1188_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2659-1188/swissalti3d_2022_2659-1188_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2660-1188/swissalti3d_2022_2660-1188_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2661-1188/swissalti3d_2022_2661-1188_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2662-1188/swissalti3d_2022_2662-1188_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2663-1188/swissalti3d_2022_2663-1188_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2664-1188/swissalti3d_2022_2664-1188_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2665-1188/swissalti3d_2022_2665-1188_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2666-1188/swissalti3d_2022_2666-1188_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2667-1188/swissalti3d_2022_2667-1188_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2668-1188/swissalti3d_2022_2668-1188_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2669-1188/swissalti3d_2022_2669-1188_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2670-1188/swissalti3d_2022_2670-1188_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2655-1189/swissalti3d_2022_2655-1189_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2656-1189/swissalti3d_2022_2656-1189_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2657-1189/swissalti3d_2022_2657-1189_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2658-1189/swissalti3d_2022_2658-1189_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2659-1189/swissalti3d_2022_2659-1189_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2660-1189/swissalti3d_2022_2660-1189_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2661-1189/swissalti3d_2022_2661-1189_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2662-1189/swissalti3d_2022_2662-1189_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2663-1189/swissalti3d_2022_2663-1189_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2664-1189/swissalti3d_2022_2664-1189_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2665-1189/swissalti3d_2022_2665-1189_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2666-1189/swissalti3d_2022_2666-1189_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2667-1189/swissalti3d_2022_2667-1189_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2668-1189/swissalti3d_2022_2668-1189_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2669-1189/swissalti3d_2022_2669-1189_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2670-1189/swissalti3d_2022_2670-1189_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2655-1190/swissalti3d_2022_2655-1190_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2656-1190/swissalti3d_2022_2656-1190_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2657-1190/swissalti3d_2022_2657-1190_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2658-1190/swissalti3d_2022_2658-1190_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2659-1190/swissalti3d_2022_2659-1190_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2660-1190/swissalti3d_2022_2660-1190_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2661-1190/swissalti3d_2022_2661-1190_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2662-1190/swissalti3d_2022_2662-1190_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2663-1190/swissalti3d_2022_2663-1190_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2664-1190/swissalti3d_2022_2664-1190_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2665-1190/swissalti3d_2022_2665-1190_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2666-1190/swissalti3d_2022_2666-1190_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2667-1190/swissalti3d_2022_2667-1190_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2668-1190/swissalti3d_2022_2668-1190_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2669-1190/swissalti3d_2022_2669-1190_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2670-1190/swissalti3d_2022_2670-1190_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2655-1191/swissalti3d_2022_2655-1191_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2656-1191/swissalti3d_2022_2656-1191_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2657-1191/swissalti3d_2022_2657-1191_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2658-1191/swissalti3d_2022_2658-1191_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2659-1191/swissalti3d_2022_2659-1191_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2660-1191/swissalti3d_2022_2660-1191_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2661-1191/swissalti3d_2022_2661-1191_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2662-1191/swissalti3d_2022_2662-1191_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2663-1191/swissalti3d_2022_2663-1191_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2664-1191/swissalti3d_2022_2664-1191_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2665-1191/swissalti3d_2022_2665-1191_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2666-1191/swissalti3d_2022_2666-1191_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2667-1191/swissalti3d_2022_2667-1191_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2668-1191/swissalti3d_2022_2668-1191_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2669-1191/swissalti3d_2022_2669-1191_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2670-1191/swissalti3d_2022_2670-1191_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2655-1192/swissalti3d_2022_2655-1192_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2656-1192/swissalti3d_2022_2656-1192_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2657-1192/swissalti3d_2022_2657-1192_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2658-1192/swissalti3d_2022_2658-1192_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2659-1192/swissalti3d_2022_2659-1192_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2660-1192/swissalti3d_2022_2660-1192_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2661-1192/swissalti3d_2022_2661-1192_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2662-1192/swissalti3d_2022_2662-1192_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2663-1192/swissalti3d_2022_2663-1192_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2664-1192/swissalti3d_2022_2664-1192_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2665-1192/swissalti3d_2022_2665-1192_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2666-1192/swissalti3d_2022_2666-1192_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2667-1192/swissalti3d_2022_2667-1192_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2668-1192/swissalti3d_2022_2668-1192_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2669-1192/swissalti3d_2022_2669-1192_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2670-1192/swissalti3d_2022_2670-1192_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2655-1193/swissalti3d_2022_2655-1193_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2656-1193/swissalti3d_2022_2656-1193_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2657-1193/swissalti3d_2022_2657-1193_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2658-1193/swissalti3d_2022_2658-1193_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2659-1193/swissalti3d_2022_2659-1193_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2660-1193/swissalti3d_2022_2660-1193_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2661-1193/swissalti3d_2022_2661-1193_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2662-1193/swissalti3d_2022_2662-1193_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2663-1193/swissalti3d_2022_2663-1193_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2664-1193/swissalti3d_2022_2664-1193_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2665-1193/swissalti3d_2022_2665-1193_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2666-1193/swissalti3d_2022_2666-1193_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2667-1193/swissalti3d_2022_2667-1193_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2668-1193/swissalti3d_2022_2668-1193_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2669-1193/swissalti3d_2022_2669-1193_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2670-1193/swissalti3d_2022_2670-1193_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2655-1194/swissalti3d_2022_2655-1194_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2656-1194/swissalti3d_2022_2656-1194_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2657-1194/swissalti3d_2022_2657-1194_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2658-1194/swissalti3d_2022_2658-1194_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2659-1194/swissalti3d_2022_2659-1194_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2660-1194/swissalti3d_2022_2660-1194_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2661-1194/swissalti3d_2022_2661-1194_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2662-1194/swissalti3d_2022_2662-1194_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2663-1194/swissalti3d_2022_2663-1194_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2664-1194/swissalti3d_2022_2664-1194_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2665-1194/swissalti3d_2022_2665-1194_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2666-1194/swissalti3d_2022_2666-1194_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2667-1194/swissalti3d_2022_2667-1194_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2668-1194/swissalti3d_2022_2668-1194_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2669-1194/swissalti3d_2022_2669-1194_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2670-1194/swissalti3d_2022_2670-1194_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2655-1195/swissalti3d_2022_2655-1195_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2656-1195/swissalti3d_2022_2656-1195_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2657-1195/swissalti3d_2022_2657-1195_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2658-1195/swissalti3d_2022_2658-1195_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2659-1195/swissalti3d_2022_2659-1195_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2660-1195/swissalti3d_2022_2660-1195_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2661-1195/swissalti3d_2022_2661-1195_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2662-1195/swissalti3d_2022_2662-1195_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2663-1195/swissalti3d_2022_2663-1195_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2664-1195/swissalti3d_2022_2664-1195_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2665-1195/swissalti3d_2022_2665-1195_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2666-1195/swissalti3d_2022_2666-1195_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2667-1195/swissalti3d_2022_2667-1195_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2668-1195/swissalti3d_2022_2668-1195_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2669-1195/swissalti3d_2022_2669-1195_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2670-1195/swissalti3d_2022_2670-1195_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2655-1196/swissalti3d_2022_2655-1196_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2656-1196/swissalti3d_2022_2656-1196_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2657-1196/swissalti3d_2022_2657-1196_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2658-1196/swissalti3d_2022_2658-1196_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2659-1196/swissalti3d_2022_2659-1196_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2660-1196/swissalti3d_2022_2660-1196_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2661-1196/swissalti3d_2022_2661-1196_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2662-1196/swissalti3d_2022_2662-1196_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2663-1196/swissalti3d_2022_2663-1196_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2664-1196/swissalti3d_2022_2664-1196_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2665-1196/swissalti3d_2022_2665-1196_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2666-1196/swissalti3d_2022_2666-1196_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2667-1196/swissalti3d_2022_2667-1196_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2668-1196/swissalti3d_2022_2668-1196_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2669-1196/swissalti3d_2022_2669-1196_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2670-1196/swissalti3d_2022_2670-1196_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2655-1197/swissalti3d_2022_2655-1197_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2656-1197/swissalti3d_2022_2656-1197_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2657-1197/swissalti3d_2022_2657-1197_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2658-1197/swissalti3d_2022_2658-1197_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2659-1197/swissalti3d_2022_2659-1197_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2660-1197/swissalti3d_2022_2660-1197_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2661-1197/swissalti3d_2022_2661-1197_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2662-1197/swissalti3d_2022_2662-1197_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2663-1197/swissalti3d_2022_2663-1197_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2664-1197/swissalti3d_2022_2664-1197_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2665-1197/swissalti3d_2022_2665-1197_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2666-1197/swissalti3d_2022_2666-1197_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2667-1197/swissalti3d_2022_2667-1197_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2668-1197/swissalti3d_2022_2668-1197_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2669-1197/swissalti3d_2022_2669-1197_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2670-1197/swissalti3d_2022_2670-1197_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2655-1198/swissalti3d_2022_2655-1198_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2656-1198/swissalti3d_2022_2656-1198_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2657-1198/swissalti3d_2022_2657-1198_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2658-1198/swissalti3d_2022_2658-1198_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2659-1198/swissalti3d_2022_2659-1198_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2660-1198/swissalti3d_2022_2660-1198_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2661-1198/swissalti3d_2022_2661-1198_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2662-1198/swissalti3d_2022_2662-1198_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2663-1198/swissalti3d_2022_2663-1198_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2664-1198/swissalti3d_2022_2664-1198_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2665-1198/swissalti3d_2022_2665-1198_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2666-1198/swissalti3d_2022_2666-1198_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2667-1198/swissalti3d_2022_2667-1198_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2668-1198/swissalti3d_2022_2668-1198_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2669-1198/swissalti3d_2022_2669-1198_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2670-1198/swissalti3d_2022_2670-1198_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2655-1199/swissalti3d_2022_2655-1199_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2656-1199/swissalti3d_2022_2656-1199_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2657-1199/swissalti3d_2022_2657-1199_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2658-1199/swissalti3d_2022_2658-1199_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2659-1199/swissalti3d_2022_2659-1199_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2660-1199/swissalti3d_2022_2660-1199_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2661-1199/swissalti3d_2022_2661-1199_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2662-1199/swissalti3d_2022_2662-1199_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2663-1199/swissalti3d_2022_2663-1199_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2664-1199/swissalti3d_2022_2664-1199_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2665-1199/swissalti3d_2022_2665-1199_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2666-1199/swissalti3d_2022_2666-1199_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2667-1199/swissalti3d_2022_2667-1199_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2668-1199/swissalti3d_2022_2668-1199_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2669-1199/swissalti3d_2022_2669-1199_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2670-1199/swissalti3d_2022_2670-1199_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2655-1200/swissalti3d_2022_2655-1200_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2656-1200/swissalti3d_2022_2656-1200_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2657-1200/swissalti3d_2022_2657-1200_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2658-1200/swissalti3d_2022_2658-1200_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2659-1200/swissalti3d_2022_2659-1200_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2660-1200/swissalti3d_2022_2660-1200_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2661-1200/swissalti3d_2022_2661-1200_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2662-1200/swissalti3d_2022_2662-1200_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2663-1200/swissalti3d_2022_2663-1200_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2664-1200/swissalti3d_2022_2664-1200_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2665-1200/swissalti3d_2022_2665-1200_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2666-1200/swissalti3d_2022_2666-1200_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2667-1200/swissalti3d_2022_2667-1200_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2668-1200/swissalti3d_2022_2668-1200_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2669-1200/swissalti3d_2022_2669-1200_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2670-1200/swissalti3d_2022_2670-1200_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2655-1201/swissalti3d_2022_2655-1201_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2656-1201/swissalti3d_2022_2656-1201_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2657-1201/swissalti3d_2022_2657-1201_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2658-1201/swissalti3d_2022_2658-1201_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2659-1201/swissalti3d_2022_2659-1201_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2660-1201/swissalti3d_2022_2660-1201_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2661-1201/swissalti3d_2022_2661-1201_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2662-1201/swissalti3d_2022_2662-1201_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2663-1201/swissalti3d_2022_2663-1201_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2664-1201/swissalti3d_2022_2664-1201_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2665-1201/swissalti3d_2022_2665-1201_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2666-1201/swissalti3d_2022_2666-1201_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2667-1201/swissalti3d_2022_2667-1201_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2668-1201/swissalti3d_2022_2668-1201_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2669-1201/swissalti3d_2022_2669-1201_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2670-1201/swissalti3d_2022_2670-1201_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2655-1202/swissalti3d_2022_2655-1202_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2656-1202/swissalti3d_2022_2656-1202_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2657-1202/swissalti3d_2022_2657-1202_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2658-1202/swissalti3d_2022_2658-1202_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2659-1202/swissalti3d_2022_2659-1202_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2660-1202/swissalti3d_2022_2660-1202_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2661-1202/swissalti3d_2022_2661-1202_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2662-1202/swissalti3d_2022_2662-1202_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2663-1202/swissalti3d_2022_2663-1202_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2664-1202/swissalti3d_2022_2664-1202_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2665-1202/swissalti3d_2022_2665-1202_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2666-1202/swissalti3d_2022_2666-1202_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2667-1202/swissalti3d_2022_2667-1202_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2668-1202/swissalti3d_2022_2668-1202_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2669-1202/swissalti3d_2022_2669-1202_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2670-1202/swissalti3d_2022_2670-1202_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2655-1203/swissalti3d_2022_2655-1203_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2656-1203/swissalti3d_2022_2656-1203_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2657-1203/swissalti3d_2022_2657-1203_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2658-1203/swissalti3d_2022_2658-1203_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2659-1203/swissalti3d_2022_2659-1203_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2660-1203/swissalti3d_2022_2660-1203_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2661-1203/swissalti3d_2022_2661-1203_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2662-1203/swissalti3d_2022_2662-1203_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2663-1203/swissalti3d_2022_2663-1203_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2664-1203/swissalti3d_2022_2664-1203_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2665-1203/swissalti3d_2022_2665-1203_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2666-1203/swissalti3d_2022_2666-1203_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2667-1203/swissalti3d_2022_2667-1203_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2668-1203/swissalti3d_2022_2668-1203_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2669-1203/swissalti3d_2022_2669-1203_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  },
+  {
+   "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2022_2670-1203/swissalti3d_2022_2670-1203_2_2056_5728.tif",
+   "bands": [
+    {
+     "name": "elevation",
+     "unit": "m"
+    }
+   ],
+   "crsName": "EPSG:2056"
+  }
+ ]
+}

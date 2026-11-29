@@ -19,3 +19,10 @@ spikes/**/*.log
 
 # The stac-finder package used by the tests and the STAC demo, until it is on npm
 !vendor/*.tgz
+
+# The terrain spike's stills, frames and video: produced by its scripts, far too large to keep.
+spikes/terrain-grid-15x15/images/
+spikes/terrain-grid-15x15/images-ragged/
+spikes/terrain-grid-15x15/flight/
+spikes/terrain-grid-15x15/shots*.json
+spikes/terrain-grid-15x15/REPORT.md
