@@ -139,8 +139,8 @@ const model = await GeoTiffTileSetModel.create({sources: [
 ]});
 ```
 
-A `lazy` source gives the model its bands without being opened. With an `extent` it is also opened only when the
-map needs data there: the way to make a mosaic of hundreds of tiles that starts at once.
+A `lazy` source gives the model its bands without being opened, until a style first reads them. It is for bands:
+the tiles of a mosaic are all opened when the model is created.
 
 ### Saved as JSON
 
@@ -179,6 +179,8 @@ else a `.prj` file next to it; `options.reference` overrides them all. When Luci
 again. Other causes: `ERROR_LOADING_FILE`, `BoundsMissing`, `INVALIDELEVATION`, `REFERENCE_MISMATCH`.
 `GeoTiffTileSetModel.create` never throws synchronously. Problems while browsing are reported once each as a
 `GeoTiffReadError` to `onReadError` / `addReadErrorListener` (shared with twins), else logged with `console.warn`.
+A request that does not get through is tried again for about a minute, and the tile waits: data that exists is
+not replaced by a gap because of a passing failure.
 Every library error has a stable `code` and `params` beside its English message, for applications that translate.
 
 ### Protected data

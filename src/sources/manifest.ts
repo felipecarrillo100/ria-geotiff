@@ -81,7 +81,7 @@ export interface StackManifest extends Partial<Pick<CreateModelOptions, typeof M
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const KNOWN = new Set(["$schema", "type", "version", "title", "description", "attribution", "dataType", "reference", "sources", "style",
     "styles", "bands", ...MODEL_OPTIONS]);
-const INPUT_KEYS = new Set(["url", "bands", "period", "scale", "offset", "nodata", "resampling", "sign", "crsName", "lazy", "extent", "resolution", "access"]);
+const INPUT_KEYS = new Set(["url", "bands", "period", "scale", "offset", "nodata", "resampling", "sign", "crsName", "lazy", "access"]);
 const BAND_KEYS = new Set(["name", "band", "role", "aliases", "title", "unit", "wavelength", "dataType", "scale", "offset", "statistics"]);
 /**
  * Checks a parsed manifest against the manifest format: `type` and `version`, unknown properties, the sources and their
@@ -117,7 +117,7 @@ export function validateManifest(value: unknown): RiaGeoTiffProblem[] {
         else value.sources.forEach((input: unknown, i: number) => {
             const p = `sources[${i}]`;
             if (!isObject(input)) return add(p, "must be an object");
-            for (const k of Object.keys(input)) if (!INPUT_KEYS.has(k)) add(`${p}.${k}`, "unknown property");
+            for (const k of Object.keys(input)) if (!INPUT_KEYS.has(k) && k !== "extent" && k !== "resolution") add(`${p}.${k}`, "unknown property");
             if (typeof input.url !== "string" || !input.url) add(`${p}.url`, "must be a URL or a path relative to the manifest");
             if (input.bands !== undefined) {
                 // The same check as for the option: one message, with the place of the problem.
@@ -139,8 +139,9 @@ export function validateManifest(value: unknown): RiaGeoTiffProblem[] {
             if (input.sign !== undefined && (typeof input.sign !== "string" || !input.sign)) add(`${p}.sign`, 'must be the id of a signer, such as "planetary-computer"');
             if (input.lazy !== undefined && typeof input.lazy !== "boolean") add(`${p}.lazy`, "must be true or false");
             if (input.access !== undefined && input.access !== "none") add(`${p}.access`, 'must be "none"');
-            if (input.extent !== undefined && !(Array.isArray(input.extent) && input.extent.length === 4 && input.extent.every((v) => typeof v === "number"))) add(`${p}.extent`, "must be [minX, minY, maxX, maxY]");
-            if (input.resolution !== undefined && typeof input.resolution !== "number" && !(Array.isArray(input.resolution) && input.resolution.length === 2)) add(`${p}.resolution`, "must be a pixel size or [x, y]");
+            for (const gone of ["extent", "resolution"]) {
+                if (input[gone] !== undefined) add(`${p}.${gone}`, "is no longer part of the format: files are no longer opened by area. Remove it, and lazy from the tiles of a mosaic");
+            }
             if (input.crsName !== undefined && (typeof input.crsName !== "string" || !input.crsName.trim())) add(`${p}.crsName`, 'must be a reference identifier such as "EPSG:2056"');
         });
     }
@@ -345,7 +346,7 @@ export function toManifest(model: GeoTiffTileSetModel, details: Pick<StackManife
             ...(input.period !== undefined ? {period: input.period} : {}),
             ...(nodata !== undefined ? {nodata: nodata !== null && Number.isNaN(nodata) ? "nan" as const : nodata} : {}),
             ...(input.crsName ? {crsName: input.crsName} : {}),
-            ...(input.lazy ? {lazy: true} : {}), ...(input.extent ? {extent: input.extent} : {}), ...(input.resolution !== undefined ? {resolution: input.resolution} : {}),
+            ...(input.lazy ? {lazy: true} : {}),
             ...(input.access === "none" ? {access: "none" as const} : {}),
         };
     };

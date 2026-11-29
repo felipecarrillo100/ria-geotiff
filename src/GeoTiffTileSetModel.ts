@@ -12,10 +12,11 @@ import type {ModelDescriptor} from "@luciad/ria/model/ModelDescriptor.js";
 import {fromArrayBuffer, fromBlob, type GeoTIFF, type GeoTIFFImage, type Pool} from "geotiff";
 
 import {DecodedBlockCache} from "./blockCache.js";
+import {isTransientReadError, ReadQueue} from "./readQueue.js";
 import {
     chooseImage, DEFAULT_ELEVATION_TILE_SIZE, elevationTileStructure, interpolate, samplePositions, sampleWindow,
 } from "./elevation.js";
-import {GeoTiffModelError, GeoTiffReadError, type GeoTiffReadErrorListener} from "./errors.js";
+import {GeoTiffModelError, GeoTiffReadError, type GeoTiffReadErrorListener, type GeoTiffReadRecovery} from "./errors.js";
 import {getReferenceFromPrjFile, type HttpAccessOptions} from "./fileutils.js";
 import {discoveredInputs, originOf, type AccessHook, type Observe, type RiaGeoTiffRequest, type RiaGeoTiffRequestListener} from "./http.js";
 import type {HttpRequestHeaders, HttpRequestOptions, HttpRequestParameters} from "@luciad/ria/util/HttpRequestOptions.js";
@@ -146,15 +147,14 @@ export interface GeoTiffSource extends HttpAccessOptions {
      */
     sign?: string | ((url: string) => Promise<string>);
     /**
-     * Opens the file later, when it is first needed, instead of when the model is created: its header is then not
-     * requested until then. Needs `bands` (their names cannot come from a file that is not open). At least one
-     * source must not be lazy.
+     * Opens the file later, when a style (or a height, or `getValuesAt`) first reads one of its bands, instead of
+     * when the model is created: its header is not requested until then. For the files of bands the first style
+     * does not show. Needs `bands` (their names cannot come from a file that is not open). At least one source must
+     * not be lazy, and a lazy file should lie where the other sources lie: the model's area is fixed when it is
+     * created.
      *
-     * - Without `extent`: the file is opened when a style (or a height, or `getValuesAt`) first reads one of its
-     *   bands. For the files of bands the first style does not show. It should lie where the other sources lie: the
-     *   model's area is fixed when it is created.
-     * - With `extent`: the file is opened when the map first needs data there. For the many tiles of a large
-     *   mosaic, of which a view shows a few.
+     * The tiles of a mosaic are not for `lazy`: the model needs every one of them to know what it covers, and
+     * LuciadRIA's first request is for the whole of it.
      *
      * @example
      * ```ts
@@ -167,18 +167,6 @@ export interface GeoTiffSource extends HttpAccessOptions {
      * ```
      */
     lazy?: boolean;
-    /**
-     * Where the file's data is, as `[minX, minY, maxX, maxY]` in the coordinate reference of the model: for a
-     * `lazy` source, so that the model covers its area without opening it, and opens it only when the map needs
-     * data there. A catalog usually knows it (STAC's `proj:bbox`). Without `lazy` it is not used: the file says.
-     */
-    extent?: [number, number, number, number];
-    /**
-     * The pixel size of the file, in the units of the model's reference: one number, or `[x, y]`. With `extent`
-     * on a `lazy` source, so that the model is as detailed as its finest file without opening it. Without it, the
-     * model is as detailed as the files opened when it is created.
-     */
-    resolution?: number | [number, number];
     /**
      * Who the URL's requests are sent as. `"none"`: nothing of the model's `credentials`, `requestHeaders` and
      * `requestParameters` goes to this URL, nor this source's own: for a URL that was discovered (a file a catalog
@@ -359,8 +347,9 @@ export interface CreateModelOptions extends HttpAccessOptions {
     pool?: Pool | null;
     /**
      * Called with a {@link GeoTiffReadError} when data of a file cannot be read while serving tiles or statistics;
-     * the affected area is then shown as no data. Same as calling `model.addReadErrorListener` right after
-     * creation. Without listeners the errors are logged with `console.warn`.
+     * its `recovery` says what the model does about it (a finer image, asking again, or no data). Same as calling
+     * `model.addReadErrorListener` right after creation. Without listeners the errors are logged with
+     * `console.warn`.
      */
     onReadError?: GeoTiffReadErrorListener;
     /**
@@ -377,6 +366,24 @@ export interface CreateModelOptions extends HttpAccessOptions {
      * value that is not a positive number makes `GeoTiffTileSetModel.create` reject with a `RangeError`.
      */
     byteCacheSize?: number;
+    /**
+     * Called while `create` opens the files, after each one: how many are open, of how many. For a progress bar
+     * when a model has hundreds of sources (each is one small request). Lazy sources are not counted: they are
+     * opened later. Errors thrown by the listener are logged and ignored.
+     *
+     * @example
+     * ```ts
+     * const model = await GeoTiffTileSetModel.create({sources, onProgress: ({opened, total}) => bar.set(opened / total)});
+     * ```
+     */
+    onProgress?: (progress: { opened: number; total: number }) => void;
+    /**
+     * How many reads of the files run at the same time; the others wait their turn. Default 24. A tile of a large
+     * mosaic touches every file under it, and thousands of requests at once are refused by browsers. Raise it for
+     * a server that answers many requests in parallel (HTTP/2), lower it for one that limits them. A value that is
+     * not a whole number of at least 1 makes `GeoTiffTileSetModel.create` reject with a `RangeError`.
+     */
+    maxConcurrentReads?: number;
     /**
      * Largest amount of data one read may decode, in MiB: the window of an image times its bands and bytes per
      * sample. Default 256. A file without overviews is read at full resolution even zoomed out, so a large one would
@@ -636,16 +643,18 @@ interface Shared {
     inflight: Map<string, Promise<Float32Array>>;
     listeners: Set<GeoTiffReadErrorListener>;
     reported: Set<string>;
+    /** The reads of the files, a fixed number at a time. */
+    reads: ReadQueue;
     http: HttpState;
     /** Models (a model and its twins) not disposed yet. */
     models: number;
 }
 
-/** A source that is not open yet: the keys and descriptions of its bands, and where it is when it says. */
-interface PendingSource { input: GeoTiffSource; names: string[]; bands: BandDescription[]; extent?: [number, number, number, number] }
+/** A source that is not open yet: the keys and descriptions of its bands. */
+interface PendingSource { input: GeoTiffSource; names: string[]; bands: BandDescription[] }
 
 /**
- * Lazy sources: opened when a style first reads their bands, or when the map first needs their area. Shared by a model and its twins:
+ * Lazy sources: opened when a style first reads their bands. Shared by a model and its twins:
  * an input opened by one is opened for all.
  */
 interface DeferredInputs {
@@ -730,6 +739,15 @@ const noop = () => undefined;
  * @category Model
  */
 export class GeoTiffTileSetModel extends RasterTileSetModel {
+    /**
+     * How long to wait before trying a read again whose request did not get through, in milliseconds: one entry
+     * per further try (about a minute in all). The tile waits meanwhile; after the last try its area is no data.
+     * For tests.
+     *
+     * @internal
+     */
+    static readRetryDelays: number[] = [500, 2000, 5000, 10000, 20000, 30000];
+
     private readonly _init: ModelInit;
     private readonly _files: OpenFile[];
     private readonly _bands = new Map<string, BandSource>();
@@ -898,9 +916,23 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         if (options.maxReadSize !== undefined && !(options.maxReadSize > 0)) {
             throw new RangeError(`maxReadSize must be a positive number of MiB, got ${options.maxReadSize}`);
         }
+        if (options.maxConcurrentReads !== undefined && !(Number.isInteger(options.maxConcurrentReads) && options.maxConcurrentReads >= 1)) {
+            throw new RangeError(`maxConcurrentReads must be a whole number of at least 1, got ${options.maxConcurrentReads}`);
+        }
         const blocks = new DecodedBlockCache(options.decodedBlocks ?? 96);
         const http: HttpState = {credentials: options.credentials, requestHeaders: options.requestHeaders, requestParameters: options.requestParameters};
-        const files = await mapLimited(sources, 8, (input) => openInput(input, options, blocks, http));
+        // Each file is one small request (its header), eight at a time: a mosaic of hundreds of tiles takes a while.
+        let filesOpen = 0;
+        const files = await mapLimited(sources, 8, async (input) => {
+            const file = await openInput(input, options, blocks, http);
+            filesOpen++;
+            try {
+                options.onProgress?.({opened: filesOpen, total: sources.length});
+            } catch (e) {
+                console.error("ria-geotiff: onProgress listener failed", e);
+            }
+            return file;
+        });
         await Promise.all(files.map((f) => probeOpened(f.tiff)));   // for getModelInfo().isCog and BandLocation.isCog
         files.forEach((f, i) => { f.index = i; });
 
@@ -931,21 +963,16 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         }
         if (bands.length === 0) throw new RangeError("The sources name no band: the model would have no bands");
 
-        // The model covers the files opened now and what the lazy sources declare, as finely as the finest of them.
+        // The model covers the files opened now, as finely as the finest of them.
         const lazy = all.filter((i) => deferredInputs.has(i));
-        const areas = [...files.map((f) => areaExtent(f.grids[0])), ...lazy.flatMap((i) => (i.extent ? [i.extent] : []))];
+        const areas = files.map((f) => areaExtent(f.grids[0]));
         const extent: [number, number, number, number] = [
             Math.min(...areas.map((a) => a[0])), Math.min(...areas.map((a) => a[1])),
             Math.max(...areas.map((a) => a[2])), Math.max(...areas.map((a) => a[3])),
         ];
-        const declared = lazy.flatMap((i) => (i.resolution === undefined ? [] : [typeof i.resolution === "number" ? [i.resolution, i.resolution] : i.resolution]));
-        const finest: [number, number] = [
-            Math.min(...files.map((f) => f.grids[0].resX), ...declared.map((r) => r[0])),
-            Math.min(...files.map((f) => f.grids[0].resY), ...declared.map((r) => r[1])),
-        ];
+        const finest: [number, number] = [Math.min(...files.map((f) => f.grids[0].resX)), Math.min(...files.map((f) => f.grids[0].resY))];
         const deferred: DeferredInputs | null = deferredInputs.size ? {
-            pending: lazy.map((input) => ({input, names: declaredKeys(input), bands: describedBands(input.bands, "bands") ?? [],
-                ...(input.extent ? {extent: input.extent} : {})})),
+            pending: lazy.map((input) => ({input, names: declaredKeys(input), bands: describedBands(input.bands, "bands") ?? []})),
             opening: new Map(), blocks, http, referenceId,
             names: [...new Set(all.flatMap((i) => (deferredInputs.has(i) ? declaredKeys(i) : files[sources.indexOf(i)] ? bandsOfFile(bands, files[sources.indexOf(i)]) : [])))],
         } : null;
@@ -956,7 +983,8 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
             throw new RangeError(`period "${options.period}" is not a period of the sources${periods.length ? ` (${periods.join(", ")})` : ": they have none"}`);
         }
         const period = options.period ?? periods[periods.length - 1] ?? null;
-        const shared: Shared = {entries: new Map(), bytes: 0, inflight: new Map(), listeners: new Set(), reported: new Set(), http, models: 0};
+        const shared: Shared = {entries: new Map(), bytes: 0, inflight: new Map(), listeners: new Set(), reported: new Set(),
+            reads: new ReadQueue(options.maxConcurrentReads ?? DEFAULT_CONCURRENT_READS), http, models: 0};
         if (options.onReadError) shared.listeners.add(options.onReadError);
         const base = {reference, files, bands, deferred, extent, finest, all, options, shared, source, period};
         if (elevationRequested) {
@@ -984,19 +1012,10 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
     /** Opens the deferred sources that hold any of `names` (once each, shared with twins). */
     private async openBands(names: Iterable<string>): Promise<void> {
         const wanted = new Set(names);
-        // Sources that say where they are wait until the map needs that area (openArea).
-        await this.openPending((p) => p.extent === undefined && p.names.some((n) => wanted.has(n)));
+        await this.openPending((p) => p.names.some((n) => wanted.has(n)));
     }
 
-    /** Opens the lazy sources that hold any of `names` and whose declared extent meets `area` (once each, shared with twins). */
-    private async openArea(names: Iterable<string>, area: [number, number, number, number]): Promise<void> {
-        if (!this._init.deferred?.pending.some((p) => p.extent)) return;
-        const wanted = new Set(names);
-        await this.openPending((p) => p.extent !== undefined && p.names.some((n) => wanted.has(n))
-            && p.extent[0] <= area[2] && p.extent[2] >= area[0] && p.extent[1] <= area[3] && p.extent[3] >= area[1]);
-    }
-
-    /** Opens the first lazy source of each of `names`, whatever its area: for bands that have no open file at all. */
+    /** Opens the first lazy source of each of `names`: for statistics of bands that have no open file yet. */
     private async openOneOf(names: string[]): Promise<void> {
         if (!names.length) return;
         const pending = this._init.deferred?.pending ?? [];
@@ -1995,19 +2014,12 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
 
     /** Values of the given bands at the lattice points (NaN where missing), with scale/offset applied; mosaics merged. */
     private async sampleBands(names: string[], lattice: Lattice, signal: AbortSignal | null, fullResolution: boolean, open = true): Promise<BandArrays> {
-        // The lazy sources of this area are opened first (not for statistics: they describe what is open).
-        if (open) await this.openArea(names, latticeArea(lattice.xs, lattice.ys, lattice.spacingX, lattice.spacingY));
         // Statistics of a band none of whose files is open yet: one file is opened, to have something to describe.
-        else await this.openOneOf(names.filter((name) => !this._bands.has(name)));
+        if (!open) await this.openOneOf(names.filter((name) => !this._bands.has(name)));
         const byFile = new Map<OpenFile, BandPart[]>();
-        const count = lattice.xs.length * lattice.ys.length;
         const sources = names.map((name) => {
             const source = this._bands.get(name);
-            if (!source) {
-                // A band of lazy sources, none of which covers this area: no data here.
-                if (this.keys().includes(name)) return null;
-                throw new Error(`Unknown band ${name}`);
-            }
+            if (!source) throw new Error(`Unknown band ${name}`);
             for (const part of source.parts) {
                 const list = byFile.get(part.file) ?? [];
                 if (!list.includes(part)) list.push(part);
@@ -2026,7 +2038,6 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         }));
         const result: BandArrays = {};
         sources.forEach((source, i) => {
-            if (!source) { result[names[i]] = new Float32Array(count).fill(Number.NaN); return; }
             const first = values.get(source.parts[0])!;
             const merged = source.parts.length === 1 ? first : Float32Array.from(first);
             for (const part of source.parts.slice(1)) {
@@ -2085,12 +2096,12 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
             const maskImage = file.masks[k];
             [rasters, mask] = await Promise.all([
                 this.readWithRetry(file, k, window, samples, signal),
-                maskImage ? maskImage.readRasters({window, pool: this.pool() ?? undefined})
+                maskImage ? this._shared.reads.run(() => maskImage.readRasters({window, pool: this.pool() ?? undefined}))
                     .then((m) => (Array.isArray(m) ? m[0] : m) as unknown as NumericArray) : Promise.resolve(null),
             ]);
         } catch (error) {
             if (signal?.aborted || (error as Error)?.name === "AbortError") throw error;
-            this.reportReadFailure(file, k, error, false);
+            this.reportReadFailure(file, k, error, "nodata");
             return empty();
         }
 
@@ -2138,16 +2149,10 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
     private async sampleHeights(names: string[], xs: Float64Array, ys: Float64Array, spacingX: number, spacingY: number,
         signal: AbortSignal | null): Promise<BandArrays> {
         const nx = xs.length, ny = ys.length;
-        await this.openArea(names, latticeArea(xs, ys, spacingX, spacingY));
         const result: BandArrays = {};
         await Promise.all(names.map(async (name) => {
             const source = this._bands.get(name);
-            if (!source) {
-                // A band of lazy sources, none of which covers this area: no data here.
-                if (!this.keys().includes(name)) throw new Error(`Unknown band ${name}`);
-                result[name] = new Float32Array(nx * ny).fill(Number.NaN);
-                return;
-            }
+            if (!source) throw new Error(`Unknown band ${name}`);
             const blocks = await Promise.all(source.parts.map(async (part) => {
                 const [minX, minY, maxX, maxY] = areaExtent(part.file.grids[0]);
                 let i0 = 0, i1 = nx - 1, j0 = 0, j1 = ny - 1;
@@ -2190,9 +2195,14 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
                 return interpolate(grid, window, values, fx, fy, isNoData, Number.NaN);
             } catch (error) {
                 if (signal?.aborted || (error as Error)?.name === "AbortError") throw error;
+                // The requests never got through, in all the tries of readWithRetry: a finer image would not either.
+                if (isTransientReadError(error)) {
+                    this.reportReadFailure(file, level, error, "nodata");
+                    return null;
+                }
                 // Too large: a finer image is larger still.
                 const tooLarge = (error as GeoTiffModelError)?.cause === "READ_TOO_LARGE";
-                this.reportReadFailure(file, level, error, level > 0 && !tooLarge);
+                this.reportReadFailure(file, level, error, level > 0 && !tooLarge ? "finerImage" : "nodata");
                 if (tooLarge) return null;
             }
         }
@@ -2229,24 +2239,47 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
             const raster = await image.readRasters({...options, samples});
             return (Array.isArray(raster) ? raster : [raster]) as unknown as NumericArray[];
         };
+        // One of a fixed number of reads at a time.
+        const attempt = () => this._shared.reads.run(read);
+        let error: unknown;
         try {
-            return await read();
-        } catch (error) {
-            if (!file.sign || !file.url || signal?.aborted) throw error;
+            return await attempt();
+        } catch (e) {
+            error = e;
+        }
+        if (signal?.aborted || (error as Error)?.name === "AbortError") throw error;
+        if (file.sign && file.url) {
             // An expired token is the usual cause with signed URLs: sign again, reopen and retry once.
             file.reopening ??= reopen(file, this._httpOptions).finally(() => { file.reopening = undefined; });
             await file.reopening;
-            return read();
+            try {
+                return await attempt();
+            } catch (e) {
+                error = e;
+            }
         }
+        // A request that did not get through is tried again, a little later each time, for about a minute: the tile
+        // waits and comes whole. It is never delivered with "no data" in place of data that could not be fetched yet.
+        for (const delay of GeoTiffTileSetModel.readRetryDelays) {
+            if (!isTransientReadError(error) || signal?.aborted || this._disposed) break;
+            this.reportReadFailure(file, k, error, "retry");
+            await sleep(delay);
+            try {
+                return await attempt();
+            } catch (e) {
+                error = e;
+            }
+        }
+        throw error;
     }
 
-    private reportReadFailure(file: OpenFile, image: number, error: unknown, willRetry: boolean): void {
-        const key = `${file.index}/${image}`;
+    private reportReadFailure(file: OpenFile, image: number, error: unknown, recovery: GeoTiffReadRecovery): void {
+        // Once per file, image and what was done about it.
+        const key = `${file.index}/${image}${recovery === "retry" ? "/retry" : ""}`;
         const shared = this._shared;
         if (shared.reported.has(key)) return;
         shared.reported.add(key);
-        const readError = new GeoTiffReadError({url: file.url ?? `file ${file.index}`, fileIndex: file.index, image,
-            recovery: willRetry ? "finerImage" : "nodata", error});
+        const readError = new GeoTiffReadError({url: file.url ?? `file ${file.index}`, fileIndex: file.index, image, recovery, error});
         if (shared.listeners.size === 0) {
             console.warn(`ria-geotiff: ${readError.message}`);
             return;
@@ -2350,12 +2383,6 @@ function now(): number {
     return typeof performance !== "undefined" ? performance.now() : Date.now();
 }
 
-/** Pixel centres of an nx x ny raster over the extent. */
-/** The area a lattice of sample positions covers (x west to east, y north to south), half a spacing around it. */
-function latticeArea(xs: Float64Array, ys: Float64Array, spacingX: number, spacingY: number): [number, number, number, number] {
-    return [xs[0] - spacingX / 2, ys[ys.length - 1] - spacingY / 2, xs[xs.length - 1] + spacingX / 2, ys[0] + spacingY / 2];
-}
-
 /** Checks the fields of a source that say how and when it is opened; `index` is its place in `sources`. */
 function checkSource(source: GeoTiffSource, index: number): void {
     const at = `sources[${index}]`;
@@ -2365,14 +2392,11 @@ function checkSource(source: GeoTiffSource, index: number): void {
         throw new RangeError(`${at} is lazy and has no bands: name its bands (bands: ["red"]), since their names cannot come from a file that is not open`);
     }
     if (source.lazy && source.file !== undefined) throw new RangeError(`${at} is lazy and has a file: only a url can be opened later`);
-    const e = source.extent;
-    if (e !== undefined && !(Array.isArray(e) && e.length === 4 && e.every((v) => Number.isFinite(v)) && e[2] > e[0] && e[3] > e[1])) {
-        throw new RangeError(`${at}.extent must be [minX, minY, maxX, maxY] in the model's coordinate reference, with minX < maxX and minY < maxY; got ${JSON.stringify(e)}`);
-    }
-    const r = source.resolution;
-    const sizes = typeof r === "number" ? [r] : r;
-    if (r !== undefined && !(Array.isArray(sizes) && (typeof r === "number" || sizes.length === 2) && sizes.every((v) => Number.isFinite(v) && v > 0))) {
-        throw new RangeError(`${at}.resolution must be a pixel size above 0, or [x, y]; got ${JSON.stringify(r)}`);
+    for (const gone of ["extent", "resolution"] as const) {
+        if ((source as unknown as Record<string, unknown>)[gone] !== undefined) {
+            throw new RangeError(`${at}.${gone} is no longer an option: files are no longer opened by area. Remove it; and remove lazy from the tiles of a mosaic, `
+                + "which are opened when the model is created (lazy is for the files of bands that the first style does not show)");
+        }
     }
     if (source.access !== undefined && source.access !== "none" && typeof source.access !== "function") {
         throw new RangeError(`${at}.access must be "none" or a function (url, kind) => options; got ${JSON.stringify(source.access)}`);
@@ -2382,6 +2406,7 @@ function checkSource(source: GeoTiffSource, index: number): void {
     }
 }
 
+/** Pixel centres of an nx x ny raster over the extent. */
 function latticeOf(minX: number, minY: number, maxX: number, maxY: number, nx: number, ny: number): Lattice {
     const sx = (maxX - minX) / nx, sy = (maxY - minY) / ny;
     const xs = new Float64Array(nx), ys = new Float64Array(ny);
@@ -2694,6 +2719,9 @@ function describeImage(images: GeoTIFFImage[], tiff: GeoTIFF): GeoTiffTileSetMod
 
 /** Default of {@link CreateModelOptions.maxReadSize}, in MiB. */
 const DEFAULT_MAX_READ_MIB = 256;
+const DEFAULT_CONCURRENT_READS = 24;
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** Default memory of the fetched bytes kept per file, in MiB: 256 x 64 KiB blocks. */
 const DEFAULT_BYTE_CACHE_MIB = 16;

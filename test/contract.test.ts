@@ -61,8 +61,9 @@ describe("lazy sources: opened when a style first reads their bands", () => {
         await expect(fail([red, {url: nir.url, lazy: true}])).rejects.toThrow(/sources\[1\] is lazy and has no bands: name its bands/);
         await expect(fail([{...red, lazy: true}, {...nir, lazy: true}])).rejects.toThrow(/Every source is lazy: at least one must be opened when the model is created/);
         await expect(fail([red, {...nir, lazy: "yes" as never}])).rejects.toThrow(/sources\[1\]\.lazy must be true or false/);
-        await expect(fail([red, {...nir, lazy: true, extent: [0, 0, 0, 1]}])).rejects.toThrow(/sources\[1\]\.extent must be \[minX, minY, maxX, maxY\]/);
-        await expect(fail([red, {...nir, lazy: true, resolution: -1}])).rejects.toThrow(/sources\[1\]\.resolution must be a pixel size above 0/);
+        // Opening by area is gone: its two fields are refused, with what to do instead.
+        await expect(fail([red, {...nir, lazy: true, extent: [0, 0, 1, 1]} as never])).rejects.toThrow(/sources\[1\]\.extent is no longer an option: files are no longer opened by area/);
+        await expect(fail([red, {...nir, resolution: 10} as never])).rejects.toThrow(/sources\[1\]\.resolution is no longer an option.*remove lazy from the tiles of a mosaic/);
         await expect(fail([red, {...nir, access: "all" as never}])).rejects.toThrow(/sources\[1\]\.access must be "none" or a function/);
     });
 
@@ -84,55 +85,28 @@ describe("lazy sources: opened when a style first reads their bands", () => {
     });
 });
 
-describe("lazy sources with an extent: opened when the map needs their area", () => {
-    // Two halves of one DEM, west and east: the east half says where it is and waits.
-    const halves = (s: Server, extra: Partial<GeoTiffSource> = {}): GeoTiffSource[] => [
-        {url: `${s.url}/elevation-3857-float32-west.tif`, bands: ["height"]},
-        {url: `${s.url}/elevation-3857-float32-east.tif`, bands: ["height"], lazy: true, ...extra},
-    ];
-
-    it("covers the declared area without opening the file, and opens it for the first tile there", async () => {
+describe("the tiles of a mosaic are opened when the model is created", () => {
+    it("covers both halves of a DEM at once, and reads either without opening anything more", async () => {
         const s = await serve();
         const whole = await GeoTiffTileSetModel.create({url: `${s.url}/elevation-3857-float32.tif`, bands: ["height"], dataType: RasterDataType.ELEVATION, pool: null});
-        // Where the east half is, and how fine: what a catalog would say (the file's extent and pixel size).
-        const [minX, minY, maxX, maxY] = whole.getDataExtent();
-        const east: [number, number, number, number] = [(minX + maxX) / 2, minY, maxX, maxY];
-        const resolution = whole.getBands()[0].resolution;
         s.requests.length = 0;
-
-        const mosaic = await GeoTiffTileSetModel.create({sources: halves(s, {extent: east, resolution}), dataType: RasterDataType.ELEVATION, pool: null});
-        expect(files(s)).toEqual(["/elevation-3857-float32-west.tif"]);
-        // The model is as large and as deep as the whole DEM.
+        const mosaic = await GeoTiffTileSetModel.create({dataType: RasterDataType.ELEVATION, pool: null, sources: [
+            {url: `${s.url}/elevation-3857-float32-west.tif`, bands: ["height"]}, {url: `${s.url}/elevation-3857-float32-east.tif`, bands: ["height"]}]});
+        expect(files(s)).toEqual(["/elevation-3857-float32-east.tif", "/elevation-3857-float32-west.tif"]);
         expect(mosaic.getDataExtent()).toEqual(whole.getDataExtent());
         expect(mosaic.levelCount).toBe(whole.levelCount);
-        expect(mosaic.getBands()[0].locations).toHaveLength(1);
-
-        // A tile of the west: the east stays closed. A tile of the east: it opens, and the heights are the DEM's.
-        const level = mosaic.levelCount - 1, columns = mosaic.getTileColumnCount(level)!;
-        await tileHeights(mosaic, {level, x: 0, y: 0});
-        expect(files(s)).toEqual(["/elevation-3857-float32-west.tif"]);
-        const x = columns - 1;
-        const heights = await tileHeights(mosaic, {level, x, y: 0});
-        expect(files(s)).toEqual(["/elevation-3857-float32-east.tif", "/elevation-3857-float32-west.tif"]);
         expect(mosaic.getBands()[0].locations).toHaveLength(2);
-        const expected = await tileHeights(whole, {level, x, y: 0});
-        expect(Array.from(heights.slice(0, 50))).toEqual(Array.from(expected.slice(0, 50)));
+        const level = mosaic.levelCount - 1, x = mosaic.getTileColumnCount(level)! - 1;
+        const heights = await tileHeights(mosaic, {level, x, y: 0});
+        expect(Array.from(heights.slice(0, 50))).toEqual(Array.from((await tileHeights(whole, {level, x, y: 0})).slice(0, 50)));
     });
 
-    it("opens it for a point asked with getValuesAt, and not for statistics", async () => {
-        const s = await serve();
-        const whole = await GeoTiffTileSetModel.create({url: `${s.url}/elevation-3857-float32.tif`, bands: ["height"], pool: null});
-        const [minX, minY, maxX, maxY] = whole.getDataExtent();
-        const east: [number, number, number, number] = [(minX + maxX) / 2, minY, maxX, maxY];
-        s.requests.length = 0;
-        // Imagery with a percentile stretch: its statistics are read from the files that are open.
-        const model = await GeoTiffTileSetModel.create({sources: halves(s, {extent: east}), pool: null,
-            style: {render: {type: "pseudocolor", band: "height", stretch: {type: "percentile", low: 2, high: 98}}}});
-        expect(files(s)).toEqual(["/elevation-3857-float32-west.tif"]);
-        const point: [number, number] = [minX + (maxX - minX) * 0.75, (minY + maxY) / 2];
-        const values = await model.getValuesAt(...point);
-        expect(files(s)).toEqual(["/elevation-3857-float32-east.tif", "/elevation-3857-float32-west.tif"]);
-        expect(values!.bands.height).toBeCloseTo((await whole.getValuesAt(...point))!.bands.height, 3);
+    it("refuses a manifest that still asks for opening by area", () => {
+        const problems = validateManifest({type: "ria-geotiff/stack", version: 1, sources: [{url: "a.tif", bands: ["red"]},
+            {url: "b.tif", bands: ["red"], lazy: true, extent: [0, 0, 1, 1], resolution: 10}]});
+        expect(problems.map((p) => [p.path, p.message])).toEqual([
+            ["sources[1].extent", expect.stringMatching(/no longer part of the format: files are no longer opened by area/)],
+            ["sources[1].resolution", expect.stringMatching(/no longer part of the format/)]]);
     });
 });
 
@@ -241,31 +215,16 @@ describe("statistics known beforehand", () => {
     });
 });
 
-describe("a band whose files are all lazy by area", () => {
-    it("has statistics from one of its files, and no data where none of them is", async () => {
+describe("a band whose files are all lazy", () => {
+    it("has statistics from one of its files", async () => {
         const s = await serve();
-        const probe = await GeoTiffTileSetModel.create({url: `${s.url}/s2-red-10m.tif`, pool: null});
-        const extent = [...probe.getDataExtent()] as [number, number, number, number];
-        const width = extent[2] - extent[0];
-        const far: [number, number, number, number] = [extent[0] + 10 * width, extent[1], extent[2] + 10 * width, extent[3]];
-        s.requests.length = 0;
         const model = await GeoTiffTileSetModel.create({pool: null, style: grey("red"), sources: [
-            {url: `${s.url}/s2-red-10m.tif`, bands: ["red"]},
-            {url: `${s.url}/s2-nir-10m.tif`, bands: ["nir"], lazy: true, extent},
-            {url: `${s.url}/far/s2-nir-10m.tif`, bands: ["nir"], lazy: true, extent: far},
-        ]});
+            {url: `${s.url}/s2-red-10m.tif`, bands: ["red"]}, {url: `${s.url}/s2-nir-10m.tif`, bands: ["nir"], lazy: true}]});
         expect(files(s)).toEqual(["/s2-red-10m.tif"]);
-        // A stretch from statistics needs data: one nir file is opened for it, not all of them.
+        // A stretch from statistics needs data: the nir file is opened for it.
         await model.setStyle({render: {type: "pseudocolor", expression: "(nir - red) / (nir + red)"}});
         expect(files(s)).toEqual(["/s2-nir-10m.tif", "/s2-red-10m.tif"]);
         expect(model.getStatistics()[0]).toMatchObject({min: expect.any(Number), max: expect.any(Number)});
-        // A band that is declared but has no file at a place gives no data there, not an error.
-        const only = await GeoTiffTileSetModel.create({pool: null, style: grey("red"), sources: [
-            {url: `${s.url}/s2-red-10m.tif`, bands: ["red"]}, {url: `${s.url}/far/s2-nir-10m.tif`, bands: ["nir"], lazy: true, extent: far}]});
-        const [x, y] = [(extent[0] + extent[2]) / 2, (extent[1] + extent[3]) / 2];
-        const values = (await only.getValuesAt(x, y, {bands: ["nir", "red"]}))!.bands;
-        expect(Number.isNaN(values.nir)).toBe(true);
-        expect(values.red).toBeGreaterThan(0);
     });
 });
 

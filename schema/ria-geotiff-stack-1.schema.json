@@ -337,34 +337,7 @@
         },
         "lazy": {
           "type": "boolean",
-          "description": "Open the file only when it is needed: when a style first reads one of its bands, or, with extent, when the map first shows its area. Needs bands."
-        },
-        "extent": {
-          "type": "array",
-          "minItems": 4,
-          "maxItems": 4,
-          "items": {
-            "type": "number"
-          },
-          "description": "The area the file covers, [minX, minY, maxX, maxY] in the coordinate reference of the model. With lazy, the file is opened when that area is first needed."
-        },
-        "resolution": {
-          "oneOf": [
-            {
-              "type": "number",
-              "exclusiveMinimum": 0
-            },
-            {
-              "type": "array",
-              "minItems": 2,
-              "maxItems": 2,
-              "items": {
-                "type": "number",
-                "exclusiveMinimum": 0
-              }
-            }
-          ],
-          "description": "The size of one pixel in units of the coordinate reference, or [x, y]: lets the model plan its levels for a lazy file with an extent."
+          "description": "Open the file only when a style first reads one of its bands. Needs bands. Not for the tiles of a mosaic, which are opened when the model is created."
         },
         "access": {
           "const": "none",

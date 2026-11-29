@@ -5,6 +5,25 @@
 The versions before 1.0.0 are for fine-tuning: the API may still change from one 0.x version to the next, and each
 change is listed here. The published 0.0.x versions are the earlier, different API.
 
+### Mosaics that hold together (2026-11-29)
+
+Found by flying over complete grids of 225 to 4,096 terrain tiles (`spikes/terrain-grid-15x15/`).
+
+- **Opening files by area is removed.** `extent` and `resolution` on a source, and with them a `lazy` tile opened
+  "when the map needs its area", are gone from the API, the manifest format and the schema; a source or a manifest
+  that still has them is refused with a message that says what to do. LuciadRIA's first request is the coarsest
+  tile, which covers the whole mosaic: every file was opened anyway, and one file that failed to open made that
+  tile fail, after which LuciadRIA asked for nothing more. `lazy` stays what it was first: for the files of bands
+  that no style reads yet.
+- **A request that does not get through is no longer shown as "no data".** The read is tried again after 0.5, 2, 5,
+  10, 20 and 30 s; the tile waits and is delivered whole. It is reported once as a `GeoTiffReadError` with the new
+  `recovery: "retry"`. Only when the requests fail through every try is the area no data (`"nodata"`). A damaged
+  file is handled as before (a finer image, else no data) and is not tried again.
+- **The reads of a tile run 24 at a time** (`maxConcurrentReads`). A coarse tile of a mosaic of 4,096 files started
+  thousands of requests at once; the browser refused 30,690 of them, and their areas were delivered as no data.
+  With the limit: no refused request, and a fifth of the traffic.
+- **`onProgress`** on `GeoTiffTileSetModel.create`: files opened, of how many.
+
 ### Demo 2: from a STAC catalog to a model (2026-11-27)
 
 - **`demo/stac.html`:** connect to a catalog, choose a collection, pick items in the map view (the best scene, a

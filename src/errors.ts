@@ -221,11 +221,14 @@ export class GeoTiffModelError extends RiaGeoTiffError {
 /**
  * What the model did after a {@link GeoTiffReadError}:
  * - `"finerImage"`: the data was read from a more detailed image (overview) of the same file instead;
- * - `"nodata"`: no image of the file could be read for that area, which is shown as no data.
+ * - `"retry"`: the request did not get through (the network, a busy browser, a server that says try later). The
+ *   read is tried again, a little later each time, for about a minute; the tile waits and is delivered whole.
+ * - `"nodata"`: no image of the file could be read for that area, which is shown as no data: the file is damaged,
+ *   or its requests kept failing for all that time.
  *
  * @category Errors
  */
-export type GeoTiffReadRecovery = "finerImage" | "nodata";
+export type GeoTiffReadRecovery = "finerImage" | "retry" | "nodata";
 
 /**
  * A problem reading data from a file while serving tiles. The tile is still delivered (see `recovery`), so this is
@@ -256,7 +259,8 @@ export class GeoTiffReadError extends GeoTiffModelError {
         const reason = (details.error as Error)?.message ?? String(details.error);
         super(
             `Cannot read image ${details.image} of ${details.url} (${reason}); `
-            + (details.recovery === "finerImage" ? "using a more detailed image instead" : "its area is shown as no data"),
+            + (details.recovery === "finerImage" ? "using a more detailed image instead"
+                : details.recovery === "retry" ? "trying again" : "its area is shown as no data"),
             "READ_FAILED",
             {error: details.error, params: {url: details.url, image: details.image, recovery: details.recovery}},
         );

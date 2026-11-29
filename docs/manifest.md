@@ -71,9 +71,7 @@ Each source is a `GeoTiffSource` in JSON: one file, and what is known about it.
 | `nodata` | number, `"nan"` or `null` | Raw value meaning no data. Default: the file's GDAL_NODATA. |
 | `resampling` | `"nearest"` or `"bilinear"` | Default bilinear; nearest for classes and bit masks. |
 | `crsName` | string | The file's coordinate reference (`"EPSG:2056"`), used when the file declares none. |
-| `lazy` | boolean | Open the file only when a style reads its bands (and, with `extent`, when the map shows its area). Needs `bands`. |
-| `extent` | `[minX, minY, maxX, maxY]` | Where the file's data is, in the model's reference: for a lazy source. |
-| `resolution` | number or `[x, y]` | The size of one pixel, in units of the reference: for a lazy source with an extent. |
+| `lazy` | boolean | Open the file only when a style first reads its bands. Needs `bands`. Not for the tiles of a mosaic, which are opened when the model is created. |
 | `access` | `"none"` | The credentials, headers and parameters given when opening are never sent to this URL. |
 | `sign` | string | The `id` of the signer that signs the URL: one of the `signers` given when the manifest is opened. |
 
@@ -151,8 +149,8 @@ A time series, two years of one band, opening on the first:
   (map URLs yourself: local files, a proxy) apply to manifests only. `model.getSource().manifest` is the manifest.
 - `readManifest(source, httpOptions?)`, `validateManifest(json)` (problems with a code and a JSON path).
 - `toManifest(model, {title, styles})`: the manifest of a model opened from URLs (to save a session): every source
-  in its order, opened or not, with its bands as described, `period`, `nodata`, `crsName`, `lazy`, `extent`,
-  `resolution`, `access: "none"` and `sign` (a signer's id); `tileSize`, the period shown, `reference` (when the
+  in its order, opened or not, with its bands as described, `period`, `nodata`, `crsName`, `lazy`,
+  `access: "none"` and `sign` (a signer's id); `tileSize`, the period shown, `reference` (when the
   model was opened with one) and, for terrain, `dataType` and `elevation`; never headers or parameters. Also not
   written: `credentials`, `cacheSize`, `byteCacheSize`, `statisticsSize`, `decodedBlocks`, function options
   (`signers`, `sign` functions, `rewriteUrl`, `resolve`, `access` hooks). It throws an `Error` for sources opened

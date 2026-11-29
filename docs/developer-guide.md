@@ -234,7 +234,6 @@ other field is there for when you have it:
 | `resampling` | `"bilinear"` (default) or `"nearest"`: use nearest for classes and bit masks |
 | `crsName` | Its coordinate reference (`"EPSG:2056"`), used when the file declares none |
 | `lazy` | Open it only when it is needed (below). Needs `bands` |
-| `extent`, `resolution` | For a lazy source: where its data is and how large its pixels are, in the model's reference |
 | `sign` | Who signs the URL: the `id` of one of the `signers`, or a function ([recipe](#signed-urls)) |
 | `access` | `"none"`: never send the model's credentials to this URL; or a hook for this file alone ([section 9](#9-security-and-protected-data)) |
 | `credentials`, `requestHeaders`, `requestParameters` | For this file only, instead of the model's |
@@ -242,20 +241,21 @@ other field is there for when you have it:
 Everything except `file`, functions and secrets is plain JSON: a list of sources can be saved, logged, sent, and
 produced by anything.
 
-**Lazy sources.** A model of thirteen bands and two hundred tiles should not open 2,600 files to show the first
-picture. A source with `lazy: true` gives the model its bands without being opened:
-
-- **by band**: it is opened when a style, a twin or `getValuesAt` first reads one of its bands;
-- **by area**: when it also says its `extent`, it is opened when the map first needs data there too. With
-  `resolution` the model plans its zoom levels without opening it.
+**Lazy sources.** A scene of thirteen bands should not open thirteen files to show true colour. A source with
+`lazy: true` gives the model its bands without being opened: it is opened when a style, a twin or `getValuesAt`
+first reads one of its bands.
 
 ```ts
 const model = await GeoTiffTileSetModel.create({sources: [
   {url: redUrl, bands: ["red"]}, {url: greenUrl, bands: ["green"]}, {url: blueUrl, bands: ["blue"]},
   {url: nirUrl, bands: ["nir"], lazy: true},                               // opened by the first style that reads nir
-  {url: farRedUrl, bands: ["red"], lazy: true, extent: [600000, 5000000, 709800, 5109800]},   // opened when the map gets there
 ]});
 ```
+
+`lazy` is for bands, not for the tiles of a mosaic. The tiles of the bands shown are opened when the model is
+created: the model needs every one of them to know what it covers, and LuciadRIA's first request is for the whole
+of it. A mosaic of several hundred tiles therefore takes a while to open (one small request per file); see
+[Performance and limits](#8-performance-and-limits).
 
 At least one source must open at once. `getBandNames()` and `describeBands()` list the bands of lazy sources from
 the start; `getBands()` lists what is open. Without a `style`, `create` shows the bands that are open.
@@ -555,7 +555,7 @@ Options passed next to `manifest` override the manifest's. `toManifest(model)` s
 [manifest specification](manifest.md).
 
 `toManifest` writes the sources in their order, opened or not (URLs as given, bands as described, `period`,
-`scale`, `offset`, `nodata`, `resampling`, `crsName`, `lazy`, `extent`, `resolution`, `access: "none"`, and `sign`
+`scale`, `offset`, `nodata`, `resampling`, `crsName`, `lazy`, `access: "none"`, and `sign`
 when it is a signer's id), `tileSize`, `period` (the one shown), `reference` (its identifier, when the model was
 opened with `options.reference`) and the current style, or for terrain `dataType` and `elevation`. It does not
 write secrets (`requestHeaders`, `requestParameters`), `credentials`, cache sizes, function options (`signers`,
@@ -967,6 +967,17 @@ Read error listeners (`onReadError`, `addReadErrorListener`) are shared with twi
 terrain reads. Without any listener, each error is logged once with `console.warn`. Errors thrown by a listener are
 caught and logged with `console.error`.
 
+A read error says in `recovery` what the model does about it:
+
+| `recovery` | When | What happens |
+|---|---|---|
+| `"retry"` | The request did not get through: the network, a busy browser, a server that says try later | The read is tried again after 0.5, 2, 5, 10, 20 and 30 s. The tile waits and is delivered whole. Nothing is drawn as "no data" in the meantime |
+| `"finerImage"` | An overview of a file cannot be decoded | The same area is read from a more detailed image of the file |
+| `"nodata"` | No image of the file can be decoded there, a read is larger than `maxReadSize`, or the requests failed through every try | The area is shown as no data |
+
+So data that exists is not replaced by a gap because of a passing failure; a gap means the file could not be read
+at all, and it is reported.
+
 ---
 
 ## 8. Performance and limits
@@ -984,6 +995,14 @@ fetched-bytes cache (`byteCacheSize`, 16 MiB per source) until it is pushed out.
 | `getValuesAt` | One full-resolution read per source of the requested bands |
 | `computeStatistics(bounds)` | The statistics grid over `bounds`, at a finer overview when the region is small |
 
+**Mosaics of many files.** Every file is opened when the model is created: one request each (measured on 1 km
+terrain tiles: about 60 KB per file, 8 at a time), reported through `onProgress`. LuciadRIA then starts with the
+coarsest tile, which covers the whole mosaic and reads a piece of every file, 24 files at a time
+(`maxConcurrentReads`); zoomed in, a view reads only the files under it. Measured against a public server, first
+view from above included: 225 files in about 40 s, 768 in about 45 s, 1,280 in about 80 s, 4,096 in about 4 minutes
+(and close to 1 GB of browser memory). A few hundred files is comfortable; several thousand is slow to start. The
+times follow the network, not `maxConcurrentReads`.
+
 **Costs in the browser.** Decoding runs in web workers (`pool`); one decoded block serves several tiles
 (`decodedBlocks`). Rendering a 256 × 256 tile from cached bands takes about 0.5–1 ms. 8-bit RGB files with fixed or
 statistics stretches take the fast path (about as fast as a plain copy). `model.getPerformance()` reports tile
@@ -996,8 +1015,10 @@ counts, cache hits and average read and render times.
 | Fewer, larger reads and renders | `tileSize: 512` |
 | Less memory | Lower `cacheSize` (MiB), `decodedBlocks` (count; a 1024 × 1024 Float32 block is 4 MiB) and, for mosaics of many files, `byteCacheSize` (MiB per source) |
 | Instant restyling over a large area | Raise `cacheSize` |
-| Faster opening of models with many files | `lazy: true` on the sources that are not shown first, with `extent` (and `resolution`) for the tiles of a mosaic ([4.2](#42-sources)) |
+| Faster opening of models with many bands | `lazy: true` on the sources of the bands that are not shown first ([4.2](#42-sources)) |
 | A first picture without a statistics read | `statistics` in the band descriptions ([4.3](#43-bands)) |
+| A server that limits parallel requests, or one that welcomes more | `maxConcurrentReads` (default 24) |
+| A progress bar while a large mosaic opens | `onProgress: ({opened, total}) => …` |
 | Faster `GeoTiffTileSetModel.create` | A style with fixed stretches (`[min, max]`) needs no statistics reads |
 | More precise stretches | Raise `statisticsSize`, or `computeStatistics(bounds)` for the area of interest |
 | Files that are slow to read | Convert to COG with overviews and 256 or 512 px blocks ([elevation-to-cog.sh](../scripts/elevation-to-cog.sh) for DEMs) |
@@ -1242,7 +1263,6 @@ source. What a catalog states and a source can carry:
 | The asset key; `eo:bands[].common_name` (or `bands[].eo:common_name`) | A band's `name`; its `role` |
 | `raster:bands[].scale`, `offset`, `nodata`, `data_type`, `unit`, `statistics` | The band's `scale`, `offset`, `dataType`, `unit`, `statistics`; the source's `nodata` |
 | `proj:code` (or `proj:epsg`) | `crsName` |
-| `proj:bbox`, `proj:transform` | `extent`, `resolution` (with `lazy`) |
 | `properties.datetime` | `period`, at the granularity you choose |
 | Classification assets, masks | `resampling: "nearest"` |
 
@@ -1276,8 +1296,8 @@ What `cogSources` fills in, so you do not have to:
 - **Bands**: named by their asset key, with the role the catalog gives (so the NDVI above works on Earth Search,
   where the assets are `red` and `nir`, and on the Planetary Computer, where they are `B04` and `B08`), aliases,
   title, unit, wavelength, data type, scale, offset and statistics. `bands` lists them for a band table.
-- **Laziness**: true colour (or the bands you ask for with `open`) is opened at once; everything else is `lazy`,
-  by band and, when the catalog says where the files are, by area. The `setStyle` above opens the `nir` files.
+- **Laziness**: true colour (or the bands you ask for with `open`) is opened at once, in every item of a mosaic;
+  the files of the other bands are `lazy`. The `setStyle` above opens the `nir` files.
 - **Mosaics and time series**: several items are a mosaic; `cogSources(items, {per: "month"})` gives each source its
   period, and `model.setPeriod(...)` moves through them.
 - **Classes and masks** get nearest resampling.

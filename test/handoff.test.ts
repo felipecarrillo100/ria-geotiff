@@ -38,19 +38,19 @@ interface StacItemJson {
 
 /**
  * What an application writes to open STAC items without a catalog library: one source per GeoTIFF asset, the band
- * named by its asset key with the catalog's common name as its role, the first of `open` opened at once and the
- * rest lazy, the place of the file when the item states it, and `access: "none"` for a URL found in a catalog.
+ * named by its asset key with the catalog's common name as its role, the bands of `open` opened at once in every
+ * item of the period shown (a mosaic is all of its tiles) and the rest lazy, and `access: "none"` for a URL found
+ * in a catalog.
  */
 function sourcesOf(items: StacItemJson[], options: { per?: "year"; open?: string[]; assets?: string[]; sign?: string; access?: GeoTiffSource["access"] } = {}): GeoTiffSource[] {
     const period = (item: StacItemJson) => (options.per ? String(item.properties.datetime).slice(0, 4) : undefined);
     const shown = options.per ? items.map(period).sort().at(-1) : undefined;
-    return items.flatMap((item, n) => Object.entries(item.assets).filter(([key, a]) => a.type?.startsWith("image/tiff") && (options.assets?.includes(key) ?? true))
+    return items.flatMap((item) => Object.entries(item.assets).filter(([key, a]) => a.type?.startsWith("image/tiff") && (options.assets?.includes(key) ?? true))
         .map(([key, asset], i): GeoTiffSource => {
             const eo = asset["eo:bands"]?.[0], raster = asset["raster:bands"]?.[0];
             const role = eo?.common_name;
-            const extent = item.properties["proj:bbox"] as [number, number, number, number] | undefined;
             const wanted = options.open ? options.open.some((name) => name === key || name === role) : i === 0;
-            const first = period(item) === shown && n === items.findIndex((other) => period(other) === shown);
+            const first = period(item) === shown;
             return {
                 url: asset.href,
                 bands: [{name: key, ...(role ? {role} : {}), ...(eo?.name && eo.name !== key ? {aliases: [eo.name]} : {}), ...(asset.title ? {title: asset.title} : {}),
@@ -60,7 +60,6 @@ function sourcesOf(items: StacItemJson[], options: { per?: "year"; open?: string
                 ...(raster?.nodata !== undefined ? {nodata: raster.nodata} : {}),
                 ...(asset.roles?.includes("data") && !eo ? {resampling: "nearest" as const} : {}),   // a class band
                 ...(typeof item.properties["proj:code"] === "string" ? {crsName: item.properties["proj:code"]} : {}),
-                ...(extent ? {extent} : {}),
                 ...(wanted && first ? {} : {lazy: true}),
                 ...(options.sign ? {sign: options.sign} : {}),
                 access: options.access ?? "none",
@@ -163,22 +162,13 @@ describe("from STAC items to a model, through a plain list of sources", () => {
         expect(again.getBandNames()).toEqual(model.getBandNames());
     });
 
-    it("opens the tiles of a mosaic by area when the catalog says where they are", async () => {
+    it("opens every tile of a mosaic when the model is created", async () => {
         const s = await serve();
-        // The place of the fixture, as a catalog would state it.
-        const probe = await GeoTiffTileSetModel.create({url: `${s.url}/s2-red-10m.tif`, pool: null});
-        const bbox = [...probe.getDataExtent()];
-        const width = bbox[2] - bbox[0];
-        const far = [bbox[0] + 10 * width, bbox[1], bbox[2] + 10 * width, bbox[3]];
-        s.requests.length = 0;
-        const items = [s2Item(s.url, "here", "2024-06-01T10:00:00Z", "meaning", {"proj:bbox": bbox}), s2Item(`${s.url}/far`, "there", "2024-06-01T10:00:00Z", "meaning", {"proj:bbox": far})];
+        const items = [s2Item(s.url, "here", "2024-06-01T10:00:00Z", "meaning"), s2Item(s.url, "there", "2024-06-01T10:00:00Z", "meaning")];
         const sources = sourcesOf(items, {assets: ["red"]});
-        expect(sources.map((x) => [x.lazy ?? false, x.extent])).toEqual([[false, bbox], [true, far]]);
+        expect(sources.map((x) => x.lazy ?? false)).toEqual([false, false]);
         const model = await GeoTiffTileSetModel.create({sources, pool: null});
-        // The model covers both tiles, and has asked only for the first.
-        const all = model.getDataExtent();
-        expect(all[2] - all[0]).toBeGreaterThan(10 * width);
-        expect(s.requests.some((r) => r.url.includes("/far/"))).toBe(false);
+        expect(model.getBands()[0].locations).toHaveLength(2);
     });
 
     it("opens an elevation asset as terrain", async () => {
