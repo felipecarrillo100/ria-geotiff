@@ -81,10 +81,10 @@ export function OpenPanel({workspace}: { workspace: Workspace }) {
         <Stack spacing={2}>
             <Box onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const dropped = e.dataTransfer.files[0]; if (dropped) void openOne(dropped); }}>
                 <TextField label="URL of a COG or a manifest (several URLs: one per line)" fullWidth multiline minRows={2} maxRows={6} value={text}
-                    onChange={(e) => setText(e.target.value)} slotProps={{htmlInput: {style: {fontFamily: mono, fontSize: 11.5}, spellCheck: false}}}/>
+                    onChange={(e) => setText(e.target.value)} slotProps={{htmlInput: {style: {fontFamily: mono, fontSize: 12.5}, spellCheck: false}}}/>
                 <Stack direction="row" spacing={1} sx={{alignItems: "center", mt: 1}}>
                     <TextField label={urlCount > 1 ? "Band names: one per file, or the bands of each" : "Band names (optional)"} placeholder="red, green, blue, nir" value={names}
-                        onChange={(e) => setNames(e.target.value)} sx={{flex: 1}} slotProps={{htmlInput: {style: {fontFamily: mono, fontSize: 11.5}}}}/>
+                        onChange={(e) => setNames(e.target.value)} sx={{flex: 1}} slotProps={{htmlInput: {style: {fontFamily: mono, fontSize: 12.5}}}}/>
                     <FormControlLabel label="As terrain" control={<Checkbox size="small" checked={terrain} onChange={(_, v) => setTerrain(v)}/>} sx={{mr: 0}}/>
                 </Stack>
                 <Stack direction="row" spacing={1} sx={{mt: 1}}>
@@ -109,8 +109,8 @@ export function OpenPanel({workspace}: { workspace: Workspace }) {
                                 <ListItemButton key={s.manifest} sx={{borderRadius: 1, alignItems: "flex-start"}} onClick={() => void workspace.open(s.title ?? s.manifest,
                                     {manifest: new URL(`./scenes/${s.manifest}`, location.href).href}, {note: s.description, attribution: s.attribution, view: s.view})}>
                                     <ListItemText primary={<Stack sx={{alignItems: "center"}} direction="row" spacing={1}><span>{s.title ?? s.manifest}</span>
-                                        {s.local && <Chip label="dev server" variant="outlined" sx={{height: 18, fontSize: 10.5}}/>}</Stack>}
-                                    secondary={s.description} slotProps={{secondary: {sx: {fontSize: 11.5}}}}/>
+                                        {s.local && <Chip label="dev server" variant="outlined" sx={{height: 22, fontSize: 12.5}}/>}</Stack>}
+                                    secondary={s.description} slotProps={{secondary: {sx: {fontSize: 12.5}}}}/>
                                 </ListItemButton>
                             ))}
                         </List>

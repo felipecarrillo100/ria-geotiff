@@ -24,7 +24,7 @@ export function BandTable({model}: { model: GeoTiffTileSetModel }) {
                             <TableCell>{b.unit ?? ""}</TableCell>
                             <TableCell align="right">
                                 <Tooltip title={b.opened ? "Its file is open" : "Lazy: its file is opened when a style first reads the band"}>
-                                    <Chip label={b.opened ? "open" : "lazy"} color={b.opened ? "primary" : "default"} variant="outlined" sx={{height: 18, fontSize: 10.5}}/>
+                                    <Chip label={b.opened ? "open" : "lazy"} color={b.opened ? "primary" : "default"} variant="outlined" sx={{height: 22, fontSize: 12.5}}/>
                                 </Tooltip>
                             </TableCell>
                         </TableRow>

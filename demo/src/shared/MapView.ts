@@ -23,6 +23,8 @@ export class MapView {
     private readonly base: RasterTileSetLayer;
     private worldTerrain: RasterTileSetLayer | null = null;
     private readonly toLonLat;
+    /** A layer that models stay under (an application's own overlays, such as footprints); null: models go on top. */
+    overlayFloor: Layer | null = null;
 
     constructor(node: HTMLElement) {
         this.map = new WebGLMap(node, {reference: getReference("EPSG:4978")});
@@ -48,7 +50,8 @@ export class MapView {
     /** A layer for a model, on top. */
     addModel(model: GeoTiffTileSetModel, label: string): RasterTileSetLayer {
         const layer = new RasterTileSetLayer(model, {label});
-        this.map.layerTree.addChild(layer, "top");
+        if (this.overlayFloor?.parent) this.map.layerTree.addChild(layer, "below", this.overlayFloor);
+        else this.map.layerTree.addChild(layer, "top");
         return layer;
     }
 

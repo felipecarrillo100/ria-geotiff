@@ -40,7 +40,7 @@ export function Histogram({model}: { model: GeoTiffTileSetModel }) {
                 yAxis={[{position: "none"}]} margin={{left: 4, right: 4, top: 8, bottom: 4}} hideLegend skipAnimation/>
             <Stack sx={{flexWrap: "wrap"}} direction="row" spacing={0.75} useFlexGap>
                 {shown.map(({s, i}) => (
-                    <Chip key={i} variant="outlined" sx={{height: 20, fontSize: 10.5}}
+                    <Chip key={i} variant="outlined" sx={{height: 22, fontSize: 12.5}}
                         label={`${shown.length > 1 ? `${names[i] ?? i}: ` : ""}shown ${fmt(stretches[i]?.min)} – ${fmt(stretches[i]?.max)} · data ${fmt(s!.min)} – ${fmt(s!.max)}${s!.declared ? " · declared" : ""}`}/>
                 ))}
             </Stack>

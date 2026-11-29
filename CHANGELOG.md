@@ -24,6 +24,19 @@ Found by flying over complete grids of 225 to 4,096 terrain tiles (`spikes/terra
   With the limit: no refused request, and a fifth of the traffic.
 - **`onProgress`** on `GeoTiffTileSetModel.create`: files opened, of how many.
 
+### Demo 2 is a STAC explorer that shows what you select (2026-11-29)
+
+- **`demo/stac.html` rebuilt around discovery:** the URL of any STAC server, the collections that match an area,
+  a period, formats and a text, the items of a collection by search criteria, each with its footprint on the map.
+  Items are selected in the list or on the map (click, Shift-click, a box); there is one selection, LuciadRIA's
+  own, shown by both. **Show on map** turns the selected items into one layer, a mosaic or a time series.
+- **Select all N found** loads every page of the search first: a mosaic made of the first 500 items of a larger
+  answer had holes, which showed as walls in terrain. The dialog warns when the selection is smaller than what the
+  search found.
+- The six ready scenes are an **Examples** menu in the top bar; each runs the normal steps and stops at the dialog.
+- Opening a mosaic of many files shows its progress. Text is 14 px, 12.5 px for secondary lines, in both demos.
+- New dev dependencies of the demo: `@mui/x-date-pickers`, `dayjs`.
+
 ### Demo 2: from a STAC catalog to a model (2026-11-27)
 
 - **`demo/stac.html`:** connect to a catalog, choose a collection, pick items in the map view (the best scene, a

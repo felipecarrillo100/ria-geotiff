@@ -35,7 +35,7 @@ export function Shell({title, subtitle, openTab, children}: {
     }, []);
     return (
         <Box sx={{display: "flex", height: "100%"}}>
-            <Paper square elevation={0} sx={{width: 420, flexShrink: 0, display: "flex", flexDirection: "column", borderRight: 1, borderColor: "divider"}}>
+            <Paper square elevation={0} sx={{width: 440, flexShrink: 0, display: "flex", flexDirection: "column", borderRight: 1, borderColor: "divider"}}>
                 <Box sx={{px: 2, py: 1.25, borderBottom: 1, borderColor: "divider"}}>
                     <Typography variant="h6">{title}</Typography>
                     <Typography variant="caption" color="text.secondary">{subtitle}</Typography>
@@ -102,6 +102,53 @@ function Panel({workspace, openTab, children}: { workspace: Workspace; openTab: 
     );
 }
 
+/**
+ * What an application does with a model once it is on the map: style, bands, the model itself, and the list of
+ * layers. For a page that has its own way of finding data and wants only this part (the STAC demo).
+ */
+export function LayerPanel({workspace, empty}: { workspace: Workspace; empty: ReactNode }) {
+    useWorkspace(workspace);
+    const [tab, setTab] = useState("style");
+    const entry = workspace.current;
+    const [line, setLine] = useState<number | null>(null);
+    useEffect(() => { swipeLine.set(line); }, [line]);
+    return (
+        <>
+            {workspace.problem && (
+                <Alert severity="error" onClose={() => { workspace.problem = null; workspace.changed(); }} sx={{m: 1, overflowWrap: "anywhere"}}>
+                    {workspace.problem.message}
+                    {workspace.problem.details.map((d) => <Typography key={d} variant="caption" component="div" sx={{opacity: 0.8}}>{d}</Typography>)}
+                </Alert>
+            )}
+            {!entry ? <Box sx={{p: 2, flex: 1}}>{empty}</Box> : <>
+                <Tabs value={tab} onChange={(_, v: string) => setTab(v)} sx={{borderBottom: 1, borderColor: "divider", px: 1, flex: "none"}}>
+                    <Tab value="style" label="Style"/>
+                    <Tab value="bands" label="Bands"/>
+                    <Tab value="info" label="Model"/>
+                </Tabs>
+                <Box sx={{flex: 1, overflow: "auto", p: 1.5, minHeight: 0}}>
+                    {tab === "style" && (
+                        <Stack spacing={2}>
+                            <StyleEditor workspace={workspace} entry={entry}/>
+                            <CompareControl workspace={workspace} entry={entry} onLine={setLine}/>
+                            {!entry.model.isElevation && <>
+                                <Section title="Legend"><LegendView model={entry.model}/></Section>
+                                <Section title="Statistics"><Histogram model={entry.model}/></Section>
+                            </>}
+                        </Stack>
+                    )}
+                    {tab === "bands" && <BandTable model={entry.model}/>}
+                    {tab === "info" && <InfoPanel entry={entry}/>}
+                </Box>
+                <Box sx={{borderTop: 1, borderColor: "divider", p: 1, maxHeight: "30%", overflow: "auto", flex: "none"}}>
+                    <Typography variant="subtitle2" sx={{px: 1, pb: 0.5}}>Layers</Typography>
+                    <LayersPanel workspace={workspace}/>
+                </Box>
+            </>}
+        </>
+    );
+}
+
 function Section({title, children}: { title: string; children: ReactNode }) {
     return <Box><Typography variant="subtitle2" sx={{mb: 0.5}}>{title}</Typography>{children}</Box>;
 }
@@ -120,15 +167,19 @@ const swipeLine = (() => {
     };
 })();
 
-function Overlays({workspace}: { workspace: Workspace }) {
+/**
+ * What lies over the map for the model being styled: the swipe line, the values under a click, the period slider,
+ * "busy". `inspect` false leaves only the line and "busy" (a page that is doing something else with the map).
+ */
+export function Overlays({workspace, inspect = true}: { workspace: Workspace; inspect?: boolean }) {
     useWorkspace(workspace);
     const line = swipeLine.use();
     const entry = workspace.current;
     return (
         <>
             {line !== null && <Box sx={{position: "absolute", top: 0, bottom: 0, left: line - 1, width: 2, bgcolor: "primary.main", pointerEvents: "none", zIndex: 4, boxShadow: "0 0 6px rgba(0,0,0,0.6)"}}/>}
-            <Inspector workspace={workspace} entry={entry}/>
-            {entry && <PeriodBar workspace={workspace} entry={entry}/>}
+            <Inspector workspace={workspace} entry={inspect ? entry : null}/>
+            {inspect && entry && <PeriodBar workspace={workspace} entry={entry}/>}
             <Backdrop open={workspace.busy !== null} sx={{position: "absolute", zIndex: 6, bgcolor: "rgba(11,15,23,0.35)"}}>
                 <Paper sx={{px: 2, py: 1.25, display: "flex", alignItems: "center", gap: 1.5}}><CircularProgress size={18}/><Typography variant="body2">{workspace.busy}</Typography></Paper>
             </Backdrop>

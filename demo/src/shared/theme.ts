@@ -13,10 +13,12 @@ export const theme = createTheme({
     shape: {borderRadius: 8},
     typography: {
         fontFamily: "Inter, system-ui, sans-serif",
-        fontSize: 13,
-        h6: {fontSize: 15, fontWeight: 600},
-        subtitle2: {fontWeight: 600, fontSize: 13},
-        caption: {fontSize: 11.5},
+        // MUI's own scale: 14 px text, 12.5 px for secondary lines, nothing smaller.
+        fontSize: 14,
+        h6: {fontSize: 16, fontWeight: 600},
+        subtitle2: {fontWeight: 600, fontSize: 14},
+        caption: {fontSize: 12.5, lineHeight: 1.45},
+        overline: {fontSize: 12, letterSpacing: "0.06em", lineHeight: 2},
     },
     components: {
         MuiCssBaseline: {styleOverrides: {
@@ -25,16 +27,16 @@ export const theme = createTheme({
             "*::-webkit-scrollbar-thumb": {background: "rgba(148,163,184,0.35)", borderRadius: 3},
         }},
         MuiButton: {defaultProps: {size: "small", disableElevation: true}, styleOverrides: {root: {textTransform: "none", fontWeight: 600}}},
-        MuiTab: {styleOverrides: {root: {textTransform: "none", minHeight: 40, minWidth: 0, fontWeight: 600, padding: "6px 12px"}}},
-        MuiTabs: {styleOverrides: {root: {minHeight: 40}}},
-        MuiChip: {defaultProps: {size: "small"}},
+        MuiTab: {styleOverrides: {root: {textTransform: "none", minHeight: 42, minWidth: 0, fontWeight: 600, fontSize: 14, padding: "6px 12px"}}},
+        MuiTabs: {styleOverrides: {root: {minHeight: 42}}},
+        MuiChip: {defaultProps: {size: "small"}, styleOverrides: {root: {fontSize: 12.5}}},
         MuiTextField: {defaultProps: {size: "small"}},
         MuiSelect: {defaultProps: {size: "small"}},
         MuiFormControl: {defaultProps: {size: "small"}},
         MuiToggleButton: {styleOverrides: {root: {textTransform: "none", paddingTop: 3, paddingBottom: 3}}},
-        MuiTooltip: {defaultProps: {arrow: true}},
+        MuiTooltip: {defaultProps: {arrow: true}, styleOverrides: {tooltip: {fontSize: 12.5}}},
         MuiPaper: {styleOverrides: {root: {backgroundImage: "none"}}},
-        MuiTableCell: {styleOverrides: {root: {padding: "4px 8px", fontSize: 12}}},
+        MuiTableCell: {styleOverrides: {root: {padding: "5px 8px", fontSize: 13}}},
     },
 });
 

@@ -38,40 +38,34 @@ No catalog is involved: data comes from URLs, files and manifests.
 
 `window.workspace` is there for the console: `workspace.current.model.setStyle({...})`.
 
-## Demo 2: with a STAC catalog (`/stac.html`)
+## Demo 2: find data in a STAC catalog, and show it (`/stac.html`)
 
-The same model and the same panels, fed by a catalog. [`stac-finder`](https://github.com/felipecarrillo100/stac-finder)
-finds the data and describes it as a list of sources; ria-geotiff opens the list. The library does not depend on
-stac-finder (it is a dev dependency of this demo, installed from `vendor/`): any other way of building the list
-would do, and the demo shows the list as the plain JSON it is.
+The purpose of this demo is discovery: give it the URL of your STAC server, find data there, and put what you
+select on the map. [`stac-finder`](https://github.com/felipecarrillo100/stac-finder) finds the data and describes
+the selected items as a list of sources; ria-geotiff opens the list. The library does not depend on stac-finder
+(it is a dev dependency of this demo, installed from `vendor/`): any other way of building the list would do, and
+the demo shows the list as the plain JSON it is.
 
-- **Ready scenes** fill in the form and run it: the clearest Sentinel-2 scene on Earth Search, one scene per month
-  as a time series, the same place on the Planetary Computer (other asset names, signed URLs), Landsat, a NAIP
-  mosaic, and swissALTI3D as terrain.
-- **By hand**, four steps, each one call: connect (`StacClient.connect`, `collections({area})`), choose a collection
-  (`collection(id)`), say what you need in the map view (`select({collection, area, datetime, maxCloud, pick})`),
-  and hand over: `cogSources(items)` then `GeoTiffTileSetModel.create({sources, signers: DEFAULT_SIGNERS})`.
-- **What to notice**: true colour opens three files and the other bands are lazy (Bands tab); a style by roles,
-  `(nir - red) / (nir + red)`, works whether the assets are called `nir` and `red` or `B08` and `B04`; a time
-  series gets the slider and the swipe of Demo 1; elevation collections are offered as terrain.
+- **Connect**: the start screen asks for the URL of a STAC API, a static catalog or a collection. A few public
+  catalogs are listed to try.
+- **Catalog**: the collections that match an area (the map view, the world, or a drawn box), a period, formats and
+  a text, with their extents on the map.
+- **Search**: the items of the chosen collection by area, period, cloud cover, formats, other properties and CQL2;
+  or "pick the best" (least cloud, newest, one per month).
+- **Items**: every item found is a row in the list and a footprint on the map; tiled collections show as a grid.
+  Select in the list (checkboxes) or on the map (click, Shift-click, or the box tool): there is one selection, the
+  map's, and both sides show it. **Select all N found** loads the pages not read yet and selects everything the
+  search found, so that a mosaic is the whole answer and not its first page.
+- **Show on map**: the selected items become one layer: a mosaic (the newest item shows where items overlap) or a
+  time series by day, month or year; optionally as terrain. The dialog says how many files that is, warns when the
+  selection is smaller than what the search found, and shows the list of sources. Nothing is filled in: where no
+  item was selected there is nothing to show.
+- **Layers**: the layers shown, with the style, bands and model panels of Demo 1. A mosaic of many files reports
+  how far its opening is.
+- **Examples** (top right): six ready cases for a presentation or a first look. Each runs the steps above where
+  they can be followed, and stops at the Show on map dialog.
 
-Everything after the hand-off is [`src/shared`](src/shared), unchanged from Demo 1. The catalog side is one file,
-[`src/stac/CatalogPanel.tsx`](src/stac/CatalogPanel.tsx).
-
-## How it is built
-
-| File | What it shows |
-|---|---|
-| [`src/shared/workspace.ts`](src/shared/workspace.ts) | Opening models, keeping them, disposing them; one request log for all |
-| [`src/shared/MapView.ts`](src/shared/MapView.ts) | The map: layers, flying to data, a view point in the model's reference, swipe |
-| [`src/shared/components/StyleEditor.tsx`](src/shared/components/StyleEditor.tsx) | A style editor on `setStyle`, presets, ramps, stretches |
-| [`src/shared/components/BandTable.tsx`](src/shared/components/BandTable.tsx), `LegendView`, `Histogram`, `Inspector`, `PeriodBar`, `InfoPanel` | One library call each |
-| [`src/cog/OpenPanel.tsx`](src/cog/OpenPanel.tsx) | One box for any URL or file, several URLs, the gallery |
-| [`src/shared/references.ts`](src/shared/references.ts) | Definitions of references LuciadRIA does not ship, for `resolveReference` |
-
-`vite.config.ts` serves `test/fixtures` under `/fixtures` and `public/data` under `/data` with HTTP range support,
-and relays `/inpe` to INPE's Brazil Data Cube, which has no CORS headers: an application needs a proxy of its own
-for such servers (`rewriteUrl`).
-
-Local data, optional: `./demo/prepare-worldclim.sh` builds a 12-band monthly temperature COG in `public/data`
-(GDAL, about 40 MB download); `./demo/fetch-swisstopo.sh` downloads sample tiles.
+Where things are: the explorer is [`src/stac/explorer`](src/stac/explorer) (stac-finder only); the hand-off, the
+one place that uses both libraries, is [`src/stac/OpenAsCog.tsx`](src/stac/OpenAsCog.tsx); everything after it is
+[`src/shared`](src/shared), the same as in Demo 1. `window.explorer`, `window.stacMap` and `window.workspace` are
+there for the console.

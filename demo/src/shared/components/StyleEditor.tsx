@@ -137,7 +137,10 @@ export function StyleEditor({workspace, entry}: { workspace: Workspace; entry: E
     );
     const stretch = form.stretch;
 
-    if (model.isElevation) return <Alert severity="info">Terrain has no style: its heights are the data. Open the same file as imagery to colour it.</Alert>;
+    if (model.isElevation) {
+        return <Alert severity="info">Terrain has no style: its heights are the data. Open the same file as imagery to colour it.
+            <br/>Outside this layer the ground is flat: LuciadRIA shows one terrain layer at a time, so the world's terrain is off while this one is on.</Alert>;
+    }
     return (
         <Stack spacing={1.5}>
             {presets.length > 0 && (
@@ -172,10 +175,10 @@ export function StyleEditor({workspace, entry}: { workspace: Workspace; entry: E
                     <TextField label="Expression" fullWidth multiline minRows={2} value={form.expression} placeholder="(nir - red) / (nir + red)"
                         onChange={(e) => change({expression: e.target.value}, false)}
                         onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void apply(styleOf(form, style)); } }}
-                        slotProps={{htmlInput: {style: {fontFamily: mono, fontSize: 12}, spellCheck: false}}}/>
+                        slotProps={{htmlInput: {style: {fontFamily: mono, fontSize: 12.5}, spellCheck: false}}}/>
                     <Stack sx={{flexWrap: "wrap", alignItems: "center"}} direction="row" spacing={0.5} useFlexGap>
                         {bands.slice(0, 14).map((b) => (
-                            <Button key={b.name} size="small" variant="text" sx={{minWidth: 0, px: 0.75, py: 0, fontFamily: mono, fontSize: 11}}
+                            <Button key={b.name} size="small" variant="text" sx={{minWidth: 0, px: 0.75, py: 0, fontFamily: mono, fontSize: 12.5}}
                                 onClick={() => change({expression: `${form.expression}${b.role ?? b.name}`}, false)}>{b.role ?? b.name}</Button>
                         ))}
                         <Box sx={{flex: 1}}/>
@@ -252,7 +255,7 @@ export function StyleEditor({workspace, entry}: { workspace: Workspace; entry: E
                 <Button size="small" onClick={() => setShowJson(!showJson)}>{showJson ? "Hide" : "Show"} the style as JSON</Button>
                 <Collapse in={showJson || form.mode === "json"}>
                     <TextField fullWidth multiline minRows={6} maxRows={18} value={json} onChange={(e) => setJson(e.target.value)}
-                        slotProps={{htmlInput: {style: {fontFamily: mono, fontSize: 11}, spellCheck: false}}} sx={{mt: 0.5}}/>
+                        slotProps={{htmlInput: {style: {fontFamily: mono, fontSize: 12.5}, spellCheck: false}}} sx={{mt: 0.5}}/>
                     <Button variant="outlined" sx={{mt: 0.75}} onClick={() => {
                         try { void apply(JSON.parse(json) as BandStyle); } catch (e) { setError(`Not JSON: ${(e as Error).message}`); }
                     }}>Apply the JSON</Button>

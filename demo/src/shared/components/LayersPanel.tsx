@@ -17,8 +17,8 @@ export function LayersPanel({workspace}: { workspace: Workspace }) {
                     <ListItemText primary={<Stack sx={{alignItems: "center"}} direction="row" spacing={0.75}>
                         <Typography variant="body2" noWrap>{e.label}</Typography>
                         {e.model.isElevation && <Tooltip title="Terrain: LuciadRIA shows one elevation layer at a time"><TerrainIcon fontSize="inherit" color="secondary"/></Tooltip>}
-                        {e.model.getPeriods().length > 1 && <Chip label={e.model.period} variant="outlined" sx={{height: 18, fontSize: 10.5}}/>}
-                    </Stack>} secondary={e.note} slotProps={{secondary: {noWrap: true, sx: {fontSize: 11}}}}/>
+                        {e.model.getPeriods().length > 1 && <Chip label={e.model.period} variant="outlined" sx={{height: 22, fontSize: 12.5}}/>}
+                    </Stack>} secondary={e.note} slotProps={{secondary: {noWrap: true, sx: {fontSize: 12.5}}}}/>
                     <Box sx={{flexShrink: 0}}>
                         <Tooltip title="Fly to it"><IconButton size="small" onClick={(event) => { event.stopPropagation(); void workspace.view.fit(e.model); }}><CenterFocusStrongIcon fontSize="inherit"/></IconButton></Tooltip>
                         <Tooltip title="Remove it and free its memory"><IconButton size="small" onClick={(event) => { event.stopPropagation(); workspace.remove(e.id); }}><DeleteOutlineIcon fontSize="inherit"/></IconButton></Tooltip>

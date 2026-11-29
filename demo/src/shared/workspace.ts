@@ -48,6 +48,8 @@ export class Workspace {
     private version = 0;
     private readonly listeners = new Set<() => void>();
     private next = 1;
+    /** Also told of every request (an application's own log). */
+    onLog: ((r: RiaGeoTiffRequest) => void) | null = null;
 
     constructor(readonly view: MapView) {}
 
@@ -69,6 +71,7 @@ export class Workspace {
     /** Every request of every model, for the request log: URLs are reported unsigned and without secrets. */
     readonly onRequest = (r: RiaGeoTiffRequest): void => {
         this.requestCount++;
+        this.onLog?.(r);
         const m = /bytes=(\d+)-(\d+)/.exec(r.range ?? "");
         if (m) this.bytesAsked += Number(m[2]) - Number(m[1]) + 1;
         this.requests.push(r);
@@ -86,7 +89,13 @@ export class Workspace {
         this.problem = null;
         this.changed();
         try {
-            const model = await GeoTiffTileSetModel.create({resolveReference: referenceWkt, onRequest: this.onRequest, ...options});
+            // A mosaic of many files opens them one by one: say how far it is.
+            const onProgress = ({opened, total}: { opened: number; total: number }) => {
+                if (total < 20 || (opened % 10 !== 0 && opened !== total)) return;
+                this.busy = `Opening ${label}… ${opened.toLocaleString()} of ${total.toLocaleString()} files`;
+                this.changed();
+            };
+            const model = await GeoTiffTileSetModel.create({resolveReference: referenceWkt, onRequest: this.onRequest, onProgress, ...options});
             const entry = this.add(model, label, about);
             void this.view.fit(about.view ?? model);
             return entry;

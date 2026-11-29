@@ -50,7 +50,7 @@ export function InfoPanel({entry}: { entry: Entry }) {
                         <Button startIcon={<ContentCopyIcon/>} onClick={() => void navigator.clipboard.writeText(text)}>Copy</Button>
                     </Stack>
                     <Typography variant="caption" color="text.secondary">The model as plain JSON: its sources, their bands and the style. No secrets. Open it again from the Open tab.</Typography>
-                    <Box component="pre" sx={{m: 0, p: 1, borderRadius: 1, bgcolor: "background.default", fontFamily: mono, fontSize: 10.5, overflow: "auto", maxHeight: 360}}>{text}</Box>
+                    <Box component="pre" sx={{m: 0, p: 1, borderRadius: 1, bgcolor: "background.default", fontFamily: mono, fontSize: 12.5, overflow: "auto", maxHeight: 360}}>{text}</Box>
                 </>
             )}
         </Stack>
