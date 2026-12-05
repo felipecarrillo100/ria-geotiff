@@ -1,6 +1,6 @@
 import type {HttpRequestHeaders, HttpRequestOptions, HttpRequestParameters} from "@luciad/ria/util/HttpRequestOptions.js";
 import {parseWellKnownText} from "@luciad/ria/reference/ReferenceProvider.js";
-import {accessFetch, addParameters, credentialsMode, type RiaGeoTiffRequestListener} from "./http.js";
+import {accessFetch, addParameters, credentialsMode, readText, type RiaGeoTiffRequestListener} from "./http.js";
 
 /**
  * HTTP options shared by every request this library makes (GeoTIFF range requests and `.prj` files). Part of the
@@ -83,7 +83,8 @@ export async function getReferenceFromPrjFile(url: string, options: HttpAccessOp
         const prjUrl = prjUrlOf(url);
         const response = await accessFetch(prepare ? await prepare(prjUrl) : prjUrl, options, {}, fetch, {onRequest, kind: "file", url: prjUrl});
         if (!response.ok) return null;
-        return parseWellKnownText(await response.text()).identifier;
+        // A .prj is a few hundred bytes of text.
+        return parseWellKnownText(await readText(response, 262144, "The .prj file")).identifier;
     } catch {
         return null;
     }

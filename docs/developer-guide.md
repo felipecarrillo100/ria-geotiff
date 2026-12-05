@@ -775,7 +775,8 @@ map.layerTree.addChild(new RasterTileSetLayer(model, {label: "Signed scenes"}));
 ```
 
 A source is signed by the signer its `sign` names, else by the first signer whose `matches(url)` is true; a source
-that names a signer the model was not given is refused. `sign` is called once when a source is opened, and again
+that names a signer the model was not given is refused, and so is one that names a signer whose `matches(url)`
+says no: a name in a manifest cannot send your signer, and its token, to a host it does not sign for. `sign` is called once when a source is opened, and again
 when a read fails: the file is then reopened with the new URL and the read retried once. It is not called for every
 request, so a signed URL must stay valid for a while. There is no default signer: a catalog library may provide the
 ones for the storage it knows (for the Planetary Computer, see [section 13](#13-working-with-stac-catalogs-optional)).
@@ -1106,6 +1107,7 @@ every change); 0.1.0 replaces the 0.0.x API, see [Migrating from 0.0.x](#migrati
 | `StyleError: render.red: unknown band "nir"` | The model has no band of that name | `describeBands()` lists names, aliases and roles; name the bands at creation, or give them roles |
 | The storage returns 403 / 409 for a URL that needs a token | Unsigned or expired URL | Pass the signer in `signers` ([recipe](#signed-urls)); for the Planetary Computer, `DEFAULT_SIGNERS` of stac-finder |
 | `… is to be signed by "x", but signers has …` | A source names a signer the model was not given | Pass that signer in `signers` |
+| `… is to be signed by "x", but that signer does not sign URLs of …` | The source names a signer whose `matches(url)` refuses its URL | Remove `sign` from the source, or make `matches` cover that host if it is yours |
 | `StyleError: … unknown band "b1"` on a file you expected to have `b1` | The file has GDAL band descriptions, which become the band names | `getBandNames()`, or name the bands: `bands: ["red", "green", "blue"]` |
 | An expression fails with `unknown band "nir@2024-07"` | In an expression `-` subtracts | Write the period as `periodId("2024-07")` gives it: `nir@2024_07` |
 | A zoomed-out view of a large file is slow, or shows no data | The file is not a COG: no overviews inside it | `probeCog(url)` says why; convert it (`gdal_translate -of COG`), see [the FAQ](#can-i-open-a-geotiff-that-is-not-a-cog) |

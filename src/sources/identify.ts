@@ -237,7 +237,10 @@ export async function identifySource(source: string | URL | Blob, options: Ident
                 try {
                     const full = await accessFetch(await target(), access, {signal}, fetch, {onRequest: options.onRequest, kind: "source", url});
                     if (!full.ok) return statusFailure(url, full);
-                    const rest = await readUpTo(full, full.body?.getReader(), IDENTIFY_MAX_JSON_BYTES + 1, signal);
+                    const fullReader = full.body?.getReader();
+                    const rest = await readUpTo(full, fullReader, IDENTIFY_MAX_JSON_BYTES + 1, signal);
+                    // Larger than the limit: the rest is not wanted.
+                    if (!rest.done) await fullReader?.cancel().catch(() => undefined);
                     bytes = rest.bytes;
                 } catch (e) {
                     if (signal?.aborted) throw signal.reason;
@@ -245,6 +248,7 @@ export async function identifySource(source: string | URL | Blob, options: Ident
                 }
             } else {
                 const rest = await readUpTo(response, reader, IDENTIFY_MAX_JSON_BYTES + 1 - bytes.length, signal);
+                if (!rest.done) await reader?.cancel().catch(() => undefined);
                 bytes = concat([bytes, rest.bytes]);
             }
             if (bytes.length > IDENTIFY_MAX_JSON_BYTES) {
@@ -322,7 +326,8 @@ const looksLikeJson = (b: Uint8Array) => firstChar(b) === "{" || firstChar(b) ==
 function requestFailure(e: unknown): string {
     if (e instanceof RedirectWithheldError) return e.message;
     if (e instanceof TypeError) return CORS;
-    return `the request failed: ${(e as Error)?.message ?? String(e)}`;
+    // Without the query of any URL in it: a signed URL holds its token there.
+    return `the request failed: ${String((e as Error)?.message ?? e).replace(/(https?:\/\/[^\s?#]+)[?#]\S*/g, "$1")}`;
 }
 
 async function statusFailure(url: string, response: Response): Promise<IdentifiedUnknown> {

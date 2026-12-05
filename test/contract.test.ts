@@ -160,13 +160,20 @@ describe("signers", () => {
         await GeoTiffTileSetModel.create({url, pool: null, signers: [matching]});
         expect(signed()).toEqual(["sig=host"]);
 
-        // Named by id: used even though it does not say the URL is its own; the id is what a manifest writes.
+        // Named by id (what a manifest writes): chosen before a signer that merely matches, when the URL is its own.
         s.requests.length = 0;
-        const named: UrlSigner = {id: "storage", matches: () => false, sign: async (u) => `${u}?sig=named`};
+        const named: UrlSigner = {id: "storage", matches: (u) => u.startsWith(s.url), sign: async (u) => `${u}?sig=named`};
         const model = await GeoTiffTileSetModel.create({sources: [{url, bands: ["red"], sign: "storage"}], pool: null, signers: [matching, named]});
         expect(signed()).toEqual(["sig=named"]);
         expect(toManifest(model).sources![0]).toMatchObject({sign: "storage"});
         expect(JSON.stringify(toManifest(model))).not.toContain("sig=");
+
+        // The name does not widen what a signer signs: a URL it refuses is refused.
+        const elsewhere: UrlSigner = {id: "elsewhere", matches: () => false, sign: async (u) => `${u}?sig=elsewhere`};
+        s.requests.length = 0;
+        await expect(GeoTiffTileSetModel.create({sources: [{url, sign: "elsewhere"}], pool: null, signers: [elsewhere]}))
+            .rejects.toThrow(/is to be signed by "elsewhere", but that signer does not sign URLs of/);
+        expect(s.requests).toHaveLength(0);
 
         await expect(GeoTiffTileSetModel.create({sources: [{url, sign: "nobody"}], pool: null, signers: [matching]}))
             .rejects.toThrow(/is to be signed by "nobody", but signers has only by-host: pass that signer in the signers option/);

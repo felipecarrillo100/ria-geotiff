@@ -5,6 +5,24 @@
 The versions before 1.0.0 are for fine-tuning: the API may still change from one 0.x version to the next, and each
 change is listed here. The published 0.0.x versions are the earlier, different API.
 
+### After the API review: what comes from outside is not trusted (2026-12-06)
+
+From the external review of the library (`docs/api-review.md`). No name, option or manifest field changes.
+
+- **A source that names a signer (`sign: "id"`) is signed only when that signer says the URL is its own**
+  (`matches(url)`); otherwise the model is refused. Before, the name alone was enough, so a manifest could send the
+  application's signer, and its token, to any host. A signer written with `matches: () => false` and used by name
+  must now say which URLs it signs.
+- **An expression tree given ready-made to `compileExpression` is checked against the grammar** like text and
+  arrays are: unknown operators, functions and kinds are refused before anything is generated. Names that every
+  object has (`constructor`, `toString`) are no longer taken for functions or operators.
+- **A value too large to store is no data.** `exp(100)` was painted with the top colour; it is now transparent,
+  as the documentation said.
+- **Messages about redirects no longer show the query of the URL**, where a signed URL holds its token.
+- **Manifests:** numbers must be finite, within bounds, and whole where that is meant; a manifest read from a URL
+  or a file may be 32 MiB at most and a larger answer is cancelled; a `.prj` 256 KiB.
+- A colour longer than 80 characters is not a colour (a very long one could stall the page).
+
 ### Mosaics that hold together (2026-11-29)
 
 Found by flying over complete grids of 225 to 4,096 terrain tiles (`spikes/terrain-grid-15x15/`).

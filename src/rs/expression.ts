@@ -199,6 +199,47 @@ const BINARY_PRECEDENCE: Record<string, number> = {
     "||": 1, "&&": 2, "==": 3, "!=": 3, "<": 4, "<=": 4, ">": 4, ">=": 4, "+": 5, "-": 5, "*": 6, "/": 6, "^": 8,
 };
 
+// Own entries only: `constructor` and `toString` are in every object, and are neither a function nor an operator.
+const own = (table: object, key: unknown): boolean => typeof key === "string" && Object.prototype.hasOwnProperty.call(table, key);
+const isFunctionName = (name: unknown): name is FunctionName => own(FUNCTIONS, name);
+const isBinaryOperator = (op: unknown): op is BinaryOp => own(BINARY_PRECEDENCE, op);
+
+/**
+ * Checks a syntax tree that did not come from the parser: every operator and function is one of the grammar's, every
+ * number is a number, every call has the arguments its function takes. The parser and the JSON-array form build
+ * only such trees; a tree made by hand (or read from somewhere) is checked here before it is evaluated or compiled,
+ * so nothing but the grammar ever reaches the generated code.
+ */
+function checkNode(node: ExpressionNode, depth = 0): void {
+    const bad = (what: string) => new ExpressionError(`Not an expression tree: ${what}`);
+    if (depth > 200) throw bad("nested too deep");
+    if (!node || typeof node !== "object") throw bad("a node must be an object");
+    switch (node.kind) {
+        case "number":
+            if (typeof node.value !== "number") throw bad("a number node needs a numeric value");
+            return;
+        case "band":
+            if (typeof node.name !== "string" || !node.name) throw bad("a band node needs a name");
+            return;
+        case "unary":
+            if (node.op !== "-" && node.op !== "!") throw bad(`unknown unary operator ${JSON.stringify(node.op)}`);
+            return checkNode(node.arg, depth + 1);
+        case "binary":
+            if (!isBinaryOperator(node.op)) throw bad(`unknown operator ${JSON.stringify(node.op)}`);
+            checkNode(node.left, depth + 1);
+            return checkNode(node.right, depth + 1);
+        case "call": {
+            if (!isFunctionName(node.fn)) throw bad(`unknown function ${JSON.stringify(node.fn)}`);
+            if (!Array.isArray(node.args)) throw bad(`${node.fn}() needs a list of arguments`);
+            checkCall(node.fn, node.args);
+            for (const arg of node.args) checkNode(arg, depth + 1);
+            return;
+        }
+        default:
+            throw bad(`unknown kind ${JSON.stringify((node as { kind?: unknown }).kind)}`);
+    }
+}
+
 /**
  * Parses a string expression into a syntax tree.
  *
@@ -279,7 +320,7 @@ export function parseExpression(src: string): ExpressionNode {
                 if (peek().type === "(" && !t.value.includes("@")) {
                     next();
                     const fn = t.value.toLowerCase();
-                    if (!(fn in FUNCTIONS)) throw new ExpressionError(`Unknown function "${t.value}"`, t.pos);
+                    if (!isFunctionName(fn)) throw new ExpressionError(`Unknown function "${t.value}"`, t.pos);
                     const args: ExpressionNode[] = [];
                     if (peek().type !== ")") {
                         do args.push(expr(0)); while (peek().type === "," && next());
@@ -366,12 +407,12 @@ export function fromExpressionArray(expr: ExpressionArray): ExpressionNode {
     const args = rest.map(fromExpressionArray);
     if (op === "-" && args.length === 1) return {kind: "unary", op: "-", arg: args[0]};
     if (op === "!" && args.length === 1) return {kind: "unary", op: "!", arg: args[0]};
-    if (op in BINARY_PRECEDENCE) {
+    if (isBinaryOperator(op)) {
         if (args.length < 2) throw new ExpressionError(`"${op}" needs at least 2 operands`);
         return args.slice(1).reduce<ExpressionNode>((l, r) => ({kind: "binary", op: op as BinaryOp, left: l, right: r}), args[0]);
     }
     const fn = op.toLowerCase();
-    if (!(fn in FUNCTIONS)) throw new ExpressionError(`Unknown operator or function "${op}"`);
+    if (!isFunctionName(fn)) throw new ExpressionError(`Unknown operator or function "${op}"`);
     return checkCall(fn as FunctionName, args);
 }
 
@@ -556,6 +597,8 @@ export function compileExpression(
     const node = typeof expression === "object" && !Array.isArray(expression) && "kind" in expression
         ? expression
         : toExpressionNode(expression as string | ExpressionArray);
+    // A ready tree did not pass the parser: it is held to the same grammar before anything is made of it.
+    checkNode(node);
     const allowed = new Set(bandNames);
     const used = [...expressionBands(node)];
     for (const name of used) {
@@ -565,7 +608,7 @@ export function compileExpression(
 
     const ids = new Map(used.map((name, i) => [name, `v${i}`]));
     const loads = used.map((name, i) => `const v${i} = bands[${JSON.stringify(name)}];`).join("\n");
-    const body = `${loads}\nfor (let i = 0; i < n; i++) { const r = ${jsOf(node, ids)}; out[i] = (r === r && r !== Infinity && r !== -Infinity) ? r : NaN; }`;
+    const body = `${loads}\nfor (let i = 0; i < n; i++) { const r = Math.fround(${jsOf(node, ids)}); out[i] = (r === r && r !== Infinity && r !== -Infinity) ? r : NaN; }`;
     try {
         return new Function("bands", "n", "out", body) as CompiledExpression;
     } catch {
@@ -578,7 +621,8 @@ function vectorised(node: ExpressionNode): CompiledExpression {
     return (bands, n, out) => {
         const result = evalVec(node, bands, n);
         for (let i = 0; i < n; i++) {
-            const r = result[i];
+            // As stored (32-bit): a value too large for the output is infinite there, and is no data.
+            const r = Math.fround(result[i]);
             out[i] = r === r && r !== Infinity && r !== -Infinity ? r : NaN;
         }
     };

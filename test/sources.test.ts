@@ -155,7 +155,7 @@ describe("manifests", () => {
         };
         vi.stubGlobal("fetch", globalThis.fetch);
         // A manifest names a signer by its id: the application passes the signers when it opens the manifest.
-        const signers = [{id: "planetary-computer", matches: () => false, sign: async (url: string) => url}];
+        const signers = [{id: "planetary-computer", matches: (url: string) => url.startsWith(server.url) && url.includes("s2-nir"), sign: async (url: string) => url}];
         await expect(GeoTiffTileSetModel.create({manifest, base: `${server.url}/x.json`, pool: null}))
             .rejects.toThrow(/is to be signed by "planetary-computer", but signers has none with an id: pass that signer in the signers option/);
         const model = await GeoTiffTileSetModel.create({manifest, base: `${server.url}/x.json`, pool: null, signers});

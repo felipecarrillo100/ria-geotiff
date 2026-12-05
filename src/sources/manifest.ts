@@ -11,7 +11,7 @@ import {RasterDataType} from "@luciad/ria/model/tileset/RasterDataType.js";
 import type {GeoTiffSource, CreateModelOptions, ElevationOptions, GeoTiffTileSetModel, ResolvedSource} from "../GeoTiffTileSetModel.js";
 import {modelInputs, modelSources} from "../GeoTiffTileSetModel.js";
 import type {HttpAccessOptions} from "../fileutils.js";
-import {accessFetch, discoveredInputs, originOf, type AccessHook, type RiaGeoTiffRequest, type RiaGeoTiffRequestListener} from "../http.js";
+import {accessFetch, discoveredInputs, originOf, readText, withoutQuery, type AccessHook, type RiaGeoTiffRequest, type RiaGeoTiffRequestListener} from "../http.js";
 import {RiaGeoTiffError, type RiaGeoTiffProblem} from "../errors.js";
 import {resolveReference} from "../shared.js";
 import type {BandStyle} from "../rs/style.js";
@@ -38,6 +38,13 @@ export interface ManifestSource extends Omit<GeoTiffSource, "url" | "file" | "si
 
 /** Model options that a manifest may set (the JSON ones of {@link CreateModelOptions}). */
 // Headers and parameters (secrets) are never part of a manifest: they are passed when opening it.
+/** The numeric options of a manifest: name, whether whole, and the most a manifest may ask for. */
+const MANIFEST_NUMBERS: [key: "tileSize" | "cacheSize" | "byteCacheSize" | "statisticsSize" | "decodedBlocks", whole: boolean, max: number][] = [
+    ["tileSize", true, 4096], ["cacheSize", false, 65536], ["byteCacheSize", false, 65536], ["statisticsSize", true, 8192], ["decodedBlocks", true, 65536],
+];
+/** The largest manifest read from a URL or a file, in bytes. */
+const MAX_MANIFEST_BYTES = 32 * 1024 * 1024;
+
 const MODEL_OPTIONS = ["tileSize", "cacheSize", "byteCacheSize", "statisticsSize", "decodedBlocks", "credentials", "elevation", "period"] as const;
 
 /**
@@ -152,8 +159,13 @@ export function validateManifest(value: unknown): RiaGeoTiffProblem[] {
     if (value.style !== undefined && !isObject(value.style)) add("style", "must be a style object");
     if (value.styles !== undefined && !isObject(value.styles)) add("styles", "must map names to styles");
     if (value.reference !== undefined && (typeof value.reference !== "string" || !value.reference.trim())) add("reference", 'must be a reference identifier such as "EPSG:32633"');
-    for (const k of ["tileSize", "cacheSize", "byteCacheSize", "statisticsSize", "decodedBlocks"] as const) {
-        if (value[k] !== undefined && (typeof value[k] !== "number" || !((value[k] as number) > 0))) add(k, "must be a positive number");
+    // A manifest may come from anywhere: its numbers are held to what a model can reasonably be asked for.
+    for (const [k, whole, max] of MANIFEST_NUMBERS) {
+        const v = value[k];
+        if (v === undefined) continue;
+        if (typeof v !== "number" || !Number.isFinite(v) || !(v > 0) || v > max || (whole && !Number.isInteger(v))) {
+            add(k, `must be a positive ${whole ? "whole " : ""}number of at most ${max.toLocaleString("en-US")}`);
+        }
     }
     return problems;
 }
@@ -222,11 +234,12 @@ export async function readManifest(source: string | URL | Blob | StackManifest, 
         base = new URL(String(source), typeof location !== "undefined" ? location.href : undefined).toString();
         const response = await accessFetch(base, options.access ? options.access(new URL(base), "manifest") : options, {}, fetch,
             {onRequest: options.onRequest, kind: "manifest"});
-        if (!response.ok) throw new Error(`Cannot fetch manifest ${String(source)}: HTTP ${response.status}`);
-        value = await response.json();
+        if (!response.ok) throw new Error(`Cannot fetch manifest ${withoutQuery(String(source))}: HTTP ${response.status}`);
+        value = JSON.parse(await readText(response, MAX_MANIFEST_BYTES, "The manifest"));
     } else if (typeof source === "string") {
         value = JSON.parse(source);
     } else if (typeof Blob !== "undefined" && source instanceof Blob) {
+        if (source.size > MAX_MANIFEST_BYTES) throw new RangeError(`The manifest is larger than ${MAX_MANIFEST_BYTES / 1048576} MiB`);
         value = JSON.parse(await source.text());
     } else {
         value = source;

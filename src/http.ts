@@ -67,6 +67,63 @@ export function originOf(url: string | URL): string | null {
     }
 }
 
+/**
+ * A URL as it may be shown in a message: without its query and fragment, which is where a signed URL holds its token.
+ *
+ * @internal
+ */
+export function withoutQuery(url: string | URL): string {
+    const text = String(url);
+    const cut = text.search(/[?#]/);
+    return cut < 0 ? text : text.slice(0, cut);
+}
+
+/** The host of a URL, for messages; the text itself when it is not a URL. @internal */
+export function hostOf(url: string | URL): string {
+    try {
+        return new URL(String(url)).host;
+    } catch {
+        return withoutQuery(url);
+    }
+}
+
+/**
+ * The text of a response, read no further than `max` bytes: a larger body is cancelled and refused, so that a URL
+ * that answers with something huge (or endless) costs neither the memory nor the wait.
+ *
+ * @internal
+ */
+export async function readText(response: Response, max: number, what: string): Promise<string> {
+    const tooLarge = () => new RangeError(`${what} is larger than ${max >= 1048576 ? `${max / 1048576} MiB` : `${Math.round(max / 1024)} KiB`}`);
+    const declared = Number(response.headers.get("Content-Length"));
+    const reader = response.body?.getReader();
+    if (declared > max) {
+        await reader?.cancel().catch(() => undefined);
+        throw tooLarge();
+    }
+    if (!reader) {
+        const text = await response.text();
+        if (text.length > max) throw tooLarge();
+        return text;
+    }
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    for (;;) {
+        const {done, value} = await reader.read();
+        if (done) break;
+        total += value.length;
+        if (total > max) {
+            await reader.cancel().catch(() => undefined);
+            throw tooLarge();
+        }
+        chunks.push(value);
+    }
+    const all = new Uint8Array(total);
+    let at = 0;
+    for (const c of chunks) { all.set(c, at); at += c.length; }
+    return new TextDecoder().decode(all);
+}
+
 const isEmpty = (o: object | null | undefined) => !o || Object.keys(o).length === 0;
 
 /**
@@ -84,7 +141,7 @@ export class RedirectWithheldError extends Error {
      * @param url The URL that redirected (without added parameters).
      */
     constructor(readonly host: string, url: string) {
-        super(`${url} redirects to ${host}: the request's credentials, headers and parameters were withheld from that host`);
+        super(`${withoutQuery(url)} redirects to ${host}: the request's credentials, headers and parameters were withheld from that host`);
         this.name = "RedirectWithheldError";
     }
 }
@@ -180,7 +237,7 @@ async function accessFetchOnce(url: string, access: HttpRequestOptions | null, i
         // Same origin: follow, without parameters the server added (they are added again from the options).
         current = next.toString();
     }
-    throw new Error(`Too many redirects from ${url}`);
+    throw new Error(`Too many redirects from ${withoutQuery(url)}`);
 }
 
 class AccessResponse extends BaseResponse {

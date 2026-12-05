@@ -18,7 +18,7 @@ import {
 } from "./elevation.js";
 import {GeoTiffModelError, GeoTiffReadError, type GeoTiffReadErrorListener, type GeoTiffReadRecovery} from "./errors.js";
 import {getReferenceFromPrjFile, type HttpAccessOptions} from "./fileutils.js";
-import {discoveredInputs, originOf, type AccessHook, type Observe, type RiaGeoTiffRequest, type RiaGeoTiffRequestListener} from "./http.js";
+import {discoveredInputs, hostOf, originOf, withoutQuery, type AccessHook, type Observe, type RiaGeoTiffRequest, type RiaGeoTiffRequestListener} from "./http.js";
 import type {HttpRequestHeaders, HttpRequestOptions, HttpRequestParameters} from "@luciad/ria/util/HttpRequestOptions.js";
 import {areaExtent, columnOf, gridOfMainImage, gridOfOverview, rowOf, type RasterGrid} from "./geometry.js";
 import {PixelMeaningEnum} from "./interfaces.js";
@@ -2782,6 +2782,12 @@ async function openInput(input: GeoTiffSource, options: CreateModelOptions, bloc
             if (named !== undefined && !signer) {
                 const known = (options.signers ?? []).map((s) => s.id).filter(Boolean);
                 throw new RangeError(`The source ${url} is to be signed by "${named}", but signers has ${known.length ? `only ${known.join(", ")}` : "none with an id"}: pass that signer in the signers option`);
+            }
+            // A name alone is not enough: a list of sources (a manifest) may come from elsewhere, and must not be able
+            // to send the application's signer, and its token, to a host the signer does not know.
+            if (named !== undefined && signer && !signer.matches(url)) {
+                throw new RangeError(`The source ${withoutQuery(url)} is to be signed by "${named}", but that signer does not sign URLs of ${hostOf(url)}: `
+                    + "its matches(url) says no. Remove sign from the source, or pass a signer for that host");
             }
             if (signer) sign = Object.assign((u: string) => signer.sign(u), {signer});
         }

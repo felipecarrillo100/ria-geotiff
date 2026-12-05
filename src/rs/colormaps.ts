@@ -170,6 +170,8 @@ const unit = (v: number) => Math.max(0, Math.min(1, v));
  */
 export function parseColor(value: unknown): Rgba | undefined {
     if (typeof value !== "string") return undefined;
+    // No colour is longer than this; and a very long string is not given to the pattern below.
+    if (value.length > 80) return undefined;
     const text = value.trim().toLowerCase();
     const hex = /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/.exec(text);
     if (hex) {

@@ -12,7 +12,11 @@
  * const signer: UrlSigner = {
  *     id: "my-storage",
  *     matches: (url) => new URL(url).hostname.endsWith(".my-storage.example"),
- *     sign: async (url) => `${url}?token=${await currentToken()}`,   // currentToken: the application's
+ *     sign: async (url) => {
+ *         const signed = new URL(url);                               // the URL may already have a query
+ *         signed.searchParams.set("token", await currentToken());    // currentToken: the application's
+ *         return signed.toString();
+ *     },
  * };
  * const model = await GeoTiffTileSetModel.create({url, signers: [signer]});
  * ```
@@ -22,11 +26,14 @@
 export interface UrlSigner {
     /**
      * A name for the signer. A source may ask for it by this name (`sign: "my-storage"`), which is how a manifest or
-     * a list of sources written as JSON says that a URL needs signing.
+     * a list of sources written as JSON says that a URL needs signing. The name does not widen what the signer
+     * signs: a source that names it with a URL its {@link UrlSigner.matches} refuses is rejected, so a list of
+     * sources from elsewhere cannot send the signer, and its token, to another host.
      */
     id?: string;
     /**
-     * Whether this signer handles a URL that names no signer itself.
+     * Whether this signer signs a URL: asked for a source that names no signer, and to confirm a source that names
+     * this one. Test the host, not a substring: `new URL(url).hostname.endsWith(".my-storage.example")`.
      *
      * @param url The URL of a source.
      * @returns True when {@link UrlSigner.sign} should be used for it.
