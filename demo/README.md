@@ -21,7 +21,7 @@ No catalog is involved: data comes from URLs, files and manifests.
   `identifySource` says what it is with one range request (and whether a GeoTIFF is cloud optimized), then
   `GeoTiffTileSetModel.create({url})`, `{file}` or `{manifest}`. Several URLs, one per line, become
   `create({sources})`: a mosaic, or one band per file when you give a name for each. **As terrain** opens the data
-  with `dataType: RasterDataType.ELEVATION`.
+  with `terrain: true`.
 - **Gallery**: manifests in [`public/scenes`](public/scenes), each a list of sources with their bands and a style.
   Sentinel-2 with thirteen bands in separate files (three are opened, the rest are `lazy`), a 4-band aerial image,
   a terrain mosaic of two tiles in a reference LuciadRIA does not ship, two dates as a time series, and two

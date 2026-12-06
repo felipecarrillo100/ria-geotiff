@@ -729,7 +729,19 @@ nir@2026 - nir@2018
 | Functions | `abs sqrt log log10 exp floor ceil round sin cos tan atan atan2 pow min max clamp where mean isnan` |
 | JSON form | `["/", ["-", "nir", "red"], ["+", "nir", "red"]]`; `["band", 4]` is `b4` |
 
-Results that are not finite are no data. Comparisons and `&&`, `||`, `!` give 1 or 0. Band names are case
+Results that are not finite are no data. Comparisons and `&&`, `||`, `!` give 1 or 0.
+
+**A comparison is never no data.** A comparison with NaN gives 0 (`!=` gives 1), and `where` treats NaN as false.
+So a threshold such as `where(ndvi > 0.5, 1, 0)` gives a real 0 where the bands have no data: the area outside the
+footprint is painted in the colour of 0, while the plain index leaves it transparent. To keep no data, test it
+first and return a value that is NaN there:
+
+```text
+where(isnan(nir + red), nir + red, where((nir - red) / (nir + red) > 0.5, 1, 0))
+```
+
+`nir + red` is NaN wherever either band has no data, so the result is no data there, and 1 or 0 elsewhere. The same
+rule lets an expression fill gaps on purpose, as in `where(isnan(lidar), national, lidar)` for terrain. Band names are case
 sensitive. Invalid expressions throw `ExpressionError`, synchronously, from `parseExpression` and
 `compileExpression` (both in `ria-geotiff/toolkit`); its `position` is the 0-based index of the offending character (the message says
 `at character N`, 1-based). Inside a style the same problem is a `StyleError` with the style path.
@@ -1194,10 +1206,21 @@ reported unsigned, before `rewriteUrl` and without the added `requestParameters`
 ```ts
 const layer = ...;   // a RasterTileSetLayer of a GeoTiffTileSetModel, on the map
 map.layerTree.removeChild(layer);
-(layer.model as GeoTiffTileSetModel).dispose();   // drops its caches; data shared with twins goes with the last twin
+(layer.model as GeoTiffTileSetModel).dispose();   // optional: frees its caches now, instead of at garbage collection
 ```
 
-A disposed model delivers no more tiles. `model.isTerrain` tells a terrain model (no style; one elevation layer is
+`removeChild` is enough when nothing else refers to the model: the garbage collector then frees the model and its
+caches, and no timer or worker keeps it alive (measured in Chrome with a 2.6 GB COG: the same memory after removal,
+with or without `dispose()`). Call `dispose()` when:
+
+- **the application keeps a reference to the model** after the layer is gone (an undo stack, a list of opened
+  files, a state store): its caches (up to `cache.tiles`, 256 MiB, and `cache.blockBytes`, 128 MiB) stay until that
+  reference goes;
+- **it wants the memory back at once**, before the next garbage collection (opening another large file next);
+- **it has twins** (`toTerrain`, `toImagery`, `withStyle`, `withPeriod`): they share their caches, which are freed
+  when the last twin is disposed, or when no twin is referenced any more.
+
+A disposed model delivers no more tiles, so dispose a model only after its layer is removed. `model.isTerrain` tells a terrain model (no style; one elevation layer is
 shown at a time) from imagery without importing a LuciadRIA enum.
 
 ### Migrating from 0.0.x
@@ -1622,7 +1645,14 @@ required checks are: a TIFF or BigTIFF (`tiff`), tiles rather than strips (`tile
 data so the header is read in one go (`headerFirst`), and overviews when the image is larger than one tile
 (`overviews`). `gdalLayout` reports GDAL's layout note but is never required. The file name is not a criterion: URLs
 often have no extension, signed URLs end in a query, and names can be wrong. `reasons` has one sentence per failed
-check, for display. `infoFromURL(...).isCog` and `getModelInfo().isCog` use the same checks. To convert a file:
+check, for display. `infoFromURL(...).isCog` and `getModelInfo().isCog` use the same checks.
+
+The probe reads the header only, and not all of it when the directories are spread through the file (each one
+after its image data, as some writers place them): it then stops after its second read. `headerFirst` is false
+(right: such a file needs several reads to open), and `overviews` is false with the reason "no overviews", **even
+when the file has overviews further on**: the probe did not reach them. `tileMatrix` of `infoFromURL` /
+`infoFromFile` lists every image the file has, overviews included, and `view` is judged from them: rely on those
+for whether a file can be shown. To convert a file:
 
 ```bash
 gdal_translate -of COG in.tif out.tif
