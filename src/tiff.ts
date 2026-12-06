@@ -44,6 +44,25 @@ export function photometricOf(image: GeoTIFFImage): number | undefined {
     return tag<number>(image, "PhotometricInterpretation");
 }
 
+/**
+ * The names an image's own tags give its samples, when it is a colour image: `red`, `green`, `blue` for RGB
+ * (PhotometricInterpretation 2), then `alpha` for an extra sample the file declares as alpha (ExtraSamples 1 or 2).
+ * Null for anything else, and for extra samples the file does not explain (a fourth band of unknown meaning).
+ */
+export function colourSampleNames(image: GeoTIFFImage, count: number): string[] | null {
+    if (photometricOf(image) !== 2 || count < 3) return null;
+    const extra = tag<ArrayLike<number> | number>(image, "ExtraSamples");
+    const kinds = extra === undefined ? [] : typeof extra === "number" ? [extra] : Array.from(extra);
+    const names = ["red", "green", "blue"];
+    for (let i = 3; i < count; i++) {
+        const kind = kinds[i - 3];
+        // Only one alpha, and only when the file says so.
+        if ((kind === 1 || kind === 2) && !names.includes("alpha")) names.push("alpha");
+        else return null;
+    }
+    return names;
+}
+
 /** Palette (`ColorMap` tag) of palette images: 3 * 2^bits entries, all reds, then greens, then blues. */
 export function colorMapOf(image: GeoTIFFImage): ArrayLike<number> | null {
     return photometricOf(image) === 3 ? (tag<ArrayLike<number>>(image, "ColorMap") ?? null) : null;

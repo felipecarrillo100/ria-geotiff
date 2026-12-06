@@ -1,9 +1,9 @@
 // What a source may say about how and when it is opened: lazily by band or by area, as whom, signed by whom, and
 // with statistics known beforehand. The fields a catalog library fills in; none of them needs a catalog.
 import {afterEach, describe, expect, it} from "vitest";
-import {RasterDataType} from "@luciad/ria/model/tileset/RasterDataType.js";
 import {addReference, parseWellKnownText} from "@luciad/ria/reference/ReferenceProvider.js";
-import {ColorMapError, ExpressionError, GeoTiffModelError, GeoTiffTileSetModel, ManifestError, RiaGeoTiffError, StyleError, compileExpression, statisticsFromSummary, toManifest, validateManifest, type GeoTiffSource, type UrlSigner} from "../src/index.js";
+import {ColorMapError, ExpressionError, GeoTiffModelError, GeoTiffTileSetModel, ManifestError, RiaGeoTiffError, StyleError, toManifest, validateManifest, type GeoTiffSource, type UrlSigner} from "../src/index.js";
+import {compileExpression, statisticsFromSummary} from "../src/toolkit.js";
 import {startRangeServer, tileData, tileHeights, type RecordedRequest} from "./helpers.js";
 
 addReference(parseWellKnownText(`PROJCS["WGS 84 / UTM zone 33N",GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563]],
@@ -29,10 +29,10 @@ const grey = (band: string) => ({render: {type: "pseudocolor" as const, band, st
 describe("lazy sources: opened when a style first reads their bands", () => {
     it("does not request a lazy file until a style, a twin or getValuesAt needs one of its bands", async () => {
         const s = await serve();
-        const model = await GeoTiffTileSetModel.create({pool: null, style: grey("red"), sources: [
+        const model = await GeoTiffTileSetModel.create({ style: grey("red"), sources: [
             {url: `${s.url}/s2-red-10m.tif`, bands: [{name: "red", role: "red"}]},
             {url: `${s.url}/s2-nir-10m.tif`, bands: [{name: "nir", title: "Near infrared", dataType: "uint16"}], lazy: true},
-        ]});
+        ]}, {pool: null});
         expect(files(s)).toEqual(["/s2-red-10m.tif"]);
         // Its bands are known all the same: a style may name them, a band table lists them.
         expect(model.getBandNames()).toEqual(["red", "nir"]);
@@ -46,8 +46,8 @@ describe("lazy sources: opened when a style first reads their bands", () => {
 
     it("opens it once for a model and its twins", async () => {
         const s = await serve();
-        const model = await GeoTiffTileSetModel.create({pool: null, style: grey("red"), sources: [
-            {url: `${s.url}/s2-red-10m.tif`, bands: ["red"]}, {url: `${s.url}/s2-nir-10m.tif`, bands: ["nir"], lazy: true}]});
+        const model = await GeoTiffTileSetModel.create({ style: grey("red"), sources: [
+            {url: `${s.url}/s2-red-10m.tif`, bands: ["red"]}, {url: `${s.url}/s2-nir-10m.tif`, bands: ["nir"], lazy: true}]}, {pool: null});
         const [a, b] = await Promise.all([model.withStyle(ndvi), model.withStyle(grey("nir"))]);
         const headers = s.requests.filter((r) => r.url.startsWith("/s2-nir-10m.tif") && /bytes=0-/.test(String(r.headers.range ?? "")));
         expect(headers).toHaveLength(1);
@@ -57,27 +57,27 @@ describe("lazy sources: opened when a style first reads their bands", () => {
     it("refuses lazy sources that cannot work, saying why", async () => {
         const s = await serve();
         const red = {url: `${s.url}/s2-red-10m.tif`, bands: ["red"]}, nir = {url: `${s.url}/s2-nir-10m.tif`, bands: ["nir"]};
-        const fail = (sources: GeoTiffSource[]) => GeoTiffTileSetModel.create({pool: null, sources});
+        const fail = (sources: GeoTiffSource[]) => GeoTiffTileSetModel.create({ sources}, {pool: null});
         await expect(fail([red, {url: nir.url, lazy: true}])).rejects.toThrow(/sources\[1\] is lazy and has no bands: name its bands/);
         await expect(fail([{...red, lazy: true}, {...nir, lazy: true}])).rejects.toThrow(/Every source is lazy: at least one must be opened when the model is created/);
         await expect(fail([red, {...nir, lazy: "yes" as never}])).rejects.toThrow(/sources\[1\]\.lazy must be true or false/);
         // Opening by area is gone: its two fields are refused, with what to do instead.
         await expect(fail([red, {...nir, lazy: true, extent: [0, 0, 1, 1]} as never])).rejects.toThrow(/sources\[1\]\.extent is no longer an option: files are no longer opened by area/);
         await expect(fail([red, {...nir, resolution: 10} as never])).rejects.toThrow(/sources\[1\]\.resolution is no longer an option.*remove lazy from the tiles of a mosaic/);
-        await expect(fail([red, {...nir, access: "all" as never}])).rejects.toThrow(/sources\[1\]\.access must be "none" or a function/);
+        await expect(fail([red, {...nir, access: "all" as never}])).rejects.toThrow(/sources\[1\]\.access must be "none"; got "all"/);
     });
 
     it("writes sources that are not open yet to a manifest, in their order, and opens them from it", async () => {
         const s = await serve();
-        const model = await GeoTiffTileSetModel.create({pool: null, style: grey("red"), sources: [
+        const model = await GeoTiffTileSetModel.create({ style: grey("red"), sources: [
             {url: `${s.url}/s2-nir-10m.tif`, bands: [{name: "nir", role: "nir"}], lazy: true},
             {url: `${s.url}/s2-red-10m.tif`, bands: ["red"]},
-        ]});
+        ]}, {pool: null});
         const manifest = toManifest(model);
         expect(validateManifest(manifest)).toEqual([]);
         expect(manifest.sources!.map((x) => [x.url.split("/").pop(), x.lazy ?? false])).toEqual([["s2-nir-10m.tif", true], ["s2-red-10m.tif", false]]);
         expect(manifest.sources![0].bands).toEqual([{name: "nir", role: "nir"}]);
-        const again = await GeoTiffTileSetModel.create({manifest, pool: null});
+        const again = await GeoTiffTileSetModel.create({manifest}, {pool: null});
         expect(again.getBandNames()).toEqual(["nir", "red"]);
         expect(again.getBands().map((b) => b.name)).toEqual(["red"]);
         await again.setStyle(ndvi);
@@ -88,10 +88,10 @@ describe("lazy sources: opened when a style first reads their bands", () => {
 describe("the tiles of a mosaic are opened when the model is created", () => {
     it("covers both halves of a DEM at once, and reads either without opening anything more", async () => {
         const s = await serve();
-        const whole = await GeoTiffTileSetModel.create({url: `${s.url}/elevation-3857-float32.tif`, bands: ["height"], dataType: RasterDataType.ELEVATION, pool: null});
+        const whole = await GeoTiffTileSetModel.create({url: `${s.url}/elevation-3857-float32.tif`, bands: ["height"], terrain: true}, {pool: null});
         s.requests.length = 0;
-        const mosaic = await GeoTiffTileSetModel.create({dataType: RasterDataType.ELEVATION, pool: null, sources: [
-            {url: `${s.url}/elevation-3857-float32-west.tif`, bands: ["height"]}, {url: `${s.url}/elevation-3857-float32-east.tif`, bands: ["height"]}]});
+        const mosaic = await GeoTiffTileSetModel.create({ sources: [
+            {url: `${s.url}/elevation-3857-float32-west.tif`, bands: ["height"]}, {url: `${s.url}/elevation-3857-float32-east.tif`, bands: ["height"]}], terrain: true}, {pool: null});
         expect(files(s)).toEqual(["/elevation-3857-float32-east.tif", "/elevation-3857-float32-west.tif"]);
         expect(mosaic.getDataExtent()).toEqual(whole.getDataExtent());
         expect(mosaic.levelCount).toBe(whole.levelCount);
@@ -117,10 +117,10 @@ describe("access: who a source's requests are sent as", () => {
 
     it('sends nothing of the model\'s to a source that says access: "none", not even its own options', async () => {
         const s = await serve();
-        const model = await GeoTiffTileSetModel.create({pool: null, requestHeaders: headers, requestParameters: {token: TOKEN}, style: ndvi, sources: [
+        const model = await GeoTiffTileSetModel.create({ style: ndvi, sources: [
             {url: `${s.url}/s2-red-10m.tif`, bands: ["red"]},
             {url: `${s.url}/s2-nir-10m.tif`, bands: ["nir"], access: "none", requestHeaders: {Authorization: "Bearer other"}},
-        ]});
+        ]}, {pool: null, requestHeaders: headers, requestParameters: {token: TOKEN}});
         await tileData(model, {level: 0, x: 0, y: 0});
         const red = s.requests.filter((r) => r.url.startsWith("/s2-red")), nir = s.requests.filter((r) => r.url.startsWith("/s2-nir"));
         expect(red.length > 0 && red.every(carries)).toBe(true);
@@ -135,9 +135,9 @@ describe("access: who a source's requests are sent as", () => {
         const s = await serve();
         let token = "storage-1";
         const asked: string[] = [];
-        const model = await GeoTiffTileSetModel.create({pool: null, requestHeaders: headers, style: grey("nir"), sources: [
-            {url: `${s.url}/s2-nir-10m.tif`, bands: ["nir"], access: (url, kind) => { asked.push(`${kind} ${url.pathname}`); return {requestHeaders: {Authorization: `Bearer ${token}`}}; }},
-        ]});
+        const model = await GeoTiffTileSetModel.create({style: grey("nir"), sources: [{url: `${s.url}/s2-nir-10m.tif`, bands: ["nir"]}]},
+            {pool: null, requestHeaders: headers,
+                access: (url, kind) => { asked.push(`${kind} ${url.pathname}`); return {requestHeaders: {Authorization: `Bearer ${token}`}}; }});
         // The hook's options go with the request, the model's do not; the hook is asked for every request.
         expect(s.requests.length > 0 && s.requests.every((r) => r.headers.authorization === "Bearer storage-1")).toBe(true);
         expect(asked[0]).toBe("file /s2-nir-10m.tif");
@@ -152,18 +152,18 @@ describe("signers", () => {
         const s = await serve();
         const url = `${s.url}/s2-red-10m.tif`;
         const signed = (): string[] => [...new Set(s.requests.map((r) => r.url.split("?")[1] ?? ""))];
-        await GeoTiffTileSetModel.create({url, pool: null});
+        await GeoTiffTileSetModel.create({url}, {pool: null});
         expect(signed()).toEqual([""]);
 
         s.requests.length = 0;
         const matching: UrlSigner = {id: "by-host", matches: (u) => u.includes("s2-red"), sign: async (u) => `${u}?sig=host`};
-        await GeoTiffTileSetModel.create({url, pool: null, signers: [matching]});
+        await GeoTiffTileSetModel.create({url}, {pool: null, signers: [matching]});
         expect(signed()).toEqual(["sig=host"]);
 
         // Named by id (what a manifest writes): chosen before a signer that merely matches, when the URL is its own.
         s.requests.length = 0;
         const named: UrlSigner = {id: "storage", matches: (u) => u.startsWith(s.url), sign: async (u) => `${u}?sig=named`};
-        const model = await GeoTiffTileSetModel.create({sources: [{url, bands: ["red"], sign: "storage"}], pool: null, signers: [matching, named]});
+        const model = await GeoTiffTileSetModel.create({sources: [{url, bands: ["red"], sign: "storage"}]}, {pool: null, signers: [matching, named]});
         expect(signed()).toEqual(["sig=named"]);
         expect(toManifest(model).sources![0]).toMatchObject({sign: "storage"});
         expect(JSON.stringify(toManifest(model))).not.toContain("sig=");
@@ -171,11 +171,11 @@ describe("signers", () => {
         // The name does not widen what a signer signs: a URL it refuses is refused.
         const elsewhere: UrlSigner = {id: "elsewhere", matches: () => false, sign: async (u) => `${u}?sig=elsewhere`};
         s.requests.length = 0;
-        await expect(GeoTiffTileSetModel.create({sources: [{url, sign: "elsewhere"}], pool: null, signers: [elsewhere]}))
+        await expect(GeoTiffTileSetModel.create({sources: [{url, sign: "elsewhere"}]}, {pool: null, signers: [elsewhere]}))
             .rejects.toThrow(/is to be signed by "elsewhere", but that signer does not sign URLs of/);
         expect(s.requests).toHaveLength(0);
 
-        await expect(GeoTiffTileSetModel.create({sources: [{url, sign: "nobody"}], pool: null, signers: [matching]}))
+        await expect(GeoTiffTileSetModel.create({sources: [{url, sign: "nobody"}]}, {pool: null, signers: [matching]}))
             .rejects.toThrow(/is to be signed by "nobody", but signers has only by-host: pass that signer in the signers option/);
     });
 });
@@ -186,14 +186,14 @@ describe("statistics known beforehand", () => {
         const url = `${s.url}/s2-red-10m.tif`;
         const stretch = {type: "percentile" as const, low: 2, high: 98};
         // Without statistics: the model reads a sample when it is created.
-        const sampled = await GeoTiffTileSetModel.create({url, bands: ["red"], pool: null, style: {render: {type: "pseudocolor", band: "red", stretch}}});
+        const sampled = await GeoTiffTileSetModel.create({url, bands: ["red"], style: {render: {type: "pseudocolor", band: "red", stretch}}}, {pool: null});
         expect(sampled.getStatistics()[0]?.declared).toBeUndefined();
 
         s.requests.length = 0;
         const sample = sampled.getStatistics()[0]!, scale = sampled.getBands()[0].scale, offset = sampled.getBands()[0].offset;
         const raw = (v: number) => (v - offset) / scale;
-        const declared = await GeoTiffTileSetModel.create({url, pool: null, style: {render: {type: "pseudocolor", band: "red", stretch}},
-            bands: [{name: "red", statistics: {minimum: raw(sample.min), maximum: raw(sample.max), mean: raw(sample.mean), stddev: sample.std / scale}}]});
+        const declared = await GeoTiffTileSetModel.create({url, style: {render: {type: "pseudocolor", band: "red", stretch}},
+            bands: [{name: "red", statistics: {minimum: raw(sample.min), maximum: raw(sample.max), mean: raw(sample.mean), stddev: sample.std / scale}}]}, {pool: null});
         const stats = declared.getStatistics()[0]!;
         expect(stats.declared).toBe(true);
         expect([stats.min, stats.max]).toEqual([expect.closeTo(sample.min, 6), expect.closeTo(sample.max, 6)]);
@@ -225,8 +225,8 @@ describe("statistics known beforehand", () => {
 describe("a band whose files are all lazy", () => {
     it("has statistics from one of its files", async () => {
         const s = await serve();
-        const model = await GeoTiffTileSetModel.create({pool: null, style: grey("red"), sources: [
-            {url: `${s.url}/s2-red-10m.tif`, bands: ["red"]}, {url: `${s.url}/s2-nir-10m.tif`, bands: ["nir"], lazy: true}]});
+        const model = await GeoTiffTileSetModel.create({ style: grey("red"), sources: [
+            {url: `${s.url}/s2-red-10m.tif`, bands: ["red"]}, {url: `${s.url}/s2-nir-10m.tif`, bands: ["nir"], lazy: true}]}, {pool: null});
         expect(files(s)).toEqual(["/s2-red-10m.tif"]);
         // A stretch from statistics needs data: the nir file is opened for it.
         await model.setStyle({render: {type: "pseudocolor", expression: "(nir - red) / (nir + red)"}});
@@ -239,7 +239,7 @@ describe("error codes: what an application translates", () => {
     it("gives every library error a stable code and the values of its message", async () => {
         const s = await serve();
         const url = `${s.url}/s2-red-10m.tif`;
-        const style = await GeoTiffTileSetModel.create({url, pool: null, bands: ["red"], style: grey("nir")}).catch((e: unknown) => e);
+        const style = await GeoTiffTileSetModel.create({url, bands: ["red"], style: grey("nir")}, {pool: null}).catch((e: unknown) => e);
         expect(style).toBeInstanceOf(StyleError);
         expect(style).toMatchObject({code: "style.invalid", params: {path: "render.band"}});
         expect((style as StyleError).problems[0]).toMatchObject({code: "style.invalid", path: "render.band", severity: "error"});
@@ -254,7 +254,7 @@ describe("error codes: what an application translates", () => {
         expect((manifest as ManifestError).code).toBe("manifest.invalid");
         expect((manifest as ManifestError).problems.every((p) => p.code === "manifest.invalid")).toBe(true);
 
-        const missing = await GeoTiffTileSetModel.create({url: `${s.url}/nothing-here.tif`, pool: null}).catch((e: unknown) => e);
+        const missing = await GeoTiffTileSetModel.create({url: `${s.url}/nothing-here.tif`}, {pool: null}).catch((e: unknown) => e);
         expect(missing).toBeInstanceOf(GeoTiffModelError);
         expect((missing as GeoTiffModelError).code).toBe("file.load-failed");
 

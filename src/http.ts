@@ -1,8 +1,9 @@
 /**
- * Protected data: credentials, headers and parameters (LuciadRIA's HttpRequestOptions), sent only to the origin
+ * Protected data: credentials, headers and parameters (LuciadRIA's HttpAccessOptions), sent only to the origin
  * they were given for, with redirects to another origin refused.
  */
-import type {HttpRequestHeaders, HttpRequestParameters, HttpRequestOptions} from "@luciad/ria/util/HttpRequestOptions.js";
+import type {HttpRequestHeaders, HttpRequestParameters} from "@luciad/ria/util/HttpRequestOptions.js";
+import type {HttpAccessOptions} from "./fileutils.js";
 import {BaseClient, BaseResponse} from "geotiff";
 import {isTransientStatus} from "./readQueue.js";
 
@@ -24,7 +25,7 @@ export type AccessKind = "file" | "manifest" | "source";
  *
  * @category Protected data
  */
-export type AccessHook = (url: URL, kind: AccessKind) => HttpRequestOptions | null;
+export type AccessHook = (url: URL, kind: AccessKind) => HttpAccessOptions | null;
 
 /**
  * The fetch `credentials` mode of LuciadRIA's `credentials` option.
@@ -156,7 +157,7 @@ export class RedirectWithheldError extends Error {
  *
  * @category Protected data
  */
-export async function accessFetch(url: string, access: HttpRequestOptions | null, init: RequestInit = {}, fetchFn: typeof fetch = fetch,
+export async function accessFetch(url: string, access: HttpAccessOptions | null, init: RequestInit = {}, fetchFn: typeof fetch = fetch,
     observe?: Observe): Promise<Response> {
     if (!observe?.onRequest) return accessFetchOnce(url, access, init, fetchFn);
     const start = typeof performance !== "undefined" ? performance.now() : Date.now();
@@ -222,7 +223,7 @@ export interface Observe {
     url?: string;
 }
 
-async function accessFetchOnce(url: string, access: HttpRequestOptions | null, init: RequestInit, fetchFn: typeof fetch): Promise<Response> {
+async function accessFetchOnce(url: string, access: HttpAccessOptions | null, init: RequestInit, fetchFn: typeof fetch): Promise<Response> {
     // Whatever form the caller's headers have (a record, a Headers object, pairs): a record, so none is lost.
     const given: Record<string, string> = {};
     new Headers(init.headers ?? {}).forEach((value, name) => { given[name] = value; });
@@ -271,7 +272,7 @@ class AccessResponse extends BaseResponse {
  * @category Protected data
  */
 export class AccessClient extends BaseClient {
-    constructor(url: string, private readonly accessOf: () => HttpRequestOptions | null, private readonly observe?: Observe) {
+    constructor(url: string, private readonly accessOf: () => HttpAccessOptions | null, private readonly observe?: Observe) {
         super(url);
     }
 

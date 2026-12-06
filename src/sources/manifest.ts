@@ -1,95 +1,78 @@
 /**
- * The ria-geotiff manifest: the options of `GeoTiffTileSetModel.create()` as a JSON file, ready for an application
- * to open with `GeoTiffTileSetModel.create({manifest})`. Same keys (`sources`, `bands`, `style`, `dataType`, `tileSize`, ...), plus what
- * only a file needs: `type` and `version`, a title and description, named `styles`, URLs relative to the file, and
- * JSON stand-ins for what JSON cannot hold (`"sign": "planetary-computer"` for a signing function, `"nodata": "nan"`
- * for NaN, `"dataType": "elevation"` for `RasterDataType.ELEVATION`).
+ * The ria-geotiff manifest: a spec of `GeoTiffTileSetModel.create()` as a JSON file. It holds what a
+ * {@link SourcesSpec} holds (`sources`, `defaults`, `bandDescriptions`, `combine`, `style`, `terrain`, `period`,
+ * `reference`, `tileSize`), plus what only a file needs: `type` and `version`, a title and description, named
+ * `styles`, URLs relative to the file, and `"nodata": "nan"` for NaN. Nothing of the runtime is ever in it.
  *
  * Specification: docs/manifest.md. JSON Schema: schema/ria-geotiff-stack-1.schema.json.
  */
-import {RasterDataType} from "@luciad/ria/model/tileset/RasterDataType.js";
-import type {GeoTiffSource, CreateModelOptions, ElevationOptions, GeoTiffTileSetModel, ResolvedSource} from "../GeoTiffTileSetModel.js";
+import type {EngineOptions, EngineSource, GeoTiffTileSetModel} from "../GeoTiffTileSetModel.js";
 import {modelInputs, modelSources} from "../GeoTiffTileSetModel.js";
 import type {HttpAccessOptions} from "../fileutils.js";
-import {accessFetch, discoveredInputs, originOf, readText, withoutQuery, type AccessHook, type RiaGeoTiffRequest, type RiaGeoTiffRequestListener} from "../http.js";
+import {accessFetch, readText, withoutQuery, type AccessHook, type RiaGeoTiffRequest, type RiaGeoTiffRequestListener} from "../http.js";
 import {RiaGeoTiffError, type RiaGeoTiffProblem} from "../errors.js";
-import {resolveReference} from "../shared.js";
 import type {BandStyle} from "../rs/style.js";
 import {describedBands, PERIOD, type BandDescription} from "../bands.js";
+import type {BandDetails, GeoTiffSource, SourceDefaults, SourcesSpec, TerrainOptions} from "../spec.js";
 
 /** The value of the `type` property of every manifest: `"ria-geotiff/stack"`.
  *
  * @category Manifests */
 export const MANIFEST_TYPE = "ria-geotiff/stack";
 
-/** A {@link GeoTiffSource} in JSON: `url` may be relative to the manifest; `sign` and `nodata: "nan"` stand in for non-JSON values.
+/** A {@link GeoTiffSource} in JSON: `url` may be relative to the manifest, and `nodata: "nan"` stands for NaN.
  *
  * @category Manifests */
-export interface ManifestSource extends Omit<GeoTiffSource, "url" | "file" | "sign" | "nodata" | "access"> {
-    /** `"none"`: the credentials, headers and parameters given when the manifest is opened are not sent to this URL. */
-    access?: "none";
-    /** URL of the COG: absolute, or relative to the manifest (or to the `base` option). */
+export interface ManifestSource extends Omit<GeoTiffSource, "url" | "file" | "nodata" | "credentials" | "requestHeaders" | "requestParameters"> {
+    /** URL of the COG: absolute, or relative to the manifest (or to the spec's `base`). */
     url: string;
     /** Raw value that marks missing data; `"nan"` stands for NaN, `null` for none. Default: the file's GDAL_NODATA tag. */
     nodata?: number | "nan" | null;
-    /** The `id` of the signer that signs the URL (`"planetary-computer"`): one of the `signers` given when the manifest is opened. */
-    sign?: string;
 }
 
-/** Model options that a manifest may set (the JSON ones of {@link CreateModelOptions}). */
-// Headers and parameters (secrets) are never part of a manifest: they are passed when opening it.
-/** The numeric options of a manifest: name, whether whole, and the most a manifest may ask for. */
-const MANIFEST_NUMBERS: [key: "tileSize" | "cacheSize" | "byteCacheSize" | "statisticsSize" | "decodedBlocks", whole: boolean, max: number][] = [
-    ["tileSize", true, 4096], ["cacheSize", false, 65536], ["byteCacheSize", false, 65536], ["statisticsSize", true, 8192], ["decodedBlocks", true, 65536],
-];
 /** The largest manifest read from a URL or a file, in bytes. */
 const MAX_MANIFEST_BYTES = 32 * 1024 * 1024;
 
-const MODEL_OPTIONS = ["tileSize", "cacheSize", "byteCacheSize", "statisticsSize", "decodedBlocks", "credentials", "elevation", "period"] as const;
-
 /**
- * A ria-geotiff manifest (`"type": "ria-geotiff/stack"`, version 1): the JSON form of {@link CreateModelOptions}.
- * It also holds the JSON model options `tileSize`, `cacheSize`, `byteCacheSize`, `statisticsSize`, `decodedBlocks`,
- * `credentials` (a mode, not a secret), `period` (the period shown first) and
- * `elevation`, documented on {@link CreateModelOptions}, and `reference` as an identifier. `requestHeaders` and `requestParameters` are never in a manifest: secrets are
- * passed when opening it.
+ * A ria-geotiff manifest (`"type": "ria-geotiff/stack"`, version 1): a {@link SourcesSpec} in JSON, with its
+ * envelope. Credentials, headers, parameters and everything else of the runtime are never in a manifest: they are
+ * given when it is opened.
  *
  * @category Manifests
  */
-export interface StackManifest extends Partial<Pick<CreateModelOptions, typeof MODEL_OPTIONS[number]>> {
-    /** URL of the JSON Schema, for editors. Not used when opening. */
-    $schema?: string;
+export interface StackManifest extends Omit<SourcesSpec, "sources" | "defaults" | "style" | "type" | "version" | "bands" | "url" | "file" | "manifest"> {
     /** Always {@link MANIFEST_TYPE}. */
     type: typeof MANIFEST_TYPE;
     /** Version of the manifest format: 1. */
     version: 1;
-    /** Title of the data, for display. */
-    title?: string;
-    /** Description of the data, for display. */
-    description?: string;
-    /** Attribution or copyright notice of the data, for display. */
-    attribution?: string;
-    /** `"image"` (default) or `"elevation"`: the {@link CreateModelOptions.dataType}. */
-    dataType?: "image" | "elevation";
-    /**
-     * The {@link CreateModelOptions.reference} as a LuciadRIA reference identifier (`"EPSG:32633"`, `"CRS:1"` for
-     * pixel coordinates), resolved with `getReference` when the manifest is opened. Default: the files' own
-     * reference.
-     */
-    reference?: string;
     /** The files that provide the bands. */
     sources: ManifestSource[];
-    /** The style the model opens with (imagery). Default: {@link autoStyle}. */
-    style?: BandStyle;
-    /** Further named styles, for a style picker. */
-    styles?: Record<string, BandStyle>;
+    /** What is true for every source that does not say otherwise, see {@link SourcesSpec.defaults}. */
+    defaults?: Omit<SourceDefaults, "nodata"> & {
+        /** Raw value that marks missing data in every source; `"nan"` stands for NaN, `null` for none. */
+        nodata?: number | "nan" | null;
+    };
+    /** The style the model opens with (imagery): a style, or the id of a ready-made one. Default: {@link autoStyle}. */
+    style?: BandStyle | string;
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const KNOWN = new Set(["$schema", "type", "version", "title", "description", "attribution", "dataType", "reference", "sources", "style",
-    "styles", "bands", ...MODEL_OPTIONS]);
+const KNOWN = new Set(["$schema", "type", "version", "title", "description", "attribution", "reference", "sources", "defaults", "bandDescriptions",
+    "combine", "style", "styles", "terrain", "period", "tileSize"]);
 const INPUT_KEYS = new Set(["url", "bands", "period", "scale", "offset", "nodata", "resampling", "sign", "crsName", "lazy", "access"]);
+const DEFAULTS_KEYS = new Set(["nodata", "resampling", "scale", "offset", "crsName", "sign", "access", "lazy"]);
 const BAND_KEYS = new Set(["name", "band", "role", "aliases", "title", "unit", "wavelength", "dataType", "scale", "offset", "statistics"]);
+const DETAIL_KEYS = new Set([...BAND_KEYS].filter((k) => k !== "name" && k !== "band"));
+/** What earlier manifests could hold, and what to write now. */
+const GONE: Record<string, string> = {
+    dataType: 'is no longer part of the format: write "terrain": true for terrain, and nothing for imagery',
+    elevation: 'is no longer part of the format: write it as "terrain": {"height": ..., "tileSize": ..., "noDataHeight": ...}',
+    cacheSize: "is no longer part of the format: memory limits are given when the manifest is opened (the runtime's cache)",
+    byteCacheSize: "is no longer part of the format: memory limits are given when the manifest is opened (the runtime's cache)",
+    decodedBlocks: "is no longer part of the format: memory limits are given when the manifest is opened (the runtime's cache)",
+    statisticsSize: "is no longer part of the format: it is given when the manifest is opened (the runtime's limits)",
+    credentials: "is no longer part of the format: credentials are given when the manifest is opened (the runtime)",
+};
 /**
  * Checks a parsed manifest against the manifest format: `type` and `version`, unknown properties, the sources and their
  * properties, band names and locations, the data type and the positive numbers. Styles are only
@@ -113,7 +96,10 @@ export function validateManifest(value: unknown): RiaGeoTiffProblem[] {
     if (!isObject(value)) return [{code: "manifest.invalid", path: "", severity: "error", message: "a manifest is a JSON object"}];
     if (value.type !== MANIFEST_TYPE) add("type", `must be "${MANIFEST_TYPE}"`);
     if (value.version !== 1) add("version", "must be 1");
-    for (const k of Object.keys(value)) if (!KNOWN.has(k) && k !== "stac") add(k, "unknown property");
+    for (const k of Object.keys(value)) {
+        if (GONE[k]) add(k, GONE[k]);
+        else if (!KNOWN.has(k) && k !== "stac" && k !== "bands") add(k, "unknown property");
+    }
     // Manifests of earlier versions could hold a STAC search: a manifest lists files now.
     if (value.stac !== undefined) {
         problems.push({code: "manifest.stac-unsupported", path: "stac", severity: "error",
@@ -153,19 +139,46 @@ export function validateManifest(value: unknown): RiaGeoTiffProblem[] {
         });
     }
     if (value.bands !== undefined) add("bands", "a manifest has no bands of its own: each source lists its bands (sources[n].bands)");
-    if (value.dataType !== undefined && value.dataType !== "image" && value.dataType !== "elevation") add("dataType", 'must be "image" or "elevation"');
-    if (value.elevation !== undefined && !isObject(value.elevation)) add("elevation", "must be an object");
-    if (value.dataType === "elevation" && value.style !== undefined) add("style", "an elevation manifest has no style");
-    if (value.style !== undefined && !isObject(value.style)) add("style", "must be a style object");
+    if (value.defaults !== undefined) {
+        if (!isObject(value.defaults)) add("defaults", "must be an object");
+        else {
+            const d = value.defaults;
+            for (const k of Object.keys(d)) if (!DEFAULTS_KEYS.has(k)) add(`defaults.${k}`, "unknown property");
+            for (const k of ["scale", "offset"] as const) if (d[k] !== undefined && typeof d[k] !== "number") add(`defaults.${k}`, "must be a number");
+            if (d.nodata !== undefined && d.nodata !== null && d.nodata !== "nan" && typeof d.nodata !== "number") add("defaults.nodata", 'must be a number, "nan" or null');
+            if (d.resampling !== undefined && d.resampling !== "nearest" && d.resampling !== "bilinear") add("defaults.resampling", 'must be "nearest" or "bilinear"');
+            if (d.sign !== undefined && (typeof d.sign !== "string" || !d.sign)) add("defaults.sign", 'must be the id of a signer, such as "planetary-computer"');
+            if (d.lazy !== undefined && typeof d.lazy !== "boolean") add("defaults.lazy", "must be true or false");
+            if (d.access !== undefined && d.access !== "none") add("defaults.access", 'must be "none"');
+            if (d.crsName !== undefined && (typeof d.crsName !== "string" || !d.crsName.trim())) add("defaults.crsName", 'must be a reference identifier such as "EPSG:2056"');
+        }
+    }
+    if (value.bandDescriptions !== undefined) {
+        if (!isObject(value.bandDescriptions)) add("bandDescriptions", "must map band names to what they mean");
+        else for (const [name, said] of Object.entries(value.bandDescriptions)) {
+            const p = `bandDescriptions.${name}`;
+            if (!isObject(said)) { add(p, "must be an object"); continue; }
+            for (const k of Object.keys(said)) if (!DETAIL_KEYS.has(k)) add(`${p}.${k}`, k === "name" || k === "band" ? "is not said here: the key is the name, and a source says which band of its file it is" : "unknown property");
+            for (const k of ["wavelength", "scale", "offset"] as const) if (said[k] !== undefined && typeof said[k] !== "number") add(`${p}.${k}`, "must be a number");
+            for (const k of ["title", "unit", "dataType", "role"] as const) if (said[k] !== undefined && typeof said[k] !== "string") add(`${p}.${k}`, "must be text");
+        }
+    }
+    if (value.combine !== undefined && value.combine !== "bands" && value.combine !== "mosaic" && value.combine !== "time") add("combine", 'must be "bands", "mosaic" or "time"');
+    if (value.terrain !== undefined) {
+        if (typeof value.terrain !== "boolean" && !isObject(value.terrain)) add("terrain", 'must be true, or an object: {"height", "tileSize", "noDataHeight"}');
+        else if (isObject(value.terrain)) {
+            for (const k of Object.keys(value.terrain)) if (!["height", "tileSize", "noDataHeight"].includes(k)) add(`terrain.${k}`, "unknown property");
+        }
+        if (value.terrain && value.style !== undefined) add("style", "a terrain manifest has no style");
+    }
+    if (value.style !== undefined && !isObject(value.style) && (typeof value.style !== "string" || !value.style)) add("style", "must be a style object, or the id of a ready-made style");
     if (value.styles !== undefined && !isObject(value.styles)) add("styles", "must map names to styles");
     if (value.reference !== undefined && (typeof value.reference !== "string" || !value.reference.trim())) add("reference", 'must be a reference identifier such as "EPSG:32633"');
+    if (value.period !== undefined && (typeof value.period !== "string" || !PERIOD.test(value.period))) add("period", 'must be a label of letters, digits, - and _, such as "2024-07"');
     // A manifest may come from anywhere: its numbers are held to what a model can reasonably be asked for.
-    for (const [k, whole, max] of MANIFEST_NUMBERS) {
-        const v = value[k];
-        if (v === undefined) continue;
-        if (typeof v !== "number" || !Number.isFinite(v) || !(v > 0) || v > max || (whole && !Number.isInteger(v))) {
-            add(k, `must be a positive ${whole ? "whole " : ""}number of at most ${max.toLocaleString("en-US")}`);
-        }
+    if (value.tileSize !== undefined) {
+        const v = value.tileSize;
+        if (typeof v !== "number" || !Number.isInteger(v) || v < 16 || v > 4096) add("tileSize", "must be a whole number from 16 to 4,096");
     }
     return problems;
 }
@@ -182,9 +195,11 @@ export class ManifestError extends RiaGeoTiffError {
      *
      * @param problems the problems found by {@link validateManifest}
      */
-    constructor(
-        problems: RiaGeoTiffProblem[]) {
-        super(`Invalid manifest: ${problems.map((p) => (p.path ? `${p.path}: ${p.message}` : p.message)).join("; ")}`, problems, {code: "manifest.invalid"});
+    constructor(problems: RiaGeoTiffProblem[]) {
+        // One problem that is not about the manifest's content (it could not be fetched, it is not JSON) is the error.
+        const single = problems.length === 1 && problems[0].code !== "manifest.invalid" && problems[0].code !== "manifest.stac-unsupported" ? problems[0] : null;
+        super(single ? single.message : `Invalid manifest: ${problems.map((p) => (p.path ? `${p.path}: ${p.message}` : p.message)).join("; ")}`, problems,
+            {code: single ? single.code : "manifest.invalid", ...(single?.params ? {params: single.params} : {})});
         this.name = "ManifestError";
     }
 }
@@ -219,7 +234,7 @@ export class ManifestError extends RiaGeoTiffError {
  * @category Manifests
  */
 export async function readManifest(source: string | URL | Blob | StackManifest, options: HttpAccessOptions & {
-    /** Decides the options of the request instead, see {@link CreateModelOptions.access}. */
+    /** Decides the options of the request instead, see {@link GeoTiffRuntime.access}. */
     access?: AccessHook;
     /** Called after the request (kind `"manifest"`), see {@link RiaGeoTiffRequest}. */
     onRequest?: RiaGeoTiffRequestListener;
@@ -232,15 +247,30 @@ export async function readManifest(source: string | URL | Blob | StackManifest, 
     let value: unknown, base: string | undefined;
     if (source instanceof URL || (typeof source === "string" && !source.trimStart().startsWith("{"))) {
         base = new URL(String(source), typeof location !== "undefined" ? location.href : undefined).toString();
-        const response = await accessFetch(base, options.access ? options.access(new URL(base), "manifest") : options, {}, fetch,
-            {onRequest: options.onRequest, kind: "manifest"});
-        if (!response.ok) throw new Error(`Cannot fetch manifest ${withoutQuery(String(source))}: HTTP ${response.status}`);
-        value = JSON.parse(await readText(response, MAX_MANIFEST_BYTES, "The manifest"));
+        let response: Response;
+        try {
+            response = await accessFetch(base, options.access ? options.access(new URL(base), "manifest") : options, {}, fetch,
+                {onRequest: options.onRequest, kind: "manifest"});
+        } catch (e) {
+            // No answer at all (the network, CORS, a refused redirect): the same code, without a status.
+            throw problem("manifest.fetch-failed", `Cannot fetch manifest ${withoutQuery(String(source))}: ${(e as Error)?.message ?? String(e)}`, {}, e);
+        }
+        if (!response.ok) {
+            await response.body?.cancel().catch(() => undefined);
+            throw problem("manifest.fetch-failed", `Cannot fetch manifest ${withoutQuery(String(source))}: HTTP ${response.status}`, {status: response.status});
+        }
+        let text: string;
+        try {
+            text = await readText(response, MAX_MANIFEST_BYTES, "The manifest");
+        } catch (e) {
+            throw problem("manifest.too-large", (e as Error).message, {}, e);
+        }
+        value = parse(text);
     } else if (typeof source === "string") {
-        value = JSON.parse(source);
+        value = parse(source);
     } else if (typeof Blob !== "undefined" && source instanceof Blob) {
-        if (source.size > MAX_MANIFEST_BYTES) throw new RangeError(`The manifest is larger than ${MAX_MANIFEST_BYTES / 1048576} MiB`);
-        value = JSON.parse(await source.text());
+        if (source.size > MAX_MANIFEST_BYTES) throw problem("manifest.too-large", `The manifest is larger than ${MAX_MANIFEST_BYTES / 1048576} MiB`, {});
+        value = parse(await source.text());
     } else {
         value = source;
     }
@@ -249,70 +279,49 @@ export async function readManifest(source: string | URL | Blob | StackManifest, 
     return {manifest: value as StackManifest, base};
 }
 
-/**
- * The create options a manifest stands for (its source and JSON options).
- *
- * @internal
- *
- * @category Manifests
- */
-export async function manifestToOptions(manifest: StackManifest, base: string | undefined,
-    resolve: ((url: string) => ResolvedSource | Promise<ResolvedSource>) | undefined): Promise<Partial<CreateModelOptions>> {
-    const out: Record<string, unknown> = {};
-    for (const k of MODEL_OPTIONS) if (manifest[k] !== undefined) out[k] = manifest[k];
-    if (manifest.dataType === "elevation") out.dataType = RasterDataType.ELEVATION;
-    if (manifest.reference !== undefined) out.reference = resolveReference(manifest.reference);
-    if (manifest.style !== undefined) out.style = manifest.style;
-    if (manifest.sources) {
-        const sources: GeoTiffSource[] = [];
-        // Listed files get the model's credentials, headers and parameters only on the manifest's own origin.
-        const origin = base ? originOf(base) : null;
-        for (const entry of manifest.sources) {
-            const {url, sign, nodata, ...rest} = entry;
-            const target = resolve ? await resolve(url) : resolveUrl(url, base);
-            const isUrl = typeof target === "string" || target instanceof URL;
-            const input: GeoTiffSource = {
-                ...rest,
-                ...(isUrl ? {url: String(target)} : {url, file: target}),
-                ...(nodata === undefined ? {} : {nodata: nodata === "nan" ? Number.NaN : nodata}),
-                // A signer is named by its id: the `signers` given when the manifest is opened hold it.
-                ...(sign ? {sign} : {}),
-            };
-            if (!resolve) discoveredInputs.set(input, {kind: "file", origin});
-            sources.push(input);
-        }
-        out.sources = sources;
-    }
-    return out as Partial<CreateModelOptions>;
+/** A manifest error with one problem that is not about its content. */
+function problem(code: string, message: string, params: Record<string, unknown>, cause?: unknown): ManifestError {
+    const error = new ManifestError([{code, path: "", severity: "error", message, ...(Object.keys(params).length ? {params} : {})}]);
+    if (cause !== undefined) error.cause = cause;
+    return error;
 }
 
-function resolveUrl(url: string, base: string | undefined): string {
+function parse(text: string): unknown {
+    try {
+        return JSON.parse(text);
+    } catch (e) {
+        throw problem("manifest.not-json", `The manifest is not JSON: ${(e as Error).message}`, {}, e);
+    }
+}
+
+/**
+ * A source URL of a manifest as an absolute URL.
+ *
+ * @internal
+ */
+export function resolveUrl(url: string, base: string | undefined): string {
     if (/^[a-z][a-z0-9+.-]*:/i.test(url)) return url;
-    if (!base) throw new Error(`Relative URL "${url}" needs a base: open the manifest from a URL or pass options.base`);
+    if (!base) throw new RangeError(`Relative URL "${url}" needs a base: open the manifest from a URL, or give base next to it ({manifest, base})`);
     return new URL(url, base).toString();
 }
 
 /**
- * The manifest of a model whose sources were opened from URLs: each input with its band names in file order, and
- * the current style (imagery) or the data type and elevation options (terrain). Throws when an input has no URL
- * (opened from a File or ArrayBuffer only) or the style uses functions.
+ * The manifest of a model whose sources were opened from URLs: {@link GeoTiffTileSetModel.spec} with a manifest's
+ * envelope (`type`, `version`, and the `title`, `description`, `attribution` and named `styles` given here).
  *
- * Each input gets its `url` (as given when the model was created), its band names (a string for a single band;
- * mosaic bands appear in each of their sources), and `scale`, `offset` and `resampling` when they differ from 1, 0
- * and bilinear, `nodata` when it was given for the input (NaN as `"nan"`), `sign` when the source names
- * its signer by id, and `crsName` when the input has one (so that a file without an EPSG reference reopens). Inputs without any band in the model are left out. The
- * model's `tileSize` is written when it was set, and `reference` (its identifier) when the model was opened with
- * `options.reference`, so that the manifest reopens in that reference.
+ * Each source gets its `url` (as given when the model was created) and its band names in file order; what all
+ * sources share is written once in `defaults`, and what a band name means once in `bandDescriptions`. The current
+ * style (imagery) or the terrain options are written, the period shown, `tileSize` when it was set, and
+ * `reference` when the spec named one. Sources without any band in the model are left out.
  *
- * Not written: `requestHeaders`, `requestParameters` and `credentials`; `cacheSize`, `byteCacheSize`,
- * `statisticsSize` and `decodedBlocks`; function options (`signers`, `sign` functions (a signer named by its id is written), `rewriteUrl`,
- * `resolve`, `access`, `onReadError`, `pool`); the region of `computeStatistics`. URLs are written (unsigned) as the sources were opened: the
- * sources of a model opened from a manifest have absolute URLs.
+ * Never written: credentials, headers, parameters and everything else of the runtime; the region of
+ * `computeStatistics`. URLs are written unsigned, as the sources were opened: the sources of a model opened from a
+ * manifest have absolute URLs.
  *
  * @param model the model to describe
  * @param details `title`, `description`, `attribution` and named `styles` to add to the manifest. Default none.
  * @returns the manifest, ready for `JSON.stringify`
- * @throws `Error` when an input was not opened from a URL, or the style uses functions (a `custom` render or a
+ * @throws `RangeError` when a source was not opened from a URL, or the style uses functions (a `custom` render or a
  *   function colour map)
  *
  * @example
@@ -329,6 +338,57 @@ function resolveUrl(url: string, base: string | undefined): string {
  * @category Manifests
  */
 export function toManifest(model: GeoTiffTileSetModel, details: Pick<StackManifest, "title" | "description" | "attribution" | "styles"> = {}): StackManifest {
+    return {type: MANIFEST_TYPE, version: 1, ...details, ...describe(model, true)} as StackManifest;
+}
+
+/**
+ * The spec of a model as it is now, for {@link GeoTiffTileSetModel.spec}: as {@link toManifest} writes it, without
+ * the envelope, and with what a manifest cannot hold left in (a source's `file`, a style with functions).
+ *
+ * @internal
+ */
+export function specOfModel(model: GeoTiffTileSetModel): SourcesSpec {
+    return describe(model, false) as unknown as SourcesSpec;
+}
+
+/** What a list of sources says more than once, said once: the spec's `defaults` and `bandDescriptions`. */
+function saidOnce(sources: ManifestSource[]): { sources: ManifestSource[]; defaults?: StackManifest["defaults"]; bandDescriptions?: Record<string, BandDetails> } {
+    if (sources.length < 2) return {sources};
+    const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+    // A value every source has, the same: a default.
+    const defaults: Record<string, unknown> = {};
+    for (const key of ["nodata", "resampling", "scale", "offset", "crsName", "sign", "access"] as const) {
+        const first = sources[0][key];
+        if (first !== undefined && sources.every((x) => same(x[key], first))) defaults[key] = first;
+    }
+    // What is said of a band name, the same wherever it occurs (and it occurs more than once, or says something).
+    const details = new Map<string, { said: BandDetails; count: number; same: boolean }>();
+    for (const x of sources) {
+        for (const b of x.bands ?? []) {
+            const {name, band: _band, ...said} = typeof b === "string" ? {name: b} as BandDescription : b;
+            const known = details.get(name);
+            if (!known) details.set(name, {said, count: 1, same: true});
+            else { known.count++; if (!same(known.said, said)) known.same = false; }
+        }
+    }
+    const catalog: Record<string, BandDetails> = {};
+    for (const [name, d] of details) if (d.same && d.count > 1 && Object.keys(d.said).length) catalog[name] = d.said;
+    const out = sources.map((x) => {
+        const copy: Record<string, unknown> = {...x};
+        for (const key of Object.keys(defaults)) delete copy[key];
+        if (x.bands) {
+            copy.bands = x.bands.map((b) => {
+                if (typeof b === "string" || !catalog[b.name]) return b;
+                return b.band !== undefined ? {name: b.name, band: b.band} : b.name;
+            });
+        }
+        return copy as unknown as ManifestSource;
+    });
+    return {sources: out, ...(Object.keys(defaults).length ? {defaults: defaults as StackManifest["defaults"]} : {}),
+        ...(Object.keys(catalog).length ? {bandDescriptions: catalog} : {})};
+}
+
+function describe(model: GeoTiffTileSetModel, strict: boolean): Omit<StackManifest, "type" | "version"> {
     const opened = modelInputs(model);
     const byInput = new Map<number, { bands: { sample: number; description: BandDescription }[]; scale: number; offset: number; resampling: string }>();
     const declared = (input: number, name: string): BandDescription | undefined =>
@@ -356,7 +416,7 @@ export function toManifest(model: GeoTiffTileSetModel, details: Pick<StackManife
         });
     };
     // What every source says about itself, opened or not.
-    const said = (input: GeoTiffSource) => {
+    const said = (input: EngineSource) => {
         const nodata = input.nodata;
         return {
             ...(input.period !== undefined ? {period: input.period} : {}),
@@ -366,21 +426,21 @@ export function toManifest(model: GeoTiffTileSetModel, details: Pick<StackManife
             ...(input.access === "none" ? {access: "none" as const} : {}),
         };
     };
-    const bySource = new Map<GeoTiffSource, ManifestSource>();
+    const bySource = new Map<EngineSource, ManifestSource>();
     for (const [i, e] of byInput) {
         const {input, url, sign} = opened[i];
-        if (!url) throw new Error(`Source ${i + 1} was not opened from a URL: it cannot be written to a manifest`);
+        if (!url && strict) throw new RangeError(`Source ${i + 1} was not opened from a URL: it cannot be written to a manifest`);
         const signer = typeof input.sign === "string" ? input.sign
             : (sign as { signer?: { id?: string } } | undefined)?.signer?.id ?? (sign as { id?: string } | undefined)?.id;
         const resampling = input.resampling ?? e.resampling;
         // The source's scale and offset as given; else what the file's own metadata gave its first band, unless the
         // bands state their own (which would then be taken for the other bands' too).
         const own = e.bands.some((b) => b.description.scale !== undefined || b.description.offset !== undefined);
-        bySource.set(input, {url, bands: written(e.bands),
+        bySource.set(input, {...(url ? {url} : {}), ...(!strict && input.file !== undefined ? {file: input.file} : {}), bands: written(e.bands),
             ...(input.scale !== undefined ? {scale: input.scale} : e.scale !== 1 && !own ? {scale: e.scale} : {}),
             ...(input.offset !== undefined ? {offset: input.offset} : e.offset !== 0 && !own ? {offset: e.offset} : {}),
             ...(resampling !== "bilinear" ? {resampling: resampling as "nearest"} : {}),
-            ...(signer ? {sign: signer} : {}), ...said(input)});
+            ...(signer ? {sign: signer} : {}), ...said(input)} as unknown as ManifestSource);
     }
     // Sources that are not open yet are written as they were given: opening the manifest opens them when needed.
     const {all, pending} = modelSources(model);
@@ -393,20 +453,21 @@ export function toManifest(model: GeoTiffTileSetModel, details: Pick<StackManife
     }
     // In the order the model was given them: among the tiles of a mosaic, the first with data wins.
     const sources: ManifestSource[] = all.filter((input) => bySource.has(input)).map((input) => bySource.get(input)!);
-    const options = opened[0]?.options ?? {};
-    const common = {type: MANIFEST_TYPE as typeof MANIFEST_TYPE, version: 1 as const, ...details, sources,
+    const options: EngineOptions = opened[0]?.options ?? {};
+    const reference = options.referenceId ?? options.reference?.identifier;
+    const common = {...saidOnce(sources),
+        ...(options.combine ? {combine: options.combine} : {}),
         ...(model.period !== null ? {period: model.period} : {}),
-        ...(options.reference?.identifier ? {reference: options.reference.identifier} : {}),
+        ...(reference ? {reference} : {}),
         ...(options.tileSize !== undefined ? {tileSize: options.tileSize} : {})};
-    const elevation = model.getElevation();
+    const elevation = model.getTerrain();
     if (elevation) {
-        const e: ElevationOptions = {height: elevation.height, tileSize: elevation.tileSize,
+        const terrain: TerrainOptions = {height: elevation.height, tileSize: elevation.tileSize,
             ...(elevation.noDataHeight !== undefined ? {noDataHeight: elevation.noDataHeight} : {})};
-        return {...common, dataType: "elevation", elevation: e};
+        return {...common, terrain};
     }
     const style = model.getStyle()!;
-    if (style.render.type === "custom" || (style.render.type === "pseudocolor" && typeof style.render.colorMap === "function")) {
-        throw new Error("The style uses functions: it cannot be written to a manifest");
-    }
-    return {...common, style: JSON.parse(JSON.stringify(style)) as BandStyle};
+    const functions = style.render.type === "custom" || (style.render.type === "pseudocolor" && typeof style.render.colorMap === "function");
+    if (functions && strict) throw new RangeError("The style uses functions: it cannot be written to a manifest");
+    return {...common, style: functions ? style : JSON.parse(JSON.stringify(style)) as BandStyle};
 }

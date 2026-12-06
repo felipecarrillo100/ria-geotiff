@@ -1,7 +1,8 @@
 // The claims of the API review that nobody had re-checked (docs/api-review.md, marked R). Each test here failed
 // before its fix; the claims that could not be made to fail have no test and are listed in the changelog.
 import {afterEach, describe, expect, it} from "vitest";
-import {compileExpression, compileStyle, GeoTiffTileSetModel, identifySource, legendOf, toManifest, type BandStyle} from "../src/index.js";
+import {GeoTiffTileSetModel, identifySource, toManifest, type BandStyle} from "../src/index.js";
+import {compileExpression, compileStyle, legendOf} from "../src/toolkit.js";
 import {accessFetch} from "../src/http.js";
 import {startRangeServer} from "./helpers.js";
 
@@ -77,10 +78,10 @@ describe("COR-12: headers given as a Headers object", () => {
 describe("COR-14: a manifest of a model whose bands have scales of their own", () => {
     it("keeps each band's scale and offset", async () => {
         const s = await serve();
-        const model = await GeoTiffTileSetModel.create({pool: null, sources: [{url: `${s.url}/rgb-3857-uint8.tif`,
-            bands: [{name: "a", scale: 2, offset: 1}, {name: "b", scale: 0.5}, {name: "c"}]}]});
+        const model = await GeoTiffTileSetModel.create({ sources: [{url: `${s.url}/rgb-3857-uint8.tif`,
+            bands: [{name: "a", scale: 2, offset: 1}, {name: "b", scale: 0.5}, {name: "c"}]}]}, {pool: null});
         expect(model.getBands().map((b) => [b.scale, b.offset])).toEqual([[2, 1], [0.5, 0], [1, 0]]);
-        const again = await GeoTiffTileSetModel.create({manifest: JSON.parse(JSON.stringify(toManifest(model))), pool: null});
+        const again = await GeoTiffTileSetModel.create({manifest: JSON.parse(JSON.stringify(toManifest(model)))}, {pool: null});
         expect(again.getBands().map((b) => [b.name, b.scale, b.offset])).toEqual([["a", 2, 1], ["b", 0.5, 0], ["c", 1, 0]]);
     });
 });

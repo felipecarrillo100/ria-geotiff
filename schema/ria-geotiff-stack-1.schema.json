@@ -38,8 +38,85 @@
         "$ref": "#/$defs/source"
       }
     },
+    "defaults": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What is true for every source that does not say otherwise.",
+      "properties": {
+        "nodata": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "const": "nan"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "resampling": {
+          "enum": [
+            "nearest",
+            "bilinear"
+          ]
+        },
+        "scale": {
+          "type": "number"
+        },
+        "offset": {
+          "type": "number"
+        },
+        "crsName": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Coordinate reference identifier (\"EPSG:2056\") used when the file declares no EPSG reference."
+        },
+        "sign": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The id of the signer that signs the URL before it is read (\"planetary-computer\"): one of the signers the application gives the model."
+        },
+        "access": {
+          "const": "none",
+          "description": "A discovered URL: the credentials, headers and parameters of the model are never sent to it."
+        },
+        "lazy": {
+          "type": "boolean",
+          "description": "Open the file only when a style first reads one of its bands. Needs bands. Not for the tiles of a mosaic, which are opened when the model is created."
+        }
+      }
+    },
+    "bandDescriptions": {
+      "type": "object",
+      "description": "What each band name means, by name.",
+      "additionalProperties": {
+        "$ref": "#/$defs/bandDetails"
+      },
+      "propertyNames": {
+        "$ref": "#/$defs/bandName"
+      }
+    },
+    "combine": {
+      "enum": [
+        "bands",
+        "mosaic",
+        "time"
+      ],
+      "description": "What the sources are to each other: every band in one source (bands), bands that are in several sources side by side (mosaic), or every source in its period (time). A list that is something else is refused."
+    },
     "style": {
-      "$ref": "#/$defs/style"
+      "description": "The style the model opens with (imagery): a style, or the id of a ready-made one (\"true-color\", \"ndvi\").",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/style"
+        },
+        {
+          "type": "string",
+          "minLength": 1
+        }
+      ]
     },
     "styles": {
       "type": "object",
@@ -58,67 +135,35 @@
       "maximum": 4096,
       "description": "Imagery tile width and height in pixels."
     },
-    "cacheSize": {
-      "type": "number",
-      "exclusiveMinimum": 0,
-      "description": "MiB of decoded band tiles."
+    "period": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+      "description": "The period shown when the manifest is opened, for a time series (see the period of a source). Default: the last one."
     },
-    "byteCacheSize": {
-      "type": "number",
-      "exclusiveMinimum": 0,
-      "description": "MiB of fetched (compressed) bytes kept per input."
-    },
-    "statisticsSize": {
-      "type": "integer",
-      "minimum": 1
-    },
-    "decodedBlocks": {
-      "type": "integer",
-      "minimum": 1
-    },
-    "credentials": {
+    "terrain": {
+      "description": "Makes the model terrain instead of imagery: true, or how the heights are made.",
       "oneOf": [
         {
           "type": "boolean"
         },
         {
-          "enum": [
-            "omit",
-            "same-origin",
-            "include"
-          ]
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "height": {
+              "type": "string",
+              "description": "A band name or an expression over the bands; required with several bands."
+            },
+            "tileSize": {
+              "type": "integer",
+              "minimum": 2
+            },
+            "noDataHeight": {
+              "type": "number"
+            }
+          }
         }
-      ],
-      "description": "Cookies and HTTP authentication: true = include, false = same-origin, or a fetch mode."
-    },
-    "dataType": {
-      "enum": [
-        "image",
-        "elevation"
-      ],
-      "description": "image (default) or elevation (terrain)."
-    },
-    "elevation": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "height": {
-          "type": "string",
-          "description": "A band name or an expression over the bands; required with several bands."
-        },
-        "tileSize": {
-          "type": "integer",
-          "minimum": 2
-        },
-        "noDataHeight": {
-          "type": "number"
-        }
-      }
-    },
-    "period": {
-      "type": "string",
-      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
-      "description": "The period shown when the manifest is opened, for a time series (see the period of a source). Default: the last one."
+      ]
     }
   },
   "$defs": {
@@ -342,6 +387,97 @@
         "access": {
           "const": "none",
           "description": "A discovered URL: the credentials, headers and parameters of the model are never sent to it."
+        }
+      }
+    },
+    "bandDetails": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What a band name means, said once for every source that has a band of that name: a band description without its name and its place in a file.",
+      "properties": {
+        "role": {
+          "$ref": "#/$defs/bandName",
+          "description": "What the band means (\"red\", \"nir\"): a style may use it in place of the name."
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/bandName"
+          },
+          "description": "Other names that find the band."
+        },
+        "title": {
+          "type": "string",
+          "description": "A title for people."
+        },
+        "unit": {
+          "type": "string",
+          "description": "The unit of its values, after scale and offset."
+        },
+        "wavelength": {
+          "type": "number",
+          "description": "Its centre wavelength in micrometres."
+        },
+        "dataType": {
+          "type": "string",
+          "description": "The type of the raw values: \"uint8\", \"uint16\", \"int16\", \"float32\", ..."
+        },
+        "scale": {
+          "type": "number",
+          "description": "Multiplier of value = raw * scale + offset for this band."
+        },
+        "offset": {
+          "type": "number",
+          "description": "Offset of value = raw * scale + offset for this band."
+        },
+        "statistics": {
+          "type": "object",
+          "required": [
+            "minimum",
+            "maximum"
+          ],
+          "additionalProperties": false,
+          "description": "Statistics of the raw values, known beforehand: the first stretch is made from them without reading pixels.",
+          "properties": {
+            "minimum": {
+              "type": "number"
+            },
+            "maximum": {
+              "type": "number"
+            },
+            "mean": {
+              "type": "number"
+            },
+            "stddev": {
+              "type": "number",
+              "minimum": 0
+            },
+            "histogram": {
+              "type": "object",
+              "required": [
+                "min",
+                "max",
+                "counts"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                },
+                "counts": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
         }
       }
     }

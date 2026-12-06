@@ -18,18 +18,18 @@ import {
 } from "./elevation.js";
 import {GeoTiffModelError, GeoTiffReadError, type GeoTiffReadErrorListener, type GeoTiffReadRecovery} from "./errors.js";
 import {getReferenceFromPrjFile, type HttpAccessOptions} from "./fileutils.js";
-import {discoveredInputs, hostOf, originOf, withoutQuery, type AccessHook, type Observe, type RiaGeoTiffRequest, type RiaGeoTiffRequestListener} from "./http.js";
-import type {HttpRequestHeaders, HttpRequestOptions, HttpRequestParameters} from "@luciad/ria/util/HttpRequestOptions.js";
+import {discoveredInputs, hostOf, originOf, withoutQuery, type AccessHook, type Observe, type RiaGeoTiffRequestListener} from "./http.js";
+import type {HttpRequestHeaders, HttpRequestParameters} from "@luciad/ria/util/HttpRequestOptions.js";
 import {areaExtent, columnOf, gridOfMainImage, gridOfOverview, rowOf, type RasterGrid} from "./geometry.js";
 import {PixelMeaningEnum} from "./interfaces.js";
 import {encodeLuciadElevationPng} from "./luciadElevationPng.js";
 import {defaultPool, mapLimited, openURL, readImages, requestsNotThrough, resolveReference} from "./shared.js";
-import {colorMapOf, gdalBandDescription, gdalScaleOffset, geoKeysOf, isMaskImage, photometricOf} from "./tiff.js";
+import {colorMapOf, colourSampleNames, gdalBandDescription, gdalScaleOffset, geoKeysOf, isMaskImage, photometricOf} from "./tiff.js";
 import {
     analyzePixelFormat, bitsPerSampleOf, canRepresentElevation, detectSamplingMode, isConvertedToRGB,
     referenceIdentifierFromGeoKeys, sampleFormatOf, sampleTypeName, type NumericArray,
 } from "./utils.js";
-import {formatColor} from "./rs/colormaps.js";
+import {formatColor, isColorTable} from "./rs/colormaps.js";
 import {compileExpression, expressionBands, toExpressionNode, type BandArrays} from "./rs/expression.js";
 import {bandKey, checkBandEntries, describedBands, findBand, mapExpressionBands, mapStyleBands, PERIOD, usableNames,
     type BandDescription, type BandEntry, type BandOverview, type ResolvedBand} from "./bands.js";
@@ -39,8 +39,10 @@ import {computeStatistics, statisticsFromSummary, type BandStatistics, type Reso
 import {StyleError, type BandStyle} from "./rs/style.js";
 import {autoStyle} from "./sources/autoStyle.js";
 import {analyzeCog, type CogProbe} from "./sources/cog.js";
-import type {StackManifest} from "./sources/manifest.js";
+import {specOfModel, type StackManifest} from "./sources/manifest.js";
+import {presetStyle} from "./rs/presets.js";
 import type {UrlSigner} from "./signers.js";
+import type {BandDetails, GeoTiffImageryModel, GeoTiffRuntime, GeoTiffSpec, GeoTiffTerrainModel, ResolvedSource, SourcesSpec, TerrainOptions} from "./spec.js";
 
 // ----------------------------------------------------------------------------------------------------- options
 
@@ -58,386 +60,68 @@ import type {UrlSigner} from "./signers.js";
 export type Resampling = "nearest" | "bilinear";
 
 /**
- * One GeoTIFF of a {@link GeoTiffTileSetModel}: a single-band file (one Sentinel-2 band), a multiband file whose
- * bands get names, or one tile of a mosaic. Give `url` or `file`.
+ * A source as the engine opens it: a {@link GeoTiffSource} with the spec's defaults applied (see `resolveSpec`).
+ * Each field means what it means there. Not part of the public API.
  *
- * Inputs whose bands have the same name form a **mosaic** of that band: where they overlap, the first input with
- * data at a pixel wins.
- *
- * `credentials`, `requestHeaders` and `requestParameters` override the model's options for this input; they are
- * sent only to the origin of its `url`.
- *
- * @category Model
+ * @internal
  */
-export interface GeoTiffSource extends HttpAccessOptions {
-    /**
-     * URL of a Cloud Optimized GeoTIFF, streamed with range requests. With `file` as well, the URL only says where
-     * the file came from (for read error reports, manifests and the `.prj` lookup) and is not opened.
-     */
+export interface EngineSource extends HttpAccessOptions {
     url?: string | URL;
-    /**
-     * The GeoTIFF from memory: a `File` or `Blob` (an `<input type="file">`), an `ArrayBuffer` with the whole
-     * file, or a `GeoTIFF` already opened with geotiff.js. Used instead of `url`. In browsers a `Blob` is read in
-     * slices as needed; an `ArrayBuffer` is already in memory. No `.prj` file is looked up for a file without
-     * a `url`: give {@link CreateModelOptions.reference} when the file declares no EPSG reference.
-     */
     file?: Blob | ArrayBuffer | GeoTIFF;
-    /**
-     * The bands of the file: a name for each, in file order (`["red", "green", "blue", "nir"]`), or descriptions
-     * for those that have more to say (`[{name: "B08", role: "nir", band: 4}]`, see {@link BandDescription}). A band
-     * of the file that is not listed does not exist in the model and is never read.
-     *
-     * The same name in several sources makes a **mosaic** of that band (the first source with data at a pixel wins);
-     * with different `period`s, the band over time.
-     *
-     * Default: the file's GDAL band descriptions when they are all valid, unique identifiers (such as `Jan`..`Dec`),
-     * else `b1`..`bN`. Sources without `bands` that hold the same bands are therefore one mosaic. For terrain
-     * (`dataType: ELEVATION`) from single-band sources without `bands`, the band is called `elevation`.
-     *
-     * @example
-     * ```ts
-     * const redUrl = ..., nirUrl = ...;   // two single-band files
-     * const model = await GeoTiffTileSetModel.create({sources: [{url: redUrl, bands: ["red"]}, {url: nirUrl, bands: ["nir"]}]});
-     * ```
-     */
     bands?: (string | BandDescription)[];
-    /**
-     * The period the file belongs to, for a time series: any label of letters, digits, `-` and `_`
-     * (`"2024"`, `"2024-07"`, `"2024-Q3"`, `"2024-07-15"`). Sources of the same band names and different periods
-     * are those bands over time: a style that says `red` shows the model's current period
-     * ({@link GeoTiffTileSetModel.setPeriod}), and `red@2024_07` names one period (see {@link periodId}).
-     * Sources without a period belong to every period.
-     *
-     * @example
-     * ```ts
-     * const months: { url: string; period: string }[] = ...;   // one file per month
-     * const model = await GeoTiffTileSetModel.create({sources: months.map(({url, period}) => ({url, bands: ["tavg"], period}))});
-     * await model.setPeriod(model.getPeriods()[0]);
-     * ```
-     */
     period?: string;
-    /**
-     * Scale of `value = raw * scale + offset`, applied to every band of the file before styling, statistics and
-     * heights. Default: the file's GDAL scale tag of each band, else 1.
-     */
     scale?: number;
-    /**
-     * Offset of `value = raw * scale + offset`, see {@link GeoTiffSource.scale}. Default: the file's GDAL offset tag of
-     * each band, else 0.
-     */
     offset?: number;
-    /**
-     * Raw value (before scale and offset) that marks missing data. `null` means the file has no nodata value, even
-     * when it declares one. Leave it out to use the file's GDAL_NODATA tag. NaN is always missing data, and so are
-     * pixels hidden by the file's internal mask.
-     */
     nodata?: number | null;
-    /**
-     * Resampling of imagery where the file is coarser than the tiles or not aligned with them, see
-     * {@link Resampling}. Default `"bilinear"`, also for class rasters: set `"nearest"` yourself for classes and
-     * bit masks (Sentinel-2 SCL, Landsat QA_PIXEL, land cover). Ignored by elevation models.
-     */
     resampling?: Resampling;
-    /**
-     * How the URL is signed, for storage whose URLs need a token that expires: the `id` of one of
-     * {@link CreateModelOptions.signers} (plain JSON: what a manifest or a catalog library writes), or a function
-     * that returns a fresh URL for `url`. Called once when the source is opened, and again when a read fails: the
-     * file is then reopened with the new URL and the read is retried once. It is not called for each range request.
-     * Default: the first of {@link CreateModelOptions.signers} that matches the URL, if any. Not used with `file`.
-     */
     sign?: string | ((url: string) => Promise<string>);
-    /**
-     * Opens the file later, when a style (or a height, or `getValuesAt`) first reads one of its bands, instead of
-     * when the model is created: its header is not requested until then. For the files of bands the first style
-     * does not show. Needs `bands` (their names cannot come from a file that is not open). At least one source must
-     * not be lazy, and a lazy file should lie where the other sources lie: the model's area is fixed when it is
-     * created.
-     *
-     * The tiles of a mosaic are not for `lazy`: the model needs every one of them to know what it covers, and
-     * LuciadRIA's first request is for the whole of it.
-     *
-     * @example
-     * ```ts
-     * // Four bands in four files: red, green and blue open now, nir when a style first asks for it.
-     * const model = await GeoTiffTileSetModel.create({sources: [
-     *     {url: redUrl, bands: ["red"]}, {url: greenUrl, bands: ["green"]}, {url: blueUrl, bands: ["blue"]},
-     *     {url: nirUrl, bands: ["nir"], lazy: true},
-     * ]});
-     * await model.setStyle({render: {type: "rgb", red: "nir", green: "red", blue: "green"}});   // opens nirUrl
-     * ```
-     */
     lazy?: boolean;
-    /**
-     * Who the URL's requests are sent as. `"none"`: nothing of the model's `credentials`, `requestHeaders` and
-     * `requestParameters` goes to this URL, nor this source's own: for a URL that was discovered (a file a catalog
-     * lists), which must not receive the catalog's token. A function decides per request and returns the options
-     * to use, or null for none: for storage with a token of its own.
-     *
-     * @example
-     * ```ts
-     * // A token for the catalog's files only, and another for the storage that holds one file.
-     * const model = await GeoTiffTileSetModel.create({requestHeaders: {Authorization: `Bearer ${catalogToken}`}, sources: [
-     *     {url: sameHostUrl},
-     *     {url: discoveredUrl, access: "none"},
-     *     {url: storageUrl, access: () => ({requestHeaders: {Authorization: `Bearer ${storageToken()}`}})},
-     * ]});
-     * ```
-     */
     access?: "none" | AccessHook;
-    /**
-     * Identifier of the input's coordinate reference (`"EPSG:2056"`), used when the file itself declares no EPSG
-     * reference: GeoTIFFs with a user-defined projection (GeoKey 32767) that only name it in a citation. The file's
-     * own EPSG reference always wins; this comes before the `.prj` lookup. A catalog usually states it (STAC's
-     * `proj:code`). Like the file's reference, it is not a reprojection: the
-     * georeferencing must be in it. Ignored with {@link CreateModelOptions.reference}.
-     */
     crsName?: string;
 }
 
-/** Elevation options of {@link CreateModelOptions.elevation}, used with `dataType: RasterDataType.ELEVATION`.
- *
- * @category Model */
-export interface ElevationOptions {
-    /**
-     * Which values are the heights: a band name (`"dem_2024"`), or an expression over the bands
-     * (`"where(isnan(lidar), national, lidar)"`, see {@link parseExpression}). Required when the model has several
-     * bands; with one band, that band is the height.
-     *
-     * LuciadRIA expects metres. The values are used as stored, after the input's `scale` and `offset`: nothing is
-     * converted, so a DEM in feet needs `scale: 0.3048` on its input. Where the result is NaN there is no data.
-     */
-    height?: string;
-    /**
-     * Number of samples along each side of an elevation tile, an integer >= 2. Default 64
-     * ({@link DEFAULT_ELEVATION_TILE_SIZE}), as in LuciadFusion. A value that is not an integer >= 2 makes
-     * `GeoTiffTileSetModel.create` and `asElevation` reject with a `RangeError`, before any request.
-     * {@link CreateModelOptions.tileSize} does not apply to elevation models.
-     */
-    tileSize?: number;
-    /**
-     * Height, in metres, given to LuciadRIA where there is no data. By default missing samples are delivered as
-     * nodata in the LuciadElev0 encoding (sample value 0), and LuciadRIA treats them as missing. Set a finite number
-     * to deliver that height instead (a non-finite value makes `GeoTiffTileSetModel.create` and `asElevation` reject with a
-     * `RangeError`).
-     */
-    noDataHeight?: number;
-}
-
-/** A value of {@link CreateModelOptions.resolve}: a URL, or the file itself.
- *
- * @category Model */
-export type ResolvedSource = string | URL | Blob | ArrayBuffer | GeoTIFF;
+/** The terrain options, under their engine name. @internal */
+export type ElevationOptions = TerrainOptions;
 
 /**
- * Options of {@link GeoTiffTileSetModel.create}: exactly one source (`url`, `file`, `sources` or `manifest`),
- * plus the options common to every source, including the HTTP options of {@link HttpAccessOptions}, which apply
- * to every request (files and manifests).
+ * What the engine is created with: a {@link GeoTiffSpec} and a {@link GeoTiffRuntime} brought to one flat list of
+ * options by `resolveSpec` (src/sources/resolve.ts), under the names the engine has always used. The documentation
+ * of each is on the spec and the runtime. Not part of the public API.
  *
- * @category Model
+ * @internal
  */
-export interface CreateModelOptions extends HttpAccessOptions {
-    /** Source: one GeoTIFF by URL, streamed with range requests. Shortcut for `sources: [{url}]`. */
+export interface EngineOptions extends HttpAccessOptions {
+    bandDescriptions?: Record<string, BandDetails>;
+    combine?: "bands" | "mosaic" | "time";
+    maxConcurrentOpens?: number;
+    signal?: AbortSignal;
+    referenceId?: string;
     url?: string | URL;
-    /** Source: one GeoTIFF from memory (`File`, `Blob`, `ArrayBuffer` or opened `GeoTIFF`). Shortcut for `sources: [{file}]`. */
     file?: Blob | ArrayBuffer | GeoTIFF;
-    /**
-     * Source: several GeoTIFFs, as bands (different names) and/or as a mosaic (the same name). Their order gives
-     * the input numbers of band locations (the first input is `f1`) and the mosaic priority (the first input with
-     * data at a pixel wins).
-     */
-    sources?: GeoTiffSource[];
-    /**
-     * Source: a manifest (these same options saved as JSON, see {@link StackManifest}): its URL, a `File` / `Blob`,
-     * JSON text or a parsed manifest. Options given next to `manifest` override the manifest's.
-     */
+    sources?: EngineSource[];
     manifest?: string | URL | Blob | StackManifest;
-    /**
-     * The bands of the one file given by `url` or `file`: names in file order, or descriptions, exactly as
-     * {@link GeoTiffSource.bands}. With `sources` or a `manifest`, each source has its own `bands`; giving this
-     * option as well is refused.
-     *
-     * @example
-     * ```ts
-     * const url = ...;   // a four-band COG
-     * const model = await GeoTiffTileSetModel.create({url, bands: ["red", "green", "blue", "nir"]});
-     * ```
-     */
     bands?: (string | BandDescription)[];
-    /**
-     * The period shown first, for a time series (see {@link GeoTiffSource.period}). Default: the last period.
-     */
     period?: string;
-    /**
-     * Imagery only: the style, or a function that receives the band names and returns the style. Default for
-     * `url`, `file`, `sources` and manifests without a style: a single-band palette file gets its colour table,
-     * every other model {@link autoStyle} of the bands that are opened at once (not those of `lazy` sources).
-     * A style that reads bands of `lazy` sources opens them. Rejected with a `RangeError` together with
-     * `dataType: ELEVATION`.
-     */
     style?: BandStyle | ((bandNames: string[]) => BandStyle);
-    /**
-     * `RasterDataType.IMAGE` (default) for imagery, `RasterDataType.ELEVATION` for terrain (heights in metres, see
-     * {@link ElevationOptions}). LuciadRIA fixes the data type of a model when it is created: use
-     * {@link GeoTiffTileSetModel.asElevation} and {@link GeoTiffTileSetModel.withStyle} for the other kind.
-     */
     dataType?: RasterDataType;
-    /** Terrain only: which values are the heights, tile size and nodata height, see {@link ElevationOptions}. */
     elevation?: ElevationOptions;
-    /**
-     * Overrides the reference of every input (the files are then not checked for a common reference, and no
-     * `.prj` file is requested). The sources' georeferencing is still used for their position, so it must be in
-     * this reference: no reprojection happens. Use `getReference("CRS:1")` for a file without georeferencing, in
-     * pixel coordinates. Default: the files' EPSG reference, else for a URL the reference of a `.prj` file next to
-     * it.
-     */
     reference?: CoordinateReference;
-    /**
-     * Gives the definition of a coordinate reference LuciadRIA does not know, so that files in any EPSG code open in
-     * one call. Called with the identifier the files declare (`"EPSG:32633"`) when LuciadRIA has no reference of that
-     * name; return its WKT (for example from your own service, or `gdalsrsinfo -o wkt1`), or `null` when unknown. The
-     * result is parsed with LuciadRIA's `parseWellKnownText` and registered with `addReference` under that
-     * identifier, so later models use it directly. Not called with `options.reference`. When it returns `null`,
-     * rejects or gives WKT LuciadRIA cannot parse, `create` rejects with `UnknownIdentifier` (`originalError` holds
-     * the reason).
-     *
-     * @example
-     * ```ts
-     * import {RasterTileSetLayer} from "@luciad/ria/view/tileset/RasterTileSetLayer.js";
-     *
-     * const map = ...;                                          // your LuciadRIA WebGLMap
-     * const url = ...;                                          // URL of a COG in any EPSG code
-     * const wktOf = async (identifier: string): Promise<string | null> => ...;   // your source of WKT definitions
-     * const model = await GeoTiffTileSetModel.create({url, resolveReference: wktOf});
-     * map.layerTree.addChild(new RasterTileSetLayer(model, {label: "COG"}));
-     * ```
-     */
     resolveReference?: (identifier: string) => Promise<string | null>;
-    /**
-     * Called after every request the model makes, from `create` on: the manifest,
-     * the headers and data of the files, `.prj` files. For logs, request counters and progress; see
-     * {@link RiaGeoTiffRequest}. URLs are reported unsigned and before `rewriteUrl`. Twins share it.
-     *
-     * @example
-     * ```ts
-     * import {RasterTileSetLayer} from "@luciad/ria/view/tileset/RasterTileSetLayer.js";
-     *
-     * const map = ...;   // your LuciadRIA WebGLMap
-     * const url = ...;   // URL of a COG
-     * let requests = 0;
-     * const model = await GeoTiffTileSetModel.create({url, onRequest: (r) => {
-     *     requests++;
-     *     console.debug(r.kind, r.method, r.url, r.range ?? "", r.status ?? r.error, `${Math.round(r.ms)} ms`);
-     * }});
-     * map.layerTree.addChild(new RasterTileSetLayer(model, {label: "COG"}));
-     * ```
-     */
     onRequest?: RiaGeoTiffRequestListener;
-    /**
-     * Imagery only: tile width and height in pixels, an integer from 16 to 4096. Default 256; normally 256 or 512.
-     * Larger tiles mean fewer, larger reads and renders per view. Another value makes `GeoTiffTileSetModel.create`
-     * reject with a `RangeError`, before any request. Elevation models use {@link ElevationOptions.tileSize}
-     * instead (this option is then not checked).
-     */
     tileSize?: number;
-    /**
-     * geotiff.js decoder pool (web workers). Default: one pool shared by all models, created on first use in
-     * browsers with one worker per CPU core (geotiff.js' default), and none outside browsers. `null` decodes on
-     * the main thread.
-     */
     pool?: Pool | null;
-    /**
-     * Called with a {@link GeoTiffReadError} when data of a file cannot be read while serving tiles or statistics;
-     * its `recovery` says what the model does about it (a finer image, asking again, or no data). Same as calling
-     * `model.addReadErrorListener` right after creation. Without listeners the errors are logged with
-     * `console.warn`.
-     */
     onReadError?: GeoTiffReadErrorListener;
-    /**
-     * Memory limit of the decoded tile cache, in MiB. Default 256. The cache holds the band values of rendered
-     * tiles (Float32, `tileSize × tileSize × 4` bytes per band per tile: 256 KiB at 256 px), so restyling needs no
-     * reads. It is shared with twins, and the least recently used tiles are dropped first.
-     */
     cacheSize?: number;
-    /**
-     * Memory limit of the fetched-bytes cache of each input, in MiB: the raw (still compressed) bytes of range
-     * requests, kept in 64 KiB blocks so that reading a block again costs a decode, not a request. Default 16
-     * (256 blocks). Each input has its own cache, shared with twins, so a model can hold up to `byteCacheSize`
-     * MiB times the number of sources: lower it for large mosaics, raise it for few sources viewed at length. A
-     * value that is not a positive number makes `GeoTiffTileSetModel.create` reject with a `RangeError`.
-     */
     byteCacheSize?: number;
-    /**
-     * Called while `create` opens the files, after each one: how many are open, of how many. For a progress bar
-     * when a model has hundreds of sources (each is one small request). Lazy sources are not counted: they are
-     * opened later. Errors thrown by the listener are logged and ignored.
-     *
-     * @example
-     * ```ts
-     * const model = await GeoTiffTileSetModel.create({sources, onProgress: ({opened, total}) => bar.set(opened / total)});
-     * ```
-     */
     onProgress?: (progress: { opened: number; total: number }) => void;
-    /**
-     * How many reads of the files run at the same time; the others wait their turn. Default 24. A tile of a large
-     * mosaic touches every file under it, and thousands of requests at once are refused by browsers. Raise it for
-     * a server that answers many requests in parallel (HTTP/2), lower it for one that limits them. A value that is
-     * not a whole number of at least 1 makes `GeoTiffTileSetModel.create` reject with a `RangeError`.
-     */
     maxConcurrentReads?: number;
-    /**
-     * Largest amount of data one read may decode, in MiB: the window of an image times its bands and bytes per
-     * sample. Default 256. A file without overviews is read at full resolution even zoomed out, so a large one would
-     * decode all of it at once and can crash the browser tab. A read over the limit is not made: its area is shown
-     * as no data and reported as a {@link GeoTiffReadError} whose `originalError` has cause `READ_TOO_LARGE`, and it
-     * appears when zoomed in, where reads are smaller. `getModelInfo().zoomedOutBytes` says beforehand whether the
-     * whole file fits. A value that is not a positive number makes `GeoTiffTileSetModel.create` reject with a
-     * `RangeError`; `Infinity` turns the guard off.
-     */
     maxReadSize?: number;
-    /**
-     * Number of decoded file blocks kept in memory, shared by all sources of the model and its twins. Default 96.
-     * Tiles are usually smaller than the blocks of the files, so neighbouring tiles reuse a decoded block instead
-     * of decoding it again. A block uses `blockWidth × blockHeight × bands × bytes per sample`: a 512 × 512 Float32
-     * single-band block is 1 MiB, a 1024 × 1024 one 4 MiB.
-     */
     decodedBlocks?: number;
-    /**
-     * Number of sample points along the longer side of the area used for statistics; the shorter side gets
-     * proportionally fewer. Default 512. Larger values give more precise stretches and cost more reads.
-     */
     statisticsSize?: number;
-    /**
-     * Signers for URLs that need tokens (see {@link UrlSigner}). A source names one by its `id` (`sign: "..."`);
-     * a source without `sign` is signed by the first whose `matches(url)` is true. Default: none: write one for
-     * your storage, or take the ones a catalog library provides. Not used for `file` sources.
-     */
     signers?: UrlSigner[];
-    /**
-     * Rewrites every input URL before it is opened, after signing, for example through a CORS proxy. It applies
-     * to GeoTIFF URLs and to the `.prj` files next to them (signed and rewritten as their GeoTIFF), not to the
-     * manifest URL.
-     */
     rewriteUrl?: (url: string) => string;
-    /**
-     * Manifest source only: base URL for relative input URLs. Default: the manifest's own URL when opened from one.
-     */
     base?: string;
-    /**
-     * Manifest source only: resolves an input URL yourself (local files dropped with the manifest, a proxy, ...):
-     * receives the `url` of each input exactly as written in the manifest and returns a URL or the file itself.
-     * When given, `base` is not used.
-     */
     resolve?: (url: string) => ResolvedSource | Promise<ResolvedSource>;
-    /**
-     * Decides per request which credentials, headers and parameters to send, replacing the default rule: the
-     * options go only to the origin of a URL the application gave for them (`url`, `sources[i].url`, the manifest
-     * URL, files a manifest lists on its own origin), never to discovered URLs (files of a manifest on another
-     * origin, sources that say `access: "none"`, signer token endpoints). Return `null` for none.
-     *
-     * Called before every request (so it can return a renewed token) with the URL and its kind: `"file"` for
-     * GeoTIFFs and `.prj` files, `"manifest"` (`"source"` is only used by `identifySource`). Not called for signer
-     * token endpoints, nor for a source with an `access` of its own.
-     */
     access?: AccessHook;
 }
 
@@ -483,7 +167,7 @@ export interface GeoTiffTileSetModelInfo {
     canBeElevation: boolean;
     /**
      * Bytes one read decodes to show the whole file zoomed out: its coarsest image (the full-resolution one when it
-     * has no overviews), every band. Over `maxReadSize` (256 MiB by default), zoomed-out tiles are shown as no
+     * has no overviews), every band. Over `limits.readSize` (256 MiB by default), zoomed-out tiles are shown as no
      * data until the view is zoomed in: convert the file to a COG to see all of it at any scale.
      */
     zoomedOutBytes: number;
@@ -596,9 +280,9 @@ interface HttpState { credentials?: boolean | RequestCredentials; requestHeaders
 interface OpenFile {
     index: number;
     /** The options of the next request to this file. */
-    access: () => HttpRequestOptions | null;
+    access: () => HttpAccessOptions | null;
     blocks: DecodedBlockCache;
-    input: GeoTiffSource;
+    input: EngineSource;
     url?: string;
     tiff: GeoTIFF;
     images: GeoTIFFImage[];
@@ -618,7 +302,11 @@ interface OpenFile {
     outages?: Set<string>;
 }
 
-interface BandPart { file: OpenFile; sample: number; scale: number; offset: number }
+interface BandPart {
+    file: OpenFile; sample: number; scale: number; offset: number;
+    /** The band holds classes (a style drew it with a class table, or tested it in a mask): read without blending. */
+    classes?: boolean;
+}
 
 interface BandSource { key: string; info: BandInfo; parts: BandPart[] }
 
@@ -653,7 +341,7 @@ interface Shared {
 }
 
 /** A source that is not open yet: the keys and descriptions of its bands. */
-interface PendingSource { input: GeoTiffSource; names: string[]; bands: BandDescription[] }
+interface PendingSource { input: EngineSource; names: string[]; bands: BandDescription[] }
 
 /**
  * Lazy sources: opened when a style first reads their bands. Shared by a model and its twins:
@@ -663,10 +351,10 @@ interface DeferredInputs {
     /** Sources not opened yet, in source order, with the keys and descriptions of the bands each gives. */
     pending: PendingSource[];
     /** The opening in flight of each pending input (cleared on failure, so it is retried). */
-    opening: Map<GeoTiffSource, Promise<void>>;
+    opening: Map<EngineSource, Promise<void>>;
     blocks: DecodedBlockCache;
     http: HttpState;
-    /** The reference identifier of the opened sources (undefined with `options.reference`). */
+    /** The reference identifier of the opened sources (undefined when the spec gives a reference). */
     referenceId?: string | null;
     /** Every band name, opened or not, in input order (the order of `getBandNames`). */
     names: string[];
@@ -681,11 +369,11 @@ interface ModelInit {
     deferred: DeferredInputs | null;
     extent: [number, number, number, number];
     mode: ImageMode | ElevationMode;
-    options: CreateModelOptions;
+    options: EngineOptions;
     shared: Shared;
     source: ModelSource;
     /** Every source the model was given, in the order given (opened or not). */
-    all: GeoTiffSource[];
+    all: EngineSource[];
     /** The finest pixel size of the model, x and y: of the files opened at creation and of what lazy sources declare. */
     finest: [number, number];
     /** The period shown (a twin may show another); null for a model without periods. */
@@ -712,7 +400,7 @@ const noop = () => undefined;
  *   {@link setStyle} re-renders without requests when the bands it needs are cached. Statistics-based stretches use
  *   statistics of a coarse grid over the whole data extent (see {@link computeStatistics}), so colours do not
  *   change when the user pans or zooms.
- * - **Terrain** (`dataType: RasterDataType.ELEVATION`): heights from one band or an expression, used as metres,
+ * - **Terrain** (`terrain: true` in the spec): heights from one band or an expression, used as metres,
  *   served as LuciadFusion serves elevation (64 x 64 point samples per tile, as LuciadElev0 PNG tiles).
  * - **Mosaics**: sources whose bands have the same name form one band; the first input with data at a pixel wins.
  *
@@ -757,14 +445,14 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
     private readonly _pool: Pool | null | undefined;
     private readonly _statisticsSize: number;
     private readonly _cacheLimit: number;
-    /** {@link CreateModelOptions.maxReadSize}, in bytes. */
+    /** {@link GeoTiffSpec}, in bytes. */
     private readonly _maxReadBytes: number;
     private readonly _shared: Shared;
     private readonly _extent: [number, number, number, number];
     private _elevation: ElevationMode | null;
     private _period: string | null;
     private _spec: BandStyle | null;
-    private readonly _httpOptions: CreateModelOptions;
+    private readonly _httpOptions: EngineOptions;
     private readonly _perf = {tiles: 0, cacheHits: 0, reads: 0, readMs: 0, renderMs: 0};
     private readonly _styleListeners = new Set<() => void>();
     private _style: CompiledStyle | null;
@@ -803,67 +491,62 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
     // ------------------------------------------------------------------------------------------------- factory
 
     /**
-     * Creates a model from exactly one source: `url`, `file`, `sources` or `manifest` (see
-     * {@link CreateModelOptions}). The promise resolves when the model is ready to be put in a layer, with the
+     * Creates a model: `spec` says what the data is, `runtime` how it is run. The spec names exactly one source
+     * (`url`, `file`, `sources` or `manifest`, see {@link GeoTiffSpec}); the runtime is optional (see
+     * {@link GeoTiffRuntime}). The promise resolves when the model is ready to be put in a layer, with the
      * statistics its style needs, so the first tiles already use the final stretch.
      *
      * Requests made before the promise resolves, in this order:
      *
-     * 1. **Source**: a manifest URL is fetched once.
-     * 2. **Headers**: each source that is not `lazy` is signed (when a signer matches) and opened, at most 8 at a time. Opening reads
-     *    the file's header in whole 64 KiB range requests: usually one, more when the header is large (many
-     *    overviews or tiles). A server without range support sends the whole file.
-     * 3. **References**: for each URL input without an EPSG reference or `crsName` (and no `options.reference`), one request
-     *    for a `.prj` file next to it, made as the file's own requests are: signed with the input's signer, passed
-     *    through `rewriteUrl`, with the input's HTTP options (or `access` hook, kind `"file"`).
+     * 1. **Manifest**: a manifest URL is fetched once.
+     * 2. **Headers**: each source that is not `lazy` is signed (when a signer matches) and opened, 8 at a time
+     *    (`limits.concurrentOpens`). Opening reads the file's header in whole 64 KiB range requests: usually one,
+     *    more when the header is large (many overviews or tiles). A server without range support sends the whole
+     *    file.
+     * 3. **References**: for each URL source without an EPSG reference or `crsName` (and no `reference` in the
+     *    spec), one request for a `.prj` file next to it, made as the file's own requests are.
      * 4. **Statistics** (imagery whose style has a `percentile`, `stddev` or `minmax` stretch, as the default style
-     *    has): a grid of at most `statisticsSize` points per side over the whole data extent, read from the
-     *    overview whose pixels match the grid spacing. This costs a few blocks per input, more for large mosaics.
-     *    Fixed stretches and elevation models read no data here.
+     *    has): a grid of at most `limits.statisticsSize` points per side over the whole data extent, read from the
+     *    overview whose pixels match the grid spacing. Fixed stretches and terrain read no data here.
      *
-     * - **Bands**: each source's `bands` (names, or descriptions with a role, aliases, a title, ...; `bands` on
-     *   `create` for the one file of `url` or `file`), else the file's GDAL band descriptions, else `b1`…`bN`.
-     *   Terrain from several single-band sources without `bands` is one mosaic band, `elevation`.
-     * - **Time series**: sources with a `period` are their bands over time; the model starts on `period`, else on
-     *   the last one.
-     * - **Mosaics**: the same band name in several sources is one band; the first input with data at a pixel wins.
-     *   The extent is the union of the sources, which must all use the same reference.
-     * - **Elevation** (`dataType: RasterDataType.ELEVATION`): one band is the height; with several,
-     *   `elevation.height` names one or combines them with an expression.
+     * - **Bands**: each source's `bands` (names, or descriptions; `bands` in the spec for the one file of `url` or
+     *   `file`), else `red`, `green`, `blue` for a colour image, else the file's GDAL band descriptions, else
+     *   `b1`…`bN`. What a name means can be said once, in `bandDescriptions`.
+     * - **Time series**: sources with a `period` are their bands over time; the model starts on the spec's
+     *   `period`, else on the last one.
+     * - **Mosaics**: the same band name in several sources is one band; the first source with data at a pixel
+     *   wins. The extent is the union of the sources, which must all use the same reference.
+     * - **Terrain** (`terrain: true`): one band is the height; with several, `terrain.height` names one or combines
+     *   them with an expression.
      * - **Lazy sources** (`lazy: true`) give their bands without being opened: they are opened when a style first
-     *   reads them, or, with an `extent`, when the map first needs their area.
+     *   reads them.
      *
      * The function never throws synchronously: every problem rejects the promise, and nothing is cached after a
-     * rejection, so calling `GeoTiffTileSetModel.create` again retries from the start. Inputs are signed (their `sign`, else a
-     * matching signer) and rewritten (`rewriteUrl`) before opening. Files do not have to be COGs: a GeoTIFF in
-     * strips or without overviews opens too, but reads more data per tile.
+     * rejection, so calling it again retries from the start. Files do not have to be COGs: a GeoTIFF in strips or
+     * without overviews opens too, but reads more data per tile.
      *
-     * @param options exactly one source, and the model options, see {@link CreateModelOptions}
-     * @returns a promise for the model, with the statistics its style needs. Without `options.style` the model
-     *   starts with a default style (a single-band palette file's colours, else `autoStyle(bandNames)`): read it with `getStyle()`, for example to fill a style editor.
-     *   Whether each file is a COG is in `getBands()[i].locations[j].isCog`.
-     * @throws {@link GeoTiffModelError} (rejection) with `cause` `ERROR_LOADING_FILE` when a file cannot be fetched
-     *   or read (`originalError` holds the network or geotiff.js error), `BoundsMissing` when a file has no
-     *   georeferencing or no EPSG reference (and no `options.reference`), `UnknownIdentifier` when LuciadRIA does
-     *   not know the reference (`identifier` holds it), `REFERENCE_MISMATCH` when the sources declare different
-     *   references, `INVALIDELEVATION` when elevation is requested from data that cannot hold heights
-     *   (`pixelFormat` describes it)
-     * @throws {@link StyleError} (rejection) when the style (or `elevation.height`) is invalid for the bands;
-     *   `path` names the property
-     * @throws {@link ManifestError} (rejection) with the `problems` when a manifest is invalid
-     * @throws `RangeError` (rejection) for invalid options: not exactly one source, no sources, an input without
-     *   `url` or `file`, invalid or duplicate band locations, a band name that is not an identifier, no band named,
-     *   a `style` with elevation, a missing `elevation.height` with several bands (the message lists the bands), a
-     *   non-finite `elevation.noDataHeight`, an `elevation.tileSize` that is not an integer >= 2, an imagery
-     *   `tileSize` that is not an integer from 16 to 4096, a `byteCacheSize` or `maxReadSize` that is not a positive number
-     * @throws `Error` (rejection) for a manifest URL that answers with an HTTP error status, or a relative URL in a
-     *   manifest without a base (see {@link CreateModelOptions.base})
-     * @throws `SyntaxError` (rejection) when manifest text is not JSON
+     * @param spec what to open: exactly one source and what is said about it, see {@link GeoTiffSpec}
+     * @param runtime how to run it: credentials, signers, listeners, limits, see {@link GeoTiffRuntime}. Default none.
+     * @returns a promise for the model: typed as terrain for a spec with `terrain`, as imagery otherwise (the full
+     *   class for a manifest, whose kind is not known when the code is compiled). Without a style in the spec the
+     *   model starts with a default style (a single-band palette file's colours, else `autoStyle(bandNames)`).
+     * @throws {@link GeoTiffModelError} (rejection) with code `"file.load-failed"` when a file cannot be fetched or
+     *   read (`cause` holds the network or geotiff.js error), `"file.bounds-missing"` when a file has no
+     *   georeferencing or no EPSG reference (and the spec gives none), `"reference.unknown"` when LuciadRIA does
+     *   not know the reference (`params.identifier`), `"reference.mismatch"` when the sources declare different
+     *   references (`params.references`), `"elevation.invalid-band"` when terrain is asked of data that cannot hold
+     *   heights (`params.pixelFormat`)
+     * @throws {@link StyleError} (rejection) when the style (or `terrain.height`) is invalid for the bands; `path`
+     *   names the property
+     * @throws {@link ManifestError} (rejection) when a manifest cannot be fetched (`"manifest.fetch-failed"`), is not
+     *   JSON (`"manifest.not-json"`) or is invalid (`"manifest.invalid"`, with its `problems`)
+     * @throws `RangeError` (rejection) for a spec or a runtime that cannot be right: not exactly one source, an
+     *   unknown property (the message names it and lists the known ones), an option of an earlier version (the
+     *   message says where it went), sources that are not what `combine` says, a number out of range
      *
      * @example
      * ```ts
      * import {RasterTileSetLayer} from "@luciad/ria/view/tileset/RasterTileSetLayer.js";
-     * import {RasterDataType} from "@luciad/ria/model/tileset/RasterDataType.js";
      *
      * const map = ...;   // your LuciadRIA WebGLMap
      *
@@ -874,21 +557,24 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      *
      * // One DEM as terrain.
      * const demUrl = ...;   // URL of a single-band DEM
-     * const terrain = await GeoTiffTileSetModel.create({url: demUrl, dataType: RasterDataType.ELEVATION});
+     * const terrain = await GeoTiffTileSetModel.create({url: demUrl, terrain: true});
      * map.layerTree.addChild(new RasterTileSetLayer(terrain, {label: "Terrain"}));
      *
-     * // Name the bands of the file, in its order, then style by name.
-     * const named = await GeoTiffTileSetModel.create({
-     *   url: cogUrl,
-     *   bands: ["blue", "green", "red", "nir"],
-     *   style: {render: {type: "pseudocolor", expression: "(nir - red) / (nir + red)", stretch: [-0.2, 0.9]}},
-     * });
+     * // Name the bands of the file, in its order, then style by name; with a token for its server.
+     * const token = ...;    // the application's
+     * const named = await GeoTiffTileSetModel.create(
+     *     {url: cogUrl, bands: ["blue", "green", "red", "nir"], style: "ndvi"},
+     *     {requestHeaders: {Authorization: `Bearer ${token}`}});
      * map.layerTree.addChild(new RasterTileSetLayer(named, {label: "NDVI"}));
      * ```
      */
-    static async create(options: CreateModelOptions): Promise<GeoTiffTileSetModel> {
-        const {resolveSource} = await import("./sources/resolve.js");
-        const resolved = await resolveSource(options);
+    static create(spec: GeoTiffSpec & { terrain: true | TerrainOptions }, runtime?: GeoTiffRuntime): Promise<GeoTiffTerrainModel>;
+    static create(spec: GeoTiffSpec & { manifest: string | URL | Blob | StackManifest }, runtime?: GeoTiffRuntime): Promise<GeoTiffTileSetModel>;
+    static create(spec: GeoTiffSpec & { terrain?: false }, runtime?: GeoTiffRuntime): Promise<GeoTiffImageryModel>;
+    static create(spec: GeoTiffSpec, runtime?: GeoTiffRuntime): Promise<GeoTiffTileSetModel>;
+    static async create(spec: GeoTiffSpec, runtime: GeoTiffRuntime = {}): Promise<GeoTiffTileSetModel> {
+        const {resolveSpec} = await import("./sources/resolve.js");
+        const resolved = await resolveSpec(spec, runtime);
         return GeoTiffTileSetModel.build(resolved.sources, resolved.options, resolved.source);
     }
 
@@ -897,7 +583,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      *
      * @internal
      */
-    static async build(all: GeoTiffSource[], options: CreateModelOptions, source: ModelSource): Promise<GeoTiffTileSetModel> {
+    static async build(all: EngineSource[], options: EngineOptions, source: ModelSource): Promise<GeoTiffTileSetModel> {
         if (!all?.length) throw new RangeError("GeoTiffTileSetModel needs at least one source");
         all.forEach((source, i) => checkSource(source, i));
         // The sources opened later: those that say so.
@@ -921,11 +607,22 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         if (options.maxConcurrentReads !== undefined && !(Number.isInteger(options.maxConcurrentReads) && options.maxConcurrentReads >= 1)) {
             throw new RangeError(`maxConcurrentReads must be a whole number of at least 1, got ${options.maxConcurrentReads}`);
         }
+        if (options.maxConcurrentOpens !== undefined && !(Number.isInteger(options.maxConcurrentOpens) && options.maxConcurrentOpens >= 1)) {
+            throw new RangeError(`limits.concurrentOpens must be a whole number of at least 1, got ${options.maxConcurrentOpens}`);
+        }
+        const signal = options.signal;
+        const stopped = () => { if (signal?.aborted) throw signal.reason ?? new DOMException("The creation of the model was aborted", "AbortError"); };
+        stopped();
+        // The spec's reference, by its identifier: resolved before any file is opened (also one LuciadRIA does not know).
+        if (options.referenceId !== undefined && !options.reference) {
+            options = {...options, reference: await referenceFor(options.referenceId, options.resolveReference)};
+        }
         const blocks = new DecodedBlockCache(options.decodedBlocks ?? 96);
         const http: HttpState = {credentials: options.credentials, requestHeaders: options.requestHeaders, requestParameters: options.requestParameters};
         // Each file is one small request (its header), eight at a time: a mosaic of hundreds of tiles takes a while.
         let filesOpen = 0;
-        const files = await mapLimited(sources, 8, async (input) => {
+        const files = await mapLimited(sources, options.maxConcurrentOpens ?? 8, async (input) => {
+            stopped();
             const file = await openInput(input, options, blocks, http);
             filesOpen++;
             try {
@@ -965,7 +662,8 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         // Terrain from single-band files without names is a tiled DEM: one band, a mosaic in source order.
         const tiledDem = options.dataType === RasterDataType.ELEVATION && files.length > 1 && files.every((f) => f.bandCount === 1 && f.input.bands === undefined);
         for (const file of files) {
-            const declared = tiledDem ? [{sample: 0, description: {name: "elevation"}}] : await declaredBands(file, all.indexOf(file.input));
+            const declared = tiledDem ? [{sample: 0, description: {name: "elevation", ...options.bandDescriptions?.elevation}}]
+                : await declaredBands(file, all.indexOf(file.input), options.bandDescriptions);
             for (const d of declared) await addBandTo(bands, file, d.sample, d.description);
         }
         if (bands.length === 0) throw new RangeError("The sources name no band: the model would have no bands");
@@ -985,6 +683,12 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         } : null;
         const entries = entriesOf(bands, deferred);
         checkBandEntries(entries);
+        stopped();
+        if (options.combine) {
+            checkCombine(options.combine, all.map((input) => ({period: input.period,
+                names: deferredInputs.has(input) ? (describedBands(input.bands, "bands") ?? []).map((d) => d.name)
+                    : bands.filter((b) => b.parts.some((p) => p.file.input === input)).map((b) => b.info.name)})));
+        }
         const periods = periodsOf(entries);
         if (options.period !== undefined && !periods.includes(options.period)) {
             throw new RangeError(`period "${options.period}" is not a period of the sources${periods.length ? ` (${periods.join(", ")})` : ": they have none"}`);
@@ -1006,6 +710,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         const model = new GeoTiffTileSetModel({...base, spec, mode: {kind: "image", style: compileFor(spec, entries, period, keysOf(bands, deferred))}});
         // A style given to create may read bands of lazy sources: they are opened now.
         await model.openBands(model._style!.requiredBands);
+        model.noteClasses(model._style!);
         await model.ensureStatistics(model._style!);
         return model;
     }
@@ -1061,7 +766,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         for (const file of files) {
             file.index = this._init.files.length;
             this._init.files.push(file);
-            for (const d of await declaredBands(file, -1)) await addBandTo(this._init.bands, file, d.sample, d.description);
+            for (const d of await declaredBands(file, -1, options.bandDescriptions)) await addBandTo(this._init.bands, file, d.sample, d.description);
         }
         deferred.pending = deferred.pending.filter((p) => !entries.includes(p));
     }
@@ -1069,27 +774,32 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
     // ------------------------------------------------------------------------------------------------- public API
 
     /**
-     * What the model was opened from: `"sources"` (`url`, `file` or `sources`) or `"manifest"`, with the manifest.
-     * Twins share the source. Makes no requests. For the files themselves, see `toManifest(model).sources`; for the
-     * periods of a time series, {@link getPeriods}.
+     * The spec of the model as it is now: its sources (what is true of all of them said once, in `defaults` and
+     * `bandDescriptions`), the style, period, terrain options, reference and tile size in use. Give it to
+     * {@link GeoTiffTileSetModel.create} to open the same model again; `toManifest(model)` is this spec with a
+     * manifest's envelope. For a model opened from a manifest it also holds the manifest's title, description,
+     * attribution and named styles.
      *
-     * @returns the source description
+     * Plain JSON, except a source's `file` (a model opened from memory) and a style with functions. Never in it:
+     * credentials, headers, parameters and the rest of the runtime. Makes no requests.
      *
      * @example
      * ```ts
-     * const {kind, manifest} = model.getSource();
-     * if (kind === "manifest") console.log(`opened from a manifest with ${manifest!.sources!.length} files`);
+     * const saved = JSON.stringify(model.spec);                              // a model opened from URLs
+     * const again = await GeoTiffTileSetModel.create(JSON.parse(saved));
      * ```
      */
-    getSource(): ModelSource {
-        return {...this._init.source};
+    get spec(): SourcesSpec {
+        const m = this._init.source.manifest;
+        const envelope = m ? Object.fromEntries((["title", "description", "attribution", "styles"] as const).filter((k) => m[k] !== undefined).map((k) => [k, m[k]])) : {};
+        return {...envelope, ...specOfModel(this)};
     }
 
     /**
      * Names of the available bands, in input order: every band a style can read, including
      * those of `lazy` sources that are not opened yet; {@link getBands} lists the opened ones.
      *
-     * @returns the band names (in the order of `options.bands` when it was given)
+     * @returns the band names (in the order of the spec's `bands` when it was given)
      */
     getBandNames(): string[] {
         this.syncBands();
@@ -1111,6 +821,30 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
     /** Compiles a style written with names, aliases and roles for the model's current period. */
     private compile(style: BandStyle): CompiledStyle {
         return compileFor(style, this.entries(), this._period, this.keys());
+    }
+
+    /**
+     * Notes the bands a style treats as classes (drawn with a class table, or tested by values or bits in a mask):
+     * they are read with nearest neighbour from then on, by this model and its twins, unless their source says how
+     * to resample. Between two classes there is no class: blending would draw one that is not in the data. What was
+     * read of such a band before is read again.
+     */
+    private noteClasses(compiled: CompiledStyle): void {
+        const {render, mask} = compiled.style;
+        const keys = new Set<string>();
+        if (render.type === "pseudocolor" && render.band && typeof render.colorMap === "object" && isColorTable(render.colorMap)) keys.add(render.band);
+        for (const rule of mask ?? []) if (rule.band && rule.expression === undefined && (rule.values || rule.bits)) keys.add(rule.band);
+        let changed = false;
+        for (const key of keys) {
+            const band = this._bands.get(key) ?? this._init.bands.find((b) => b.key === key);
+            for (const part of band?.parts ?? []) {
+                if (part.classes || part.file.input.resampling !== undefined || part.file.resampling === "nearest") continue;
+                part.classes = true;
+                changed = true;
+            }
+            if (band && band.parts.every((p) => p.classes || p.file.resampling === "nearest")) band.info.resampling = "nearest";
+        }
+        if (changed) this.clearCache();
     }
 
     /**
@@ -1152,30 +886,32 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      * slider.onchange = () => void model.setPeriod(model.getPeriods()[slider.value]);
      * ```
      */
-    async setPeriod(period: string): Promise<void> {
+    async setPeriod(period: string): Promise<"applied" | "superseded"> {
         const periods = this.getPeriods();
         if (!periods.includes(period)) throw new RangeError(`"${period}" is not a period of the model${periods.length ? ` (${periods.join(", ")})` : ": it has none"}`);
-        if (period === this._period) return;
+        if (period === this._period) return "applied";
         if (this._elevation) {
             const options = this._elevation.options;
             // The last call wins, as for imagery: an earlier one that finishes opening later changes nothing.
             const token = ++this._styleToken;
             await this.openBands(heightKeys(options.height, this.entries(), period));
-            if (token !== this._styleToken) return;
+            if (token !== this._styleToken) return "superseded";
             this._elevation = elevationMode([...this._init.bands], options, this.entries(), period);
             this._period = period;
             this.invalidate();
-            return;
+            return "applied";
         }
         const compiled = compileFor(this._spec!, this.entries(), period, this.keys());
         const token = ++this._styleToken;
         await this.openBands(compiled.requiredBands);
+        this.noteClasses(compiled);
         await this.ensureStatistics(compiled);
-        if (token !== this._styleToken) return;
+        if (token !== this._styleToken) return "superseded";
         this._period = period;
         this._style = compiled;
         this._styleListeners.forEach((l) => l());
         this.invalidate();
+        return "applied";
     }
 
     /**
@@ -1281,11 +1017,11 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
     }
 
     /**
-     * Whether this is a terrain model (`dataType: RasterDataType.ELEVATION`, or made with {@link asElevation}): it
-     * has no style, and goes on the map as LuciadRIA's elevation. Same as `dataType === RasterDataType.ELEVATION`,
+     * Whether this is a terrain model (`terrain` in the spec, or made with {@link toTerrain}): it
+     * has no style, and goes on the map as LuciadRIA's elevation. Same as `dataType === RasterDataType.ELEVATION` (LuciadRIA's property),
      * without importing LuciadRIA's enum.
      */
-    get isElevation(): boolean {
+    get isTerrain(): boolean {
         return this._elevation !== null;
     }
 
@@ -1305,7 +1041,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      * @returns the band name or expression that gives the heights, with the tile size and the nodata height (when
      *   set); null for imagery models
      */
-    getElevation(): {
+    getTerrain(): {
         /** Band name or expression that gives the heights. */
         height: string;
         /** Number of samples along each side of a tile. */
@@ -1337,8 +1073,8 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      * @returns a promise that resolves when the style is applied (or superseded by a later call)
      * @throws {@link StyleError} (rejection) when the style is invalid for the bands; `path` names the property, and
      *   the current style stays in use
-     * @throws {@link GeoTiffModelError} (rejection) when an asset the style needs cannot be opened (`ERROR_LOADING_FILE`)
-     *   or uses another reference (`REFERENCE_MISMATCH`); the current style stays in use, and a later call retries
+     * @throws {@link GeoTiffModelError} (rejection) when an asset the style needs cannot be opened (code `"file.load-failed"`)
+     *   or uses another reference (`"reference.mismatch"`); the current style stays in use, and a later call retries
      * @throws `RangeError` (rejection) for an elevation model (make an imagery twin with {@link withStyle})
      *
      * @example
@@ -1349,17 +1085,20 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      * });
      * ```
      */
-    async setStyle(style: BandStyle): Promise<void> {
-        if (this._elevation) throw new RangeError("An elevation model has no style: make an imagery twin with withStyle()");
+    async setStyle(style: BandStyle | string): Promise<"applied" | "superseded"> {
+        if (this._elevation) throw new RangeError("A terrain model has no style: make an imagery twin with toImagery(style)");
+        if (typeof style === "string") style = presetStyle(style);
         const compiled = this.compile(style);
         const token = ++this._styleToken;
         await this.openBands(compiled.requiredBands);
+        this.noteClasses(compiled);
         await this.ensureStatistics(compiled);
-        if (token !== this._styleToken) return;
+        if (token !== this._styleToken) return "superseded";
         this._style = compiled;
         this._spec = style;
         this._styleListeners.forEach((l) => l());
         this.invalidate();
+        return "applied";
     }
 
     /**
@@ -1389,9 +1128,11 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      * map.layerTree.addChild(new RasterTileSetLayer(trueColour, {label: "True colour"}));
      * ```
      */
-    async withStyle(style: BandStyle): Promise<GeoTiffTileSetModel> {
+    async withStyle(style: BandStyle | string): Promise<GeoTiffImageryModel> {
+        if (typeof style === "string") style = presetStyle(style);
         const compiled = this.compile(style);
         await this.openBands(compiled.requiredBands);
+        this.noteClasses(compiled);
         const twin = new GeoTiffTileSetModel({...this._init, mode: {kind: "image", style: compiled}, period: this._period, spec: style,
             options: {...this._init.options, dataType: RasterDataType.IMAGE}});
         // Same statistics region (and the statistics already known for it), so twins draw the same stretches.
@@ -1399,7 +1140,26 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         const sample = this._statisticsSample;
         if (sample) twin._statisticsSample = {...sample, bands: {...sample.bands}};
         await twin.ensureStatistics(compiled);
-        return twin;
+        return twin as GeoTiffImageryModel;
+    }
+
+    /**
+     * An imagery twin of a terrain model: the heights (or any band of the files) drawn with a style, for example a
+     * colour ramp over the terrain it is draped on. The same as {@link withStyle}, under the name that says what a
+     * terrain model becomes. It shares the open files, downloads and decoded data with this model.
+     *
+     * @param style the style of the twin, or the id of a ready-made one
+     * @returns a promise for the imagery twin
+     * @throws {@link StyleError} (rejection) when the style is invalid for the bands
+     *
+     * @example
+     * ```ts
+     * const terrain = await GeoTiffTileSetModel.create({url: demUrl, terrain: true});
+     * const coloured = await terrain.toImagery({render: {type: "pseudocolor", band: "b1", colorMap: "terrain"}});
+     * ```
+     */
+    toImagery(style: BandStyle | string): Promise<GeoTiffImageryModel> {
+        return this.withStyle(style);
     }
 
     /**
@@ -1407,14 +1167,14 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      * decoded blocks and decoded tiles with this model, so showing one DEM as terrain and as a coloured layer reads
      * nothing twice. Creating the twin makes no requests.
      *
-     * @param elevation which values are the heights, tile size and nodata height, see {@link ElevationOptions}.
+     * @param elevation which values are the heights, tile size and nodata height, see {@link TerrainOptions}.
      *   Default: the elevation options of this model when it is an elevation model, else none (one band).
      * @returns a promise for the elevation twin
-     * @throws `RangeError` (rejection) when the model has several bands and `elevation.height` is missing (the
+     * @throws `RangeError` (rejection) when the model has several bands and `height` is missing (the
      *   message lists the bands), or `noDataHeight` is not finite
-     * @throws {@link StyleError} (rejection) when `elevation.height` is not a band or a valid expression over the
-     *   bands; `path` is `elevation.height`
-     * @throws {@link GeoTiffModelError} (rejection) with cause `INVALIDELEVATION` when a band of the height cannot
+     * @throws {@link StyleError} (rejection) when `height` is not a band or a valid expression over the
+     *   bands; `path` is `terrain.height`
+     * @throws {@link GeoTiffModelError} (rejection) with code `"elevation.invalid-band"` when a band of the height cannot
      *   hold heights
      *
      * @example
@@ -1423,17 +1183,17 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      *
      * const map = ...;                         // your LuciadRIA WebGLMap
      * // model: a GeoTiffTileSetModel of a DEM, shown as imagery
-     * const terrain = await model.asElevation();
+     * const terrain = await model.toTerrain();
      * map.layerTree.addChild(new RasterTileSetLayer(terrain, {label: "Terrain"}));
      * ```
      */
-    async asElevation(elevation?: ElevationOptions): Promise<GeoTiffTileSetModel> {
+    async toTerrain(elevation?: TerrainOptions): Promise<GeoTiffTerrainModel> {
         const options = elevation ?? this._elevation?.options ?? {};
         checkElevationNumbers(options);
         await this.openBands(heightKeys(options.height, this.entries(), this._period));
         const mode = elevationMode([...this._init.bands], options, this.entries(), this._period);
         return new GeoTiffTileSetModel({...this._init, mode, period: this._period, spec: null,
-            options: {...this._init.options, dataType: RasterDataType.ELEVATION, elevation: options}});
+            options: {...this._init.options, dataType: RasterDataType.ELEVATION, elevation: options}}) as GeoTiffTerrainModel;
     }
 
     /**
@@ -1468,7 +1228,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      *
      * A source (a "value source") is a band or expression of the style: the red, green and blue channels of an RGB
      * render, the band or expression of a pseudocolor render, the `sources` of a custom render. It is not the same
-     * as the model's source ({@link getSource}). Statistics leave out missing data and pixels hidden by the style's
+     * as the model's source ({@link spec}). Statistics leave out missing data and pixels hidden by the style's
      * mask. They are kept per source and mask, so a later style with the same source and mask reuses them.
      *
      * @returns one entry per source of the style, in order; null where not computed or without valid data; empty
@@ -1654,7 +1414,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      * serving tiles or statistics. The affected values are then read from a finer image (elevation) or missing (no
      * data). Each combination of file and image is reported once; an outage (requests that
      * do not get through) once each time it happens. Listeners are shared with twins
-     * ({@link withStyle}, {@link asElevation}), which read the same files. While at least one listener is registered
+     * ({@link withStyle}, {@link toTerrain}), which read the same files. While at least one listener is registered
      * the model does not log these errors itself.
      *
      * @param listener called with each {@link GeoTiffReadError}
@@ -1764,7 +1524,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      * Headers of the next requests to the intended servers. Set it to renew an expiring token: new requests use the
      * new value at once, without rebuilding the model; nothing already read is read again. Shared with twins.
      *
-     * It applies to the sources that get the model's options (see {@link CreateModelOptions.access}) and have no
+     * It applies to the sources that get the model's options (see {@link GeoTiffRuntime.access}) and have no
      * `requestHeaders` of their own. A source with `access: "none"` never gets it; a source with an `access` hook
      * renews its tokens there: the hook is called for every request.
      *
@@ -1821,16 +1581,14 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      * @param url URL of the GeoTIFF
      * @param options HTTP options for the requests. Default none.
      * @returns a promise for the information, including `tileMatrix`: one entry per image, full resolution first
-     * @throws {@link GeoTiffModelError} with cause `ERROR_LOADING_FILE` when the file cannot be read
+     * @throws {@link GeoTiffModelError} with code `"file.load-failed"` when the file cannot be read
      *
      * @example
      * ```ts
-     * import {RasterDataType} from "@luciad/ria/model/tileset/RasterDataType.js";
-     *
      * const url = ...;                         // URL of a GeoTIFF, provided by the application
      * const info = await GeoTiffTileSetModel.infoFromURL(url);
      * console.log(`${info.width} x ${info.height}, ${info.bands} band(s), ${info.crsName}, COG: ${info.isCog}`);
-     * const dataType = info.canBeElevation && info.bands === 1 ? RasterDataType.ELEVATION : RasterDataType.IMAGE;
+     * const model = await GeoTiffTileSetModel.create({url, ...(info.canBeElevation && info.bands === 1 ? {terrain: true} : {})});
      * ```
      */
     static async infoFromURL(url: string, options: GetInfoGeotiffFromUrlOptions = {}): Promise<GeoTiffTileSetModelInfo> {
@@ -2034,14 +1792,16 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
     private async sampleBands(names: string[], lattice: Lattice, signal: AbortSignal | null, fullResolution: boolean, open = true): Promise<BandArrays> {
         // Statistics of a band none of whose files is open yet: one file is opened, to have something to describe.
         if (!open) await this.openOneOf(names.filter((name) => !this._bands.has(name)));
-        const byFile = new Map<OpenFile, BandPart[]>();
+        // One read per file and way of resampling: the bands of a file that hold classes are read without blending.
+        const byFile = new Map<OpenFile, { bilinear: BandPart[]; nearest: BandPart[] }>();
         const sources = names.map((name) => {
             const source = this._bands.get(name);
             if (!source) throw new Error(`Unknown band ${name}`);
             for (const part of source.parts) {
-                const list = byFile.get(part.file) ?? [];
+                const groups = byFile.get(part.file) ?? {bilinear: [], nearest: []};
+                const list = part.file.resampling === "nearest" || part.classes ? groups.nearest : groups.bilinear;
                 if (!list.includes(part)) list.push(part);
-                byFile.set(part.file, list);
+                byFile.set(part.file, groups);
             }
             return source;
         });
@@ -2051,10 +1811,14 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         const west = Math.min(xs[0], xs[xs.length - 1]), east = Math.max(xs[0], xs[xs.length - 1]);
         const south = Math.min(ys[0], ys[ys.length - 1]), north = Math.max(ys[0], ys[ys.length - 1]);
         const values = new Map<BandPart, Float32Array>();
-        await Promise.all([...byFile.entries()].map(async ([file, parts]) => {
+        const reads = [...byFile.entries()].flatMap(([file, groups]) => [
+            ...(groups.bilinear.length ? [{file, parts: groups.bilinear, bilinear: true}] : []),
+            ...(groups.nearest.length ? [{file, parts: groups.nearest, bilinear: false}] : []),
+        ]);
+        await Promise.all(reads.map(async ({file, parts, bilinear}) => {
             const [minX, minY, maxX, maxY] = areaExtent(file.grids[0]);
             if (east < minX || west > maxX || north < minY || south > maxY) return;
-            const read = await this.sampleFile(file, parts.map((p) => p.sample), lattice, signal, fullResolution);
+            const read = await this.sampleFile(file, parts.map((p) => p.sample), lattice, signal, fullResolution, bilinear);
             parts.forEach((p, i) => {
                 const v = read[i];
                 if (p.scale !== 1 || p.offset !== 0) for (let k = 0; k < v.length; k++) v[k] = v[k] * p.scale + p.offset;
@@ -2079,13 +1843,13 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         return result;
     }
 
-    private async sampleFile(file: OpenFile, samples: number[], lattice: Lattice, signal: AbortSignal | null, fullResolution: boolean): Promise<Float32Array[]> {
+    private async sampleFile(file: OpenFile, samples: number[], lattice: Lattice, signal: AbortSignal | null, fullResolution: boolean,
+        bilinear: boolean): Promise<Float32Array[]> {
         const {xs, ys} = lattice;
         const count = xs.length * ys.length;
         const empty = () => samples.map(() => new Float32Array(count).fill(Number.NaN));
         const k = fullResolution ? 0 : chooseImage(file.grids, lattice.spacingX, lattice.spacingY);
         const grid = file.grids[k];
-        const bilinear = file.resampling === "bilinear";
 
         // Source pixels (and weights) of each lattice column and row: absolute indices, -1 outside the image.
         const ix0 = new Int32Array(xs.length), ix1 = new Int32Array(xs.length), wx = new Float32Array(xs.length);
@@ -2231,7 +1995,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
                     return null;
                 }
                 // Too large: a finer image is larger still.
-                const tooLarge = (error as GeoTiffModelError)?.cause === "READ_TOO_LARGE";
+                const tooLarge = (error as GeoTiffModelError)?.code === "read.too-large";
                 this.reportReadFailure(file, level, error, level > 0 && !tooLarge ? "finerImage" : "nodata");
                 if (tooLarge) return null;
             }
@@ -2240,7 +2004,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
     }
 
     /**
-     * Throws a `READ_TOO_LARGE` error when reading `window` of image `k` would decode more than `maxReadSize`: its
+     * Throws a `"read.too-large"` error when reading `window` of image `k` would decode more than `limits.readSize`: its
      * pixels times `bands` (3 for colour models read as RGB) times the bytes per sample, plus a mask image's byte.
      */
     private checkReadSize(file: OpenFile, k: number, window: number[], bands: number): void {
@@ -2433,7 +2197,7 @@ function now(): number {
 }
 
 /** Checks the fields of a source that say how and when it is opened; `index` is its place in `sources`. */
-function checkSource(source: GeoTiffSource, index: number): void {
+function checkSource(source: EngineSource, index: number): void {
     const at = `sources[${index}]`;
     if (!source || typeof source !== "object") throw new RangeError(`${at} must be a source: {url} or {file}, with what it holds; got ${JSON.stringify(source)}`);
     if (source.lazy !== undefined && typeof source.lazy !== "boolean") throw new RangeError(`${at}.lazy must be true or false; got ${JSON.stringify(source.lazy)}`);
@@ -2465,7 +2229,7 @@ function latticeOf(minX: number, minY: number, maxX: number, maxY: number, nx: n
 }
 
 /** The reference of an identifier: LuciadRIA's, else the definition `resolve` gives (registered for later use). */
-async function referenceFor(identifier: string | null, resolve: CreateModelOptions["resolveReference"]): Promise<CoordinateReference> {
+async function referenceFor(identifier: string | null, resolve: EngineOptions["resolveReference"]): Promise<CoordinateReference> {
     if (!identifier || !resolve || isValidReferenceIdentifier(identifier)) return resolveReference(identifier);
     let wkt: string | null;
     try {
@@ -2556,7 +2320,7 @@ function compileFor(style: BandStyle, entries: BandEntry[], period: string | nul
 }
 
 /** The reference identifier of each file: its GeoKeys, else a `.prj` file next to it. */
-async function referencesOf(files: OpenFile[], options: CreateModelOptions): Promise<(string | null)[]> {
+async function referencesOf(files: OpenFile[], options: EngineOptions): Promise<(string | null)[]> {
     // The file's EPSG reference, else the input's crsName (what a catalog states), else a .prj file next to it.
     const references = files.map((f) => referenceIdentifierFromGeoKeys(geoKeysOf(f.images[0])) ?? f.input.crsName ?? null);
     for (let i = 0; i < files.length; i++) {
@@ -2577,7 +2341,7 @@ function bandsOfFile(bands: BandSource[], file: OpenFile): string[] {
 
 /** The band names an input declares (`bands`), without opening it. */
 /** The keys of the bands a source declares (without opening it). */
-function declaredKeys(input: GeoTiffSource): string[] {
+function declaredKeys(input: EngineSource): string[] {
     return (describedBands(input.bands, "bands") ?? []).map((d) => bandKey(d.name, input.period));
 }
 
@@ -2643,10 +2407,10 @@ function structureOf(init: ModelInit): ConstructorParameters<typeof RasterTileSe
 
 function checkElevationNumbers(elevation: ElevationOptions | undefined): void {
     if (elevation?.noDataHeight !== undefined && !Number.isFinite(elevation.noDataHeight)) {
-        throw new RangeError(`elevation.noDataHeight must be a finite number, got ${elevation.noDataHeight}`);
+        throw new RangeError(`terrain.noDataHeight must be a finite number, got ${elevation.noDataHeight}`);
     }
     if (elevation?.tileSize !== undefined && !(Number.isInteger(elevation.tileSize) && elevation.tileSize >= 2)) {
-        throw new RangeError(`elevation.tileSize must be an integer >= 2, got ${elevation.tileSize}`);
+        throw new RangeError(`terrain.tileSize must be an integer >= 2, got ${elevation.tileSize}`);
     }
 }
 
@@ -2667,13 +2431,13 @@ function elevationMode(bands: BandSource[], options: ElevationOptions, entries: 
     let height = options.height?.trim();
     if (!height) {
         if (names.length !== 1) {
-            throw new RangeError(`elevation.height is required with several bands: name one or combine them with an expression (bands: ${names.join(", ")})`);
+            throw new RangeError(`terrain.height is required with several bands: name one or combine them with an expression (bands: ${names.join(", ")})`);
         }
         height = names[0];
     }
     const keyOf = (name: string): string => {
         const found = findBand(name, entries, period);
-        if (!found || !keys.includes(found.key)) throw new StyleError(`unknown band "${name}". Available: ${usableNames(entries, period).join(", ")}`, "elevation.height");
+        if (!found || !keys.includes(found.key)) throw new StyleError(`unknown band "${name}". Available: ${usableNames(entries, period).join(", ")}`, "terrain.height");
         return found.key;
     };
     let evaluate: ElevationMode["evaluate"];
@@ -2690,7 +2454,7 @@ function elevationMode(bands: BandSource[], options: ElevationOptions, entries: 
             required = [...expressionBands(toExpressionNode(resolved))];
         } catch (e) {
             if (e instanceof StyleError) throw e;
-            throw new StyleError((e as Error).message, "elevation.height");
+            throw new StyleError((e as Error).message, "terrain.height");
         }
         evaluate = (b, n) => { const out = new Float32Array(n); compiled(b, n, out); return out; };
     }
@@ -2766,7 +2530,7 @@ function describeImage(images: GeoTIFFImage[], tiff: GeoTIFF): GeoTiffTileSetMod
     };
 }
 
-/** Default of {@link CreateModelOptions.maxReadSize}, in MiB. */
+/** Default of {@link GeoTiffSpec}, in MiB. */
 const DEFAULT_MAX_READ_MIB = 256;
 const DEFAULT_CONCURRENT_READS = 24;
 
@@ -2775,8 +2539,8 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 /** Default memory of the fetched bytes kept per file, in MiB: 256 x 64 KiB blocks. */
 const DEFAULT_BYTE_CACHE_MIB = 16;
 
-/** Number of 64 KiB blocks of fetched bytes kept per file, from {@link CreateModelOptions.byteCacheSize}. */
-function byteCacheBlocks(options: CreateModelOptions): number {
+/** Number of 64 KiB blocks of fetched bytes kept per file, from {@link GeoTiffSpec}. */
+function byteCacheBlocks(options: EngineOptions): number {
     return Math.max(1, Math.round((options.byteCacheSize ?? DEFAULT_BYTE_CACHE_MIB) * 16));
 }
 
@@ -2784,9 +2548,9 @@ function byteCacheBlocks(options: CreateModelOptions): number {
  * The options of each request to an input: the input's own over the model's live ones, sent to a URL the
  * application gave; for discovered sources only on their allowed origin or through their hook; or the `access` hook.
  */
-function accessOf(input: GeoTiffSource, url: string | undefined, options: CreateModelOptions, http: HttpState): () => HttpRequestOptions | null {
+function accessOf(input: EngineSource, url: string | undefined, options: EngineOptions, http: HttpState): () => HttpAccessOptions | null {
     const rule = discoveredInputs.get(input);
-    const own = (): HttpRequestOptions => ({
+    const own = (): HttpAccessOptions => ({
         credentials: input.credentials ?? http.credentials,
         requestHeaders: input.requestHeaders !== undefined ? input.requestHeaders : http.requestHeaders,
         requestParameters: input.requestParameters !== undefined ? input.requestParameters : http.requestParameters,
@@ -2803,11 +2567,11 @@ function accessOf(input: GeoTiffSource, url: string | undefined, options: Create
 }
 
 /** How the requests of an input are reported: kind `"file"`. */
-function observeOf(input: GeoTiffSource, options: CreateModelOptions): Observe | undefined {
+function observeOf(input: EngineSource, options: EngineOptions): Observe | undefined {
     return options.onRequest ? {onRequest: options.onRequest, kind: "file"} : undefined;
 }
 
-async function openInput(input: GeoTiffSource, options: CreateModelOptions, blocks: DecodedBlockCache, http: HttpState): Promise<OpenFile> {
+async function openInput(input: EngineSource, options: EngineOptions, blocks: DecodedBlockCache, http: HttpState): Promise<OpenFile> {
     const url = input.url !== undefined ? String(input.url) : undefined;
     const access = accessOf(input, url, options, http);
     let tiff: GeoTIFF;
@@ -2849,7 +2613,8 @@ async function openInput(input: GeoTiffSource, options: CreateModelOptions, bloc
     return {
         index: 0, access, input, url, tiff, images, grids, masks, blocks, sign: input.file !== undefined ? undefined : sign,
         nodata: input.nodata !== undefined ? input.nodata : main.getGDALNoData() ?? null,
-        resampling: input.resampling ?? "bilinear",
+        // A file with a colour table holds classes: between two of them there is no class to blend to.
+        resampling: input.resampling ?? (colorMapOf(main) ? "nearest" : "bilinear"),
         bandCount: colourModel ? 3 : main.getSamplesPerPixel(),
         colourModel,
     };
@@ -2878,7 +2643,7 @@ async function imagesOf(tiff: GeoTIFF, reference?: CoordinateReference): Promise
     };
 }
 
-async function reopen(file: OpenFile, options: CreateModelOptions): Promise<void> {
+async function reopen(file: OpenFile, options: EngineOptions): Promise<void> {
     const tiff = await openURL(await signedUrl(file.url!, file.sign, options.rewriteUrl), file.access, byteCacheBlocks(options), file.url,
         observeOf(file.input, options));
     const {images, grids, masks} = await imagesOf(tiff, options.reference);
@@ -2893,7 +2658,7 @@ async function reopen(file: OpenFile, options: CreateModelOptions): Promise<void
  * The bands a source gives the model: those its `bands` list, else the file's GDAL band descriptions when they are
  * valid, unique identifiers, else `b1`..`bN`. `index` is the source's place in `sources`, for messages.
  */
-async function declaredBands(file: OpenFile, index: number): Promise<DeclaredBand[]> {
+async function declaredBands(file: OpenFile, index: number, catalog?: Record<string, BandDetails>): Promise<DeclaredBand[]> {
     const {input, bandCount: count} = file;
     const where = index >= 0 ? `sources[${index}].bands` : "bands";
     const described = describedBands(input.bands, where);
@@ -2907,14 +2672,47 @@ async function declaredBands(file: OpenFile, index: number): Promise<DeclaredBan
         });
     }
     const fallback = Array.from({length: count}, (_, i) => `b${i + 1}`);
-    let names = fallback;
+    // A colour image says what its samples are: red, green, blue (and alpha). Also one converted to RGB when read.
+    let names = file.colourModel ? ["red", "green", "blue"] : colourSampleNames(file.images[0], count) ?? fallback;
     if (!file.colourModel) {
         // Sequentially: concurrent first reads of the deferred GDAL_METADATA tag can fail in geotiff.js.
         const descriptions: (string | null)[] = [];
         for (let i = 0; i < count; i++) descriptions.push(await gdalBandDescription(file.images[0], i));
         if (descriptions.every((d) => d && IDENTIFIER.test(d)) && new Set(descriptions).size === count) names = descriptions as string[];
     }
-    return names.map((name, sample) => ({sample, description: {name}}));
+    // What the spec says such a name means (bandDescriptions), for bands that the source did not list.
+    return names.map((name, sample) => ({sample, description: {...catalog?.[name], name}}));
+}
+
+/**
+ * Holds the sources to what the spec says they are to each other (`combine`): a list that is something else is
+ * refused, with what was found.
+ */
+function checkCombine(combine: "bands" | "mosaic" | "time", sources: { period?: string; names: string[] }[]): void {
+    const periods = new Set(sources.map((s) => s.period).filter((p): p is string => p !== undefined));
+    const without = sources.filter((s) => s.period === undefined).length;
+    const says = `combine is "${combine}"`;
+    if (combine === "time") {
+        if (without) throw new RangeError(`${says}, but ${without} of the ${sources.length} sources have no period: give each source the period it belongs to (period: "2024-06")`);
+        if (periods.size < 2) throw new RangeError(`${says}, but the sources have one period (${[...periods][0]}): a time series needs at least two`);
+        return;
+    }
+    if (periods.size) {
+        throw new RangeError(`${says}, but ${sources.length - without} of the ${sources.length} sources have a period (${[...periods].slice(0, 3).join(", ")}${periods.size > 3 ? ", ..." : ""}): `
+            + 'that is a time series (combine: "time"); remove the periods to combine them otherwise');
+    }
+    if (combine === "bands") {
+        const seen = new Map<string, number>();
+        sources.forEach((s, i) => s.names.forEach((name) => {
+            if (seen.has(name)) {
+                throw new RangeError(`${says}, but the band "${name}" is in sources[${seen.get(name)}] and in sources[${i}]: the same band in several files is a mosaic `
+                    + '(combine: "mosaic"), or the band over time (give each source its period, combine: "time")');
+            }
+            seen.set(name, i);
+        }));
+        return;
+    }
+    // A mosaic: the same bands in several files, side by side. Each scene may be several files (one per band).
 }
 
 /**
@@ -2924,7 +2722,7 @@ async function declaredBands(file: OpenFile, index: number): Promise<DeclaredBan
  *
  * @category Model
  */
-export function modelSources(model: GeoTiffTileSetModel): { all: GeoTiffSource[]; pending: GeoTiffSource[] } {
+export function modelSources(model: GeoTiffTileSetModel): { all: EngineSource[]; pending: EngineSource[] } {
     const m = model as unknown as { _init: ModelInit };
     return {all: m._init.all, pending: (m._init.deferred?.pending ?? []).map((p) => p.input)};
 }
@@ -2936,7 +2734,7 @@ export function modelSources(model: GeoTiffTileSetModel): { all: GeoTiffSource[]
  *
  * @category Model
  */
-export function modelInputs(model: GeoTiffTileSetModel): { input: GeoTiffSource; url?: string; sign?: (url: string) => Promise<string>; options: CreateModelOptions }[] {
+export function modelInputs(model: GeoTiffTileSetModel): { input: EngineSource; url?: string; sign?: (url: string) => Promise<string>; options: EngineOptions }[] {
     const m = model as unknown as { _files: OpenFile[]; _init: ModelInit };
     return m._files.map((f) => ({input: f.input, url: f.url, sign: f.sign, options: m._init.options}));
 }

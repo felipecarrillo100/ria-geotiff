@@ -45,7 +45,7 @@ declare function myCatalogCode(document: unknown, url?: string): Promise<import(
 declare const sources: import("ria-geotiff").GeoTiffSource[];
 declare const myRamp: import("ria-geotiff").RampJSON, t: number;
 declare const red: Float32Array, nir: Float32Array, scl: Float32Array, values: Float32Array;
-declare const compiled: import("ria-geotiff").CompiledStyle, stats: import("ria-geotiff").BandStatistics;
+declare const compiled: import("ria-geotiff/toolkit").CompiledStyle, stats: import("ria-geotiff").BandStatistics;
 `;
 
 interface Snippet { file: string; line: number; code: string }
@@ -116,7 +116,8 @@ function moduleOf(code: string, library?: Map<string, string>): string | null {
     return `${own}\n${assumed.join("\n")}\n${PRELUDE}\nexport async function snippet() {\n${text}\n}\n`;
 }
 
-const COMPILER_PATHS = {"ria-geotiff": ["src/index.ts"], "ria-geotiff/ramps": ["src/rs/ramps.ts"], "ria-geotiff/presets": ["src/rs/presets.ts"]};
+const COMPILER_PATHS = {"ria-geotiff": ["src/index.ts"], "ria-geotiff/ramps": ["src/rs/ramps.ts"], "ria-geotiff/presets": ["src/rs/presets.ts"],
+    "ria-geotiff/toolkit": ["src/toolkit.ts"]};
 
 /** What the library exports, and from which entry: the names an example in its comments may use as they are. */
 function libraryExports(): Map<string, string> {

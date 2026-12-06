@@ -1,14 +1,16 @@
-import type {HttpRequestHeaders, HttpRequestOptions, HttpRequestParameters} from "@luciad/ria/util/HttpRequestOptions.js";
+import type {HttpRequestHeaders, HttpRequestParameters} from "@luciad/ria/util/HttpRequestOptions.js";
 import {parseWellKnownText} from "@luciad/ria/reference/ReferenceProvider.js";
 import {accessFetch, addParameters, credentialsMode, readText, type RiaGeoTiffRequestListener} from "./http.js";
 
 /**
- * HTTP options shared by every request this library makes (GeoTIFF range requests and `.prj` files). Part of the
- * options of {@link GeoTiffTileSetModel.create}, which apply them to files and manifests.
+ * HTTP options shared by every request this library makes (GeoTIFF range requests, manifests and `.prj` files):
+ * the three of LuciadRIA's `HttpRequestOptions`, by the same names and with the same meaning, so that they read
+ * like those of LuciadRIA's own models. The type is this library's own (it makes its requests itself), and does not
+ * depend on which values `credentials` takes in the LuciadRIA release in use.
  *
  * @category Protected data
  */
-export interface HttpAccessOptions extends HttpRequestOptions {
+export interface HttpAccessOptions {
     /**
      * Cookies and HTTP authentication, as LuciadRIA's option: `true` = `"include"`, `false` or unset =
      * `"same-origin"`, or a fetch credentials mode (`"omit"`, `"same-origin"`, `"include"`).

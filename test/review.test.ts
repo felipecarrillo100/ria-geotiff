@@ -3,15 +3,15 @@
  * issues"). Each test failed before its fix.
  */
 import {afterAll, afterEach, beforeAll, describe, expect, it, vi} from "vitest";
-import {addReference, getReference, parseWellKnownText} from "@luciad/ria/reference/ReferenceProvider.js";
-import {RasterDataType} from "@luciad/ria/model/tileset/RasterDataType.js";
+import {addReference, parseWellKnownText} from "@luciad/ria/reference/ReferenceProvider.js";
 import type {GeoTIFF} from "geotiff";
 import {
     buildRampLut, packRGBA, resolveRamp, sampleRamp,
 } from "../src/rs/colormaps.js";
 import {compileExpression, ExpressionError} from "../src/rs/expression.js";
 import {presetStyle} from "../src/rs/presets.js";
-import {compileStyle, GeoTiffTileSetModel, StyleError, toManifest, validateManifest} from "../src/index.js";
+import {GeoTiffTileSetModel, StyleError, toManifest, validateManifest} from "../src/index.js";
+import {compileStyle} from "../src/toolkit.js";
 import {getReferenceFromPrjFile} from "../src/fileutils.js";
 import {fixtureBytes, openFixture, startRangeServer, tileData} from "./helpers.js";
 import type {GeoTiffModelError, GeoTiffReadError} from "../src/errors.js";
@@ -48,26 +48,25 @@ async function withoutGeoKeys(name: string): Promise<GeoTIFF> {
 describe("model options", () => {
     it("4. requests the .prj file through rewriteUrl and with the file's HTTP options", async () => {
         const rewriteUrl = (url: string) => url.replace("https://data.test", server.url);
-        const model = await GeoTiffTileSetModel.create({sources: [{file: await withoutGeoKeys("s2-red-10m.tif"), url: "https://data.test/scene.tif"}],
-            rewriteUrl, pool: null, style: {render: {type: "pseudocolor", band: "b1", stretch: [0, 1]}}});
+        const model = await GeoTiffTileSetModel.create({sources: [{file: await withoutGeoKeys("s2-red-10m.tif"), url: "https://data.test/scene.tif"}], style: {render: {type: "pseudocolor", band: "b1", stretch: [0, 1]}}}, {rewriteUrl, pool: null});
         expect(model.reference.identifier).toBe("EPSG:32633");
-        await expect(GeoTiffTileSetModel.create({sources: [{file: await withoutGeoKeys("s2-red-10m.tif"), url: "https://data.test/scene.tif"}], pool: null}))
-            .rejects.toMatchObject({cause: "BoundsMissing"});
+        await expect(GeoTiffTileSetModel.create({sources: [{file: await withoutGeoKeys("s2-red-10m.tif"), url: "https://data.test/scene.tif"}]}, {pool: null}))
+            .rejects.toMatchObject({code: "file.bounds-missing"});
     });
 
     it("uses the input's crsName when the file declares no EPSG reference (user-defined GeoKeys)", async () => {
         const style = {render: {type: "pseudocolor" as const, band: "b1", stretch: [0, 1] as [number, number]}};
         // No GeoKeys, no URL (so no .prj): crsName gives the reference.
-        const model = await GeoTiffTileSetModel.create({sources: [{file: await withoutGeoKeys("s2-red-10m.tif"), crsName: "EPSG:32633"}], style, pool: null});
+        const model = await GeoTiffTileSetModel.create({sources: [{file: await withoutGeoKeys("s2-red-10m.tif"), crsName: "EPSG:32633"}], style}, {pool: null});
         expect(model.reference.identifier).toBe("EPSG:32633");
         // The file's own EPSG reference wins over crsName.
-        const own = await GeoTiffTileSetModel.create({sources: [{file: await openFixture("s2-red-10m.tif"), crsName: "EPSG:4326"}], style, pool: null});
+        const own = await GeoTiffTileSetModel.create({sources: [{file: await openFixture("s2-red-10m.tif"), crsName: "EPSG:4326"}], style}, {pool: null});
         expect(own.reference.identifier).toBe("EPSG:32633");
         // crsName comes before the .prj file: no request is made.
         const fetchSpy = vi.fn(async () => new Response("not found", {status: 404}));
         vi.stubGlobal("fetch", fetchSpy);
         const before = await GeoTiffTileSetModel.create({sources: [{file: await withoutGeoKeys("s2-red-10m.tif"), url: "https://data.test/scene.tif",
-            crsName: "EPSG:32633"}], style, pool: null});
+            crsName: "EPSG:32633"}], style}, {pool: null});
         expect(before.reference.identifier).toBe("EPSG:32633");
         expect(fetchSpy).not.toHaveBeenCalled();
         // Written to manifests, and validated there.
@@ -86,32 +85,32 @@ describe("model options", () => {
 
     it("7. rejects an invalid elevation.tileSize with a RangeError", async () => {
         const file = await openFixture("elevation-3857-float32.tif");
-        await expect(GeoTiffTileSetModel.create({file, dataType: RasterDataType.ELEVATION, elevation: {tileSize: 1.5}, pool: null}))
+        await expect(GeoTiffTileSetModel.create({file, terrain: {tileSize: 1.5}}, {pool: null}))
             .rejects.toBeInstanceOf(RangeError);
-        const terrain = await GeoTiffTileSetModel.create({file, dataType: RasterDataType.ELEVATION, pool: null});
-        await expect(terrain.asElevation({tileSize: 1})).rejects.toBeInstanceOf(RangeError);
+        const terrain = await GeoTiffTileSetModel.create({file, terrain: true}, {pool: null});
+        await expect(terrain.toTerrain({tileSize: 1})).rejects.toBeInstanceOf(RangeError);
     });
 
     it("8. validates the imagery tileSize", async () => {
         const file = await openFixture("rgb-3857-uint8.tif");
         for (const tileSize of [0, -256, 100.5, 8, 8192, Number.NaN]) {
-            await expect(GeoTiffTileSetModel.create({file, tileSize, pool: null})).rejects.toBeInstanceOf(RangeError);
+            await expect(GeoTiffTileSetModel.create({file, tileSize}, {pool: null})).rejects.toBeInstanceOf(RangeError);
         }
-        expect((await GeoTiffTileSetModel.create({file, tileSize: 512, pool: null})).getBandNames()).toEqual(["b1", "b2", "b3"]);
+        expect((await GeoTiffTileSetModel.create({file, tileSize: 512}, {pool: null})).getBandNames()).toEqual(["red", "green", "blue"]);
     });
 
     it("9. sizes the fetched-bytes cache of each input with byteCacheSize", async () => {
         const blocksOf = (m: GeoTiffTileSetModel) => (m as unknown as { _files: { tiff: { source: { blockCache: { maxSize: number } } } }[] })
             ._files[0].tiff.source.blockCache.maxSize;
         const url = `${server.url}/rgb-3857-uint8.tif`;
-        expect(blocksOf(await GeoTiffTileSetModel.create({url, pool: null}))).toBe(256);
-        expect(blocksOf(await GeoTiffTileSetModel.create({url, byteCacheSize: 2, pool: null}))).toBe(32);
-        await expect(GeoTiffTileSetModel.create({url, byteCacheSize: 0, pool: null})).rejects.toBeInstanceOf(RangeError);
+        expect(blocksOf(await GeoTiffTileSetModel.create({url}, {pool: null}))).toBe(256);
+        expect(blocksOf(await GeoTiffTileSetModel.create({url}, {pool: null, cache: {bytes: 2}}))).toBe(32);
+        await expect(GeoTiffTileSetModel.create({url}, {pool: null, cache: {bytes: 0}})).rejects.toBeInstanceOf(RangeError);
     });
 
     it("10. starts a withStyle twin with the statistics region of its model", async () => {
         const style = {render: {type: "pseudocolor" as const, band: "b1", stretch: {type: "minmax" as const}}};
-        const model = await GeoTiffTileSetModel.create({file: await openFixture("gray-3857-uint16.tif"), style, pool: null});
+        const model = await GeoTiffTileSetModel.create({file: await openFixture("gray-3857-uint16.tif"), style}, {pool: null});
         const [x0, y0, x1, y1] = model.getDataExtent();
         const region: [number, number, number, number] = [x0, y0, x0 + (x1 - x0) / 4, y0 + (y1 - y0) / 4];
         const [regional] = await model.computeStatistics(region);
@@ -123,15 +122,15 @@ describe("model options", () => {
     });
 
     it("11. saves an explicit reference in the manifest, and reopens with it", async () => {
-        const model = await GeoTiffTileSetModel.create({url: `${server.url}/s2-red-10m.tif`, reference: getReference("EPSG:32633"), pool: null,
-            style: {render: {type: "pseudocolor", band: "b1", stretch: [0, 1]}}});
+        const model = await GeoTiffTileSetModel.create({url: `${server.url}/s2-red-10m.tif`, reference: "EPSG:32633",
+            style: {render: {type: "pseudocolor", band: "b1", stretch: [0, 1]}}}, {pool: null});
         const manifest = toManifest(model);
         expect(manifest.reference).toBe("EPSG:32633");
         expect(validateManifest(manifest)).toEqual([]);
         expect(validateManifest({...manifest, reference: 3})).toEqual([expect.objectContaining({path: "reference"})]);
-        const reopened = await GeoTiffTileSetModel.create({manifest, pool: null});
+        const reopened = await GeoTiffTileSetModel.create({manifest}, {pool: null});
         expect(reopened.reference.identifier).toBe("EPSG:32633");
-        expect(toManifest(await GeoTiffTileSetModel.create({url: `${server.url}/s2-red-10m.tif`, pool: null})).reference).toBeUndefined();
+        expect(toManifest(await GeoTiffTileSetModel.create({url: `${server.url}/s2-red-10m.tif`}, {pool: null})).reference).toBeUndefined();
     });
 });
 
@@ -223,16 +222,16 @@ describe("maxReadSize: no read decodes more than the limit", () => {
 
     it("reports READ_TOO_LARGE and shows no data zoomed out, then reads zoomed in", async () => {
         const received: GeoTiffReadError[] = [];
-        const options = {pool: null, tileSize: 16, style: {render: {type: "pseudocolor" as const, band: "b1", stretch: [0, 255] as [number, number]}}};
-        const plain = await GeoTiffTileSetModel.create({file: file(), ...options});
+        const options = {tileSize: 16, style: {render: {type: "pseudocolor" as const, band: "red", stretch: [0, 255] as [number, number]}}};
+        const plain = await GeoTiffTileSetModel.create({file: file(), ...options}, {pool: null});
         const info = plain.getModelInfo();
         expect(info.zoomedOutBytes).toBe(info.width * info.height * info.bytesPerPixel);
         // A limit of a fraction of the image: the whole-file read of level 0 is refused, a deepest-level tile is not.
         const limit = info.zoomedOutBytes / 4 / 1048576;
-        const model = await GeoTiffTileSetModel.create({file: file(), ...options, maxReadSize: limit, onReadError: (e) => received.push(e)});
+        const model = await GeoTiffTileSetModel.create({file: file(), ...options}, {pool: null, onReadError: (e) => received.push(e), limits: {readSize: limit}});
         const zoomedOut = await tileData(model, {level: 0, x: 0, y: 0});
-        expect(received[0]).toMatchObject({cause: "READ_FAILED", recovery: "nodata", image: 0});
-        expect((received[0].originalError as GeoTiffModelError).cause).toBe("READ_TOO_LARGE");
+        expect(received[0]).toMatchObject({code: "read.failed", recovery: "nodata", image: 0});
+        expect((received[0].cause as GeoTiffModelError).code).toBe("read.too-large");
         expect(Array.from(new Uint8Array(zoomedOut.data as ArrayBuffer)).every((v, i) => i % 4 !== 3 || v === 0)).toBe(true);
         // The deepest level's north-west tile (the quadtree is aligned with that corner; row 0 is the south).
         const deepest = model.levelCount - 1;
@@ -242,8 +241,8 @@ describe("maxReadSize: no read decodes more than the limit", () => {
     });
 
     it("rejects a maxReadSize that is not a positive number", async () => {
-        await expect(GeoTiffTileSetModel.create({file: file(), pool: null, maxReadSize: 0})).rejects.toBeInstanceOf(RangeError);
-        await expect(GeoTiffTileSetModel.create({file: file(), pool: null, maxReadSize: Number.NaN})).rejects.toBeInstanceOf(RangeError);
-        await expect(GeoTiffTileSetModel.create({file: file(), pool: null, maxReadSize: Infinity})).resolves.toBeDefined();
+        await expect(GeoTiffTileSetModel.create({file: file()}, {pool: null, limits: {readSize: 0}})).rejects.toBeInstanceOf(RangeError);
+        await expect(GeoTiffTileSetModel.create({file: file()}, {pool: null, limits: {readSize: Number.NaN}})).rejects.toBeInstanceOf(RangeError);
+        await expect(GeoTiffTileSetModel.create({file: file()}, {pool: null, limits: {readSize: Infinity}})).resolves.toBeDefined();
     });
 });

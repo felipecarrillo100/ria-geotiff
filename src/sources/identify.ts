@@ -2,7 +2,6 @@
  * What a URL or a file is: a GeoTIFF, a ria-geotiff manifest, or another JSON document (handed to the
  * application), found with one range request, so that an application can offer a single box for any source.
  */
-import type {HttpRequestOptions} from "@luciad/ria/util/HttpRequestOptions.js";
 import type {HttpAccessOptions} from "../fileutils.js";
 import {accessFetch, RedirectWithheldError, type AccessHook, type RiaGeoTiffRequest, type RiaGeoTiffRequestListener} from "../http.js";
 import type {UrlSigner} from "../signers.js";
@@ -166,7 +165,7 @@ const CORS = "the server does not allow this page to read it (CORS), or it is un
  * switch (found.kind) {
  *     case "geotiff":
  *         if (!found.cog.isCog) console.warn(`Not a COG, opens slowly: ${found.cog.reasons.join("; ")}`);
- *         model = await GeoTiffTileSetModel.create({url: found.url});
+ *         model = await GeoTiffTileSetModel.create({url});
  *         break;
  *     case "manifest": model = await GeoTiffTileSetModel.create({manifest: found.manifest, base: found.url}); break;
  *     case "json": {
@@ -194,7 +193,7 @@ export async function identifySource(source: string | URL | Blob, options: Ident
         throw new RangeError(`Not a URL: ${String(source)}`);
     }
     const signal = options.signal;
-    const access: HttpRequestOptions | null = options.access ? options.access(new URL(url), "source") : options;
+    const access: HttpAccessOptions | null = options.access ? options.access(new URL(url), "source") : options;
     const signer = (options.signers ?? []).find((s) => s.matches(url));
     const target = async () => {
         const signed = signer ? await signer.sign(url) : url;

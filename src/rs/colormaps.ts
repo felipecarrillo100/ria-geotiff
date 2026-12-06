@@ -235,7 +235,7 @@ function packColor(c: Rgba): number {
 /**
  * Error in a colour map; `path` points into it (`stops[2].color`).
  *
- * The message is `path: reason`, or just the reason when there is no path. {@link compileStyle} reports these as a
+ * The message is `path: reason`, or just the reason when there is no path. `compileStyle` reports these as a
  * {@link StyleError} at `render.colorMap.<path>`.
  *
  * @category Errors
@@ -274,7 +274,7 @@ export interface ResolvedRamp {
 }
 
 /**
- * Validates a ramp and applies its spacing and blend rules. Throws {@link ColorMapError} for anything that is not a
+ * Validates a ramp and applies its spacing and blend rules. Throws `ColorMapError` for anything that is not a
  * ramp: fewer than two stops, an unparsable colour, a position outside 0..1.
  *
  * With `spacing: "equal"` the stored positions are replaced by `i / (n - 1)` (smooth) or `i / n` (stepped); otherwise
@@ -282,7 +282,7 @@ export interface ResolvedRamp {
  *
  * @param ramp - The ramp.
  * @returns The ramp with parsed colours and final positions, ready for {@link sampleRamp} and {@link buildRampLut}.
- * @throws {@link ColorMapError} when `ramp` has no `stops` array (path `""`), `version` is not 1 (`version`), there
+ * @throws `ColorMapError` when `ramp` has no `stops` array (path `""`), `version` is not 1 (`version`), there
  *   are fewer than two stops (`stops`), a colour is invalid (`stops[i].color`) or a custom position is not a number in
  *   0..1 (`stops[i].position`).
  *
@@ -394,7 +394,7 @@ export function buildRampLut(ramp: ResolvedRamp): Uint32Array {
  * @param ramp - The ramp.
  * @param direction - The gradient direction, inserted verbatim: `"to right"` (the default), `"to top"`, `"90deg"`...
  * @returns The CSS image, for example `linear-gradient(to right, #000000 0%, #ffffff 100%)`.
- * @throws {@link ColorMapError} when the ramp is invalid (see {@link resolveRamp}).
+ * @throws `ColorMapError` when the ramp is invalid (see {@link resolveRamp}).
  *
  * @example
  * ```ts
@@ -458,7 +458,7 @@ export function rampFromColors(colors: string[], options: { blend?: "smooth" | "
  * @param options - `blend`: `"smooth"` (default) or `"stepped"`; `range`: the `[min, max]` the ramp spans, in data
  *   units (default: the smallest and largest stop value).
  * @returns The ramp (`version: 1`, `spacing: "custom"`) and the stretch `[min, max]` to draw it with.
- * @throws {@link ColorMapError} when there are fewer than two stops, or the range is not increasing.
+ * @throws `ColorMapError` when there are fewer than two stops, or the range is not increasing.
  *
  * @example
  * ```ts
@@ -499,7 +499,7 @@ export function rampFromValues(
  *
  * @param ramp - The ramp.
  * @returns A new ramp.
- * @throws {@link ColorMapError} when the ramp is invalid (see {@link resolveRamp}).
+ * @throws `ColorMapError` when the ramp is invalid (see {@link resolveRamp}).
  *
  * @example
  * ```ts
@@ -522,14 +522,14 @@ export function reverseRamp(ramp: RampJSON): RampJSON {
 }
 
 /**
- * Validates a class table and resolves its colours. Throws {@link ColorMapError}.
+ * Validates a class table and resolves its colours. Throws `ColorMapError`.
  *
  * @param table - The class table.
  * @returns The colours by value, packed as RGBA bytes in platform byte order for a `Uint32Array` view, and the
  *   packed colour for values without an entry. The keys are the values rounded to float32 (`Math.fround`), as
  *   pixel values are: look a pixel value of a `Float32Array` up directly, or `Math.fround(value)` for a double.
  *   The first entry wins for duplicate keys.
- * @throws {@link ColorMapError} when the table has no entries (path `entries`), an entry's colour is invalid
+ * @throws `ColorMapError` when the table has no entries (path `entries`), an entry's colour is invalid
  *   (`entries[i].color`) or its value is not a finite number (`entries[i].value`), or `default` is not a colour
  *   (`default`).
  *

@@ -1,5 +1,4 @@
 import {afterAll, beforeAll, describe, expect, it, vi} from "vitest";
-import {RasterDataType} from "@luciad/ria/model/tileset/RasterDataType.js";
 import {GeoTiffReadError, GeoTiffTileSetModel} from "../src/index.js";
 import {samplePositions} from "../src/elevation.js";
 import {plane, QUANTISATION, startRangeServer, tileHeights} from "./helpers.js";
@@ -11,16 +10,12 @@ describe("create: one elevation model over several COGs (mosaic)", () => {
 
     const halves = () => [`${server.url}/elevation-3857-float32-west.tif`, `${server.url}/elevation-3857-float32-east.tif`];
     const mosaicOf = (urls: string[], options: { onReadError?: (e: GeoTiffReadError) => void } = {}) => GeoTiffTileSetModel.create({
-        sources: urls.map((url) => ({url})), dataType: RasterDataType.ELEVATION, pool: null, ...options,
-    });
+        sources: urls.map((url) => ({url})), terrain: true}, {pool: null, ...options});
 
     it("covers the union of the files with the single-file structure", async () => {
         const mosaic = await mosaicOf(halves());
         const single = await GeoTiffTileSetModel.create({
-            url: `${server.url}/elevation-3857-float32.tif`,
-            dataType: RasterDataType.ELEVATION,
-            pool: null,
-        });
+            url: `${server.url}/elevation-3857-float32.tif`, terrain: true}, {pool: null});
         const [m, s] = [mosaic.bounds!, single.bounds!];
         expect([m.x, m.width, m.y, m.height]).toEqual([s.x, s.width, s.y, s.height]);
         expect(mosaic.levelCount).toBe(single.levelCount);
@@ -29,12 +24,11 @@ describe("create: one elevation model over several COGs (mosaic)", () => {
     it("makes unnamed single-band files one mosaic band, and keeps explicit names", async () => {
         expect((await mosaicOf(halves())).getBandNames()).toEqual(["elevation"]);
         const named = await GeoTiffTileSetModel.create({
-            sources: halves().map((url) => ({url, bands: ["height"]})), dataType: RasterDataType.ELEVATION, pool: null,
-        });
+            sources: halves().map((url) => ({url, bands: ["height"]})), terrain: true}, {pool: null});
         expect(named.getBandNames()).toEqual(["height"]);
         // Imagery from files without names: the same band of each file is one band, a mosaic.
-        const imagery = await GeoTiffTileSetModel.create({sources: halves().map((url) => ({url})), pool: null,
-            style: {render: {type: "pseudocolor", band: "b1", stretch: [0, 1000]}}});
+        const imagery = await GeoTiffTileSetModel.create({sources: halves().map((url) => ({url})),
+            style: {render: {type: "pseudocolor", band: "b1", stretch: [0, 1000]}}}, {pool: null});
         expect(imagery.getBandNames()).toEqual(["b1"]);
         expect(imagery.getBands()[0].locations.map((l) => l.input)).toEqual([0, 1]);
     });
@@ -121,16 +115,16 @@ describe("create: one elevation model over several COGs (mosaic)", () => {
         expect(viaMethod.length).toBe(received.length);
         const last = received[received.length - 1];
         expect(last).toBeInstanceOf(GeoTiffReadError);
-        expect(last).toMatchObject({cause: "READ_FAILED", fileIndex: 0, image: 0, recovery: "nodata"});
+        expect(last).toMatchObject({code: "read.failed", fileIndex: 0, image: 0, recovery: "nodata"});
         expect(last.url).toMatch(/elevation-3857-float32-west\.tif$/);
         expect(received[0].recovery).toBe("finerImage");
-        expect(String((last.originalError as Error).message)).toMatch(/DataView/);
+        expect(String((last.cause as Error).message)).toMatch(/DataView/);
         expect(new Set(received.map((e) => `${e.fileIndex}/${e.image}`)).size).toBe(received.length);
         handle.remove();
     });
 
     it("rejects files in different references", async () => {
         await expect(mosaicOf([`${server.url}/elevation-3857-float32-west.tif`, `${server.url}/elevation-4326-int16-scaled.tif`]))
-            .rejects.toMatchObject({cause: "REFERENCE_MISMATCH"});
+            .rejects.toMatchObject({code: "reference.mismatch"});
     });
 });

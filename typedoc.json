@@ -3,7 +3,8 @@
   "entryPoints": [
     "src/index.ts",
     "src/rs/ramps.ts",
-    "src/rs/presets.ts"
+    "src/rs/presets.ts",
+    "src/toolkit.ts"
   ],
   "out": "build/docs",
   "tsconfig": "tsconfig.json",

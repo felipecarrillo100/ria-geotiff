@@ -20,6 +20,7 @@
  */
 import {RiaGeoTiffError} from "../errors.js";
 import type {ColorMapSpec} from "./colormaps.js";
+import type {RampName} from "./ramps.js";
 import type {ColorFunction} from "./render.js";
 import type {ExpressionArray} from "./expression.js";
 import type {StretchSpec} from "./stats.js";
@@ -29,11 +30,11 @@ import type {StretchSpec} from "./stats.js";
  * stretch that overrides the render's.
  *
  * A bare string that is an identifier (`[A-Za-z_][A-Za-z0-9_]*`) is a band name; any other string is an expression
- * in the string grammar of {@link parseExpression} (or, when it starts with `[`, a JSON-array expression, see
- * {@link toExpressionNode}). In the object form, `band` wins when both `band` and `expression` are given; one of the
+ * in the string grammar of `parseExpression` (or, when it starts with `[`, a JSON-array expression, see
+ * `toExpressionNode`). In the object form, `band` wins when both `band` and `expression` are given; one of the
  * two is required.
  *
- * Band names must be among the band names given to {@link compileStyle}, otherwise compiling throws
+ * Band names must be among the band names given to `compileStyle`, otherwise compiling throws
  * {@link StyleError}.
  *
  * @example
@@ -51,7 +52,7 @@ export type ChannelSpec =
     | {
         /** Band name. Takes precedence over `expression` when both are set. */
         band?: string;
-        /** Band-math expression: a string (see {@link parseExpression}) or a JSON array (see {@link ExpressionArray}). */
+        /** Band-math expression: a string (see `parseExpression`) or a JSON array (see {@link ExpressionArray}). */
         expression?: string | ExpressionArray;
         /** Stretch of this channel; overrides the render's `stretch`. */
         stretch?: StretchSpec;
@@ -128,15 +129,16 @@ export interface PseudocolorRender {
     type: "pseudocolor";
     /** Band name. Takes precedence over `expression`. */
     band?: string;
-    /** Band-math expression: a string (see {@link parseExpression}) or a JSON array (see {@link ExpressionArray}). */
+    /** Band-math expression: a string (see `parseExpression`) or a JSON array (see {@link ExpressionArray}). */
     expression?: string | ExpressionArray;
     /** Range of data values the ramp is laid over. Default: 2–98 % percentile clip. Ignored by class tables. */
     stretch?: StretchSpec;
     /**
-     * A ramp ({@link RampJSON}), a class table ({@link ColorTableJSON}) or a {@link ColorFunction} (not
-     * serialisable). Default: black to white.
+     * The name of a ready-made ramp (`"viridis"`, `"rdylgn"`, `"terrain"`, see {@link RampName}), a ramp of your own
+     * ({@link RampJSON}), a class table ({@link ColorTableJSON}) or a {@link ColorFunction} (not serialisable).
+     * Default: black to white.
      */
-    colorMap?: ColorMapSpec | ColorFunction;
+    colorMap?: RampName | ColorMapSpec | ColorFunction;
     /**
      * Gamma applied to the stretched position before the colour lookup, as `t^(1/gamma)` (> 1 moves mid values
      * towards the high end of the ramp). Default 1. Values ≤ 0 are treated as 1. Ignored by class tables.
@@ -232,7 +234,7 @@ export interface MaskRule {
     /** Pixels outside [min, max] (inclusive, in data units of `band`) are hidden. */
     range?: [number, number];
     /**
-     * Band-math expression (see {@link parseExpression}): pixels where it is non-zero are hidden. Comparisons give 1
+     * Band-math expression (see `parseExpression`): pixels where it is non-zero are hidden. Comparisons give 1
      * or 0, so `"cloud_prob > 40"` hides cloudy pixels.
      */
     expression?: string | ExpressionArray;
@@ -248,7 +250,7 @@ export interface MaskRule {
  * A complete style: how to colour the pixels and which pixels to hide. Plain JSON unless it uses a
  * {@link CustomRender} or a {@link ColorFunction}.
  *
- * Validate and prepare it with {@link compileStyle}.
+ * Validate and prepare it with `compileStyle`.
  *
  * @example
  * ```json
@@ -269,7 +271,7 @@ export interface BandStyle {
 /**
  * Error in a style, with a JSON-pointer-like path to the offending property.
  *
- * Thrown by {@link compileStyle}. The message is prefixed with the path, for example
+ * Thrown by `compileStyle`. The message is prefixed with the path, for example
  * `render.red: unknown band "nir". Available: b1, b2, b3`; with an empty path (the style as a whole) it is the
  * bare message.
  *

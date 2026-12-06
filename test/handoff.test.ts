@@ -89,7 +89,7 @@ describe("from STAC items to a model, through a plain list of sources", () => {
             const s = await serve();
             const sources = sourcesOf([s2Item(s.url, "a", "2024-06-01T10:00:00Z", keys)]);
             const names = keys === "meaning" ? ["red", "nir", "scl"] : ["B04", "B08", "SCL"];
-            const model = await GeoTiffTileSetModel.create({sources, pool: null});
+            const model = await GeoTiffTileSetModel.create({sources}, {pool: null});
             expect(files(s)).toEqual(["/s2-red-10m.tif"]);
             expect(model.getBandNames()).toEqual(names);
             expect(model.describeBands().map((b) => [b.name, b.role, b.opened])).toEqual([[names[0], "red", true], [names[1], "nir", false], [names[2], undefined, false]]);
@@ -111,7 +111,7 @@ describe("from STAC items to a model, through a plain list of sources", () => {
         const s = await serve();
         const items = [s2Item(s.url, "y24", "2024-06-01T10:00:00Z"), s2Item(s.url, "y25", "2025-06-03T10:00:00Z")];
         const sources = sourcesOf(items, {per: "year", open: ["red", "nir"]});
-        const model = await GeoTiffTileSetModel.create({sources, style: ndvi, pool: null});
+        const model = await GeoTiffTileSetModel.create({sources, style: ndvi}, {pool: null});
         expect(model.getPeriods()).toEqual(["2024", "2025"]);
         expect(model.period).toBe("2025");
         expect(model.getBandNames()).toEqual(["red", "nir", "scl"]);
@@ -131,13 +131,13 @@ describe("from STAC items to a model, through a plain list of sources", () => {
         const carries = (r: RecordedRequest) => r.headers.authorization !== undefined;
         const requestHeaders = {Authorization: "Bearer catalog-token"};
         const sources = sourcesOf([s2Item(s.url, "a", "2024-06-01T10:00:00Z")]);
-        await GeoTiffTileSetModel.create({sources, requestHeaders, pool: null});
+        await GeoTiffTileSetModel.create({sources}, {requestHeaders, pool: null});
         expect(s.requests.length).toBeGreaterThan(0);
         expect(s.requests.some(carries)).toBe(false);
         // The storage has a token of its own: the hook gives it, per request.
         s.requests.length = 0;
-        const stored = sourcesOf([s2Item(s.url, "a", "2024-06-01T10:00:00Z")], {access: () => ({requestHeaders: {Authorization: "Bearer storage-token"}})});
-        await GeoTiffTileSetModel.create({sources: stored, requestHeaders, pool: null});
+        const stored = sourcesOf([s2Item(s.url, "a", "2024-06-01T10:00:00Z")]).map(({access: _none, ...source}) => source);
+        await GeoTiffTileSetModel.create({sources: stored}, {requestHeaders, pool: null, access: () => ({requestHeaders: {Authorization: "Bearer storage-token"}})});
         expect(s.requests.every((r) => r.headers.authorization === "Bearer storage-token")).toBe(true);
     });
 
@@ -149,16 +149,18 @@ describe("from STAC items to a model, through a plain list of sources", () => {
             sign: async (url) => { signed.push(url); return `${url}?sig=abc`; },
         };
         const sources = sourcesOf([s2Item(s.url, "a", "2024-06-01T10:00:00Z")], {sign: "my-storage"});
-        const model = await GeoTiffTileSetModel.create({sources, signers: [signer], pool: null});
+        const model = await GeoTiffTileSetModel.create({sources}, {signers: [signer], pool: null});
         expect(signed).toEqual([`${s.url}/s2-red-10m.tif`]);
         expect(s.requests.every((r) => r.url.includes("sig=abc"))).toBe(true);
         // Without the signer the model says which one is missing.
-        await expect(GeoTiffTileSetModel.create({sources, pool: null})).rejects.toThrow(/my-storage/);
+        await expect(GeoTiffTileSetModel.create({sources}, {pool: null})).rejects.toThrow(/my-storage/);
         // Saved and opened again: the list is plain JSON.
         const manifest = toManifest(model);
         expect(validateManifest(JSON.parse(JSON.stringify(manifest)))).toEqual([]);
-        expect(manifest.sources.map((x) => [x.sign, x.lazy ?? false, x.access])).toEqual([["my-storage", false, "none"], ["my-storage", true, "none"], ["my-storage", true, "none"]]);
-        const again = await GeoTiffTileSetModel.create({manifest, signers: [signer], pool: null});
+        // What is true of every source is said once.
+        expect(manifest.defaults).toMatchObject({sign: "my-storage", access: "none"});
+        expect(manifest.sources.map((x) => [x.sign, x.lazy ?? false, x.access])).toEqual([[undefined, false, undefined], [undefined, true, undefined], [undefined, true, undefined]]);
+        const again = await GeoTiffTileSetModel.create({manifest}, {signers: [signer], pool: null});
         expect(again.getBandNames()).toEqual(model.getBandNames());
     });
 
@@ -167,7 +169,7 @@ describe("from STAC items to a model, through a plain list of sources", () => {
         const items = [s2Item(s.url, "here", "2024-06-01T10:00:00Z", "meaning"), s2Item(s.url, "there", "2024-06-01T10:00:00Z", "meaning")];
         const sources = sourcesOf(items, {assets: ["red"]});
         expect(sources.map((x) => x.lazy ?? false)).toEqual([false, false]);
-        const model = await GeoTiffTileSetModel.create({sources, pool: null});
+        const model = await GeoTiffTileSetModel.create({sources}, {pool: null});
         expect(model.getBands()[0].locations).toHaveLength(2);
     });
 
@@ -175,7 +177,7 @@ describe("from STAC items to a model, through a plain list of sources", () => {
         const s = await serve();
         const dem = {type: "Feature", stac_version: "1.0.0", id: "dem", geometry: null, bbox: [0, 0, 1, 1], links: [], properties: {datetime: "2020-01-01T00:00:00Z"},
             assets: {elevation: {href: `${s.url}/elevation-3857-float32.tif`, type: TIFF, "raster:bands": [{unit: "m", data_type: "float32"}]}}} as unknown as StacItemJson;
-        const model = await GeoTiffTileSetModel.create({sources: sourcesOf([dem]), dataType: RasterDataType.ELEVATION, pool: null});
+        const model = await GeoTiffTileSetModel.create({sources: sourcesOf([dem]), terrain: true}, {pool: null});
         expect(model.dataType).toBe(RasterDataType.ELEVATION);
         const heights = await tileHeights(model, {level: 0, x: 0, y: 0});
         expect(heights.length).toBeGreaterThan(0);

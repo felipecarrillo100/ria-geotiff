@@ -3,7 +3,7 @@
  */
 
 /**
- * Signs URLs that need a token. Pass signers in {@link CreateModelOptions.signers}; write one for your storage, or
+ * Signs URLs that need a token. Pass signers in {@link GeoTiffRuntime.signers}; write one for your storage, or
  * take the ones a catalog library provides (for example `DEFAULT_SIGNERS` of `stac-finder`, for the Planetary
  * Computer).
  *
@@ -18,7 +18,7 @@
  *         return signed.toString();
  *     },
  * };
- * const model = await GeoTiffTileSetModel.create({url, signers: [signer]});
+ * const model = await GeoTiffTileSetModel.create({url}, {signers: [signer]});
  * ```
  *
  * @category Sources

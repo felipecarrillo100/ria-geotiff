@@ -3,10 +3,8 @@
  * without secrets, the reference resolver and dispose.
  */
 import {afterEach, describe, expect, it, vi} from "vitest";
-import {
-    ColorMapError, ExpressionError, GeoTiffModelError, GeoTiffTileSetModel, identifySource, ManifestError, parseExpression, readManifest,
-    resolveRamp, RiaGeoTiffError, StyleError, compileStyle, type RiaGeoTiffRequest,
-} from "../src/index.js";
+import {ColorMapError, ExpressionError, GeoTiffModelError, GeoTiffTileSetModel, identifySource, ManifestError, readManifest, RiaGeoTiffError, StyleError, type RiaGeoTiffRequest} from "../src/index.js";
+import {parseExpression, resolveRamp, compileStyle} from "../src/toolkit.js";
 import {startRangeServer, tileData} from "./helpers.js";
 
 type Server = Awaited<ReturnType<typeof startRangeServer>>;
@@ -39,9 +37,9 @@ describe("one error shape", () => {
         expect((style as StyleError).problems).toEqual([{code: "style.invalid", path, severity: "error", message: expect.stringContaining('unknown band "nir"')}]);
         expect((style as StyleError).details()).toEqual({path});
         expect((manifest as ManifestError).problems).toContainEqual({code: "manifest.invalid", path: "version", severity: "error", message: "must be 1"});
-        expect(model.details()).toEqual({cause: "UnknownIdentifier", identifier: "EPSG:25832"});
+        expect(model.details()).toEqual({identifier: "EPSG:25832"});
         expect(JSON.parse(JSON.stringify(model))).toEqual({name: "GeoTiffModelError", code: "reference.unknown", params: {identifier: "EPSG:25832"},
-            message: "unknown", problems: [], cause: "UnknownIdentifier", identifier: "EPSG:25832"});
+            message: "unknown", problems: [], identifier: "EPSG:25832"});
     });
 });
 
@@ -53,7 +51,7 @@ describe("onRequest", () => {
         await identifySource(`${s.url}/rgb-3857-uint8.tif`, {requestParameters: {token: "secret"}, onRequest});
         expect(seen).toEqual([expect.objectContaining({url: `${s.url}/rgb-3857-uint8.tif`, kind: "source", method: "GET", range: "bytes=0-65535", status: 206})]);
         seen.length = 0;
-        const model = await GeoTiffTileSetModel.create({url: `${s.url}/not-cog-strips.tif`, requestParameters: {token: "secret"}, onRequest, pool: null});
+        const model = await GeoTiffTileSetModel.create({url: `${s.url}/not-cog-strips.tif`}, {requestParameters: {token: "secret"}, onRequest, pool: null});
         expect(seen.length).toBeGreaterThan(0);
         expect(seen.every((r) => r.kind === "file" && !r.url.includes("secret") && typeof r.ms === "number")).toBe(true);
         expect(model.getBands()[0].locations[0].isCog).toBe(false);
@@ -91,27 +89,26 @@ describe("model: terrain flag, dispose, reference resolver", () => {
         const s = await serve();
         const asked: string[] = [];
         const resolveReference = async (identifier: string) => { asked.push(identifier); return identifier === "EPSG:32633" ? UTM33N : null; };
-        const model = await GeoTiffTileSetModel.create({url: `${s.url}/s2-red-10m.tif`, resolveReference, pool: null});
+        const model = await GeoTiffTileSetModel.create({url: `${s.url}/s2-red-10m.tif`}, {resolveReference, pool: null});
         expect(model.reference.identifier).toBe("EPSG:32633");
-        await GeoTiffTileSetModel.create({url: `${s.url}/s2-nir-10m.tif`, resolveReference, pool: null});
+        await GeoTiffTileSetModel.create({url: `${s.url}/s2-nir-10m.tif`}, {resolveReference, pool: null});
         expect(asked).toEqual(["EPSG:32633"]);   // registered: the second model needs no definition
-        expect(model.isElevation).toBe(false);
-        expect((await model.asElevation()).isElevation).toBe(true);
+        expect(model.isTerrain).toBe(false);
+        expect((await model.toTerrain()).isTerrain).toBe(true);
     });
 
     it("does not call resolveReference for a reference LuciadRIA knows", async () => {
         const s = await serve();
-        const error = await GeoTiffTileSetModel.create({url: `${s.url}/s2-scl-20m.tif`, reference: undefined,
-            resolveReference: async () => { throw new Error("offline"); }, pool: null}).catch((e: unknown) => e);
+        const error = await GeoTiffTileSetModel.create({url: `${s.url}/s2-scl-20m.tif`, reference: undefined}, {resolveReference: async () => { throw new Error("offline"); }, pool: null}).catch((e: unknown) => e);
         // s2-scl is in EPSG:32633 too, registered by the previous test: no call, no error.
         expect(error).toBeInstanceOf(GeoTiffTileSetModel);
     });
 
     it("delivers no tiles after dispose, and frees shared data with the last twin", async () => {
         const s = await serve();
-        const model = await GeoTiffTileSetModel.create({url: `${s.url}/rgb-3857-uint8.tif`, pool: null,
-            style: {render: {type: "pseudocolor", band: "b1", stretch: [0, 255]}}});
-        const twin = await model.withStyle({render: {type: "pseudocolor", band: "b2", stretch: [0, 255]}});
+        const model = await GeoTiffTileSetModel.create({url: `${s.url}/rgb-3857-uint8.tif`,
+            style: {render: {type: "pseudocolor", band: "red", stretch: [0, 255]}}}, {pool: null});
+        const twin = await model.withStyle({render: {type: "pseudocolor", band: "green", stretch: [0, 255]}});
         await tileData(model, {level: 0, x: 0, y: 0});
         const shared = (model as unknown as { _shared: { entries: Map<string, unknown> } })._shared;
         expect(shared.entries.size).toBeGreaterThan(0);

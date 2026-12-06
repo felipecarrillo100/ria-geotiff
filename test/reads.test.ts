@@ -2,7 +2,6 @@
 // off as "no data here": the read is tried again, a little later each time, and the tile waits and comes whole.
 // Only when the requests keep failing through every try is the area no data, and that is reported.
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {RasterDataType} from "@luciad/ria/model/tileset/RasterDataType.js";
 import {GeoTiffTileSetModel, type GeoTiffReadError} from "../src/index.js";
 import {AccessClient} from "../src/http.js";
 import {noteRequestNotThrough} from "../src/shared.js";
@@ -53,8 +52,7 @@ function failReads(model: GeoTiffTileSetModel, times: number): { restore: () => 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 describe("a read whose request does not get through", () => {
-    const dem = (s: Server, extra = {}) => GeoTiffTileSetModel.create({url: `${s.url}/elevation-3857-float32.tif`, bands: ["height"],
-        dataType: RasterDataType.ELEVATION, pool: null, ...extra});
+    const dem = (s: Server, runtime = {}) => GeoTiffTileSetModel.create({url: `${s.url}/elevation-3857-float32.tif`, bands: ["height"], terrain: true}, {pool: null, ...runtime});
 
     it("is tried again until it does: the tile waits, and comes whole", async () => {
         const s = await serve();
@@ -128,8 +126,8 @@ describe("a read whose request does not get through", () => {
     it("of imagery behaves the same", async () => {
         const s = await serve();
         const style = {render: {type: "pseudocolor" as const, band: "grey", stretch: [0, 65535] as [number, number]}};
-        const open = (onReadError?: (e: GeoTiffReadError) => void) => GeoTiffTileSetModel.create({url: `${s.url}/gray-3857-uint16.tif`, bands: ["grey"], pool: null, style,
-            ...(onReadError ? {onReadError} : {})});
+        const open = (onReadError?: (e: GeoTiffReadError) => void) => GeoTiffTileSetModel.create({url: `${s.url}/gray-3857-uint16.tif`, bands: ["grey"], style,
+        }, {pool: null, ...(onReadError ? {onReadError} : {})});
         const picture = async (model: GeoTiffTileSetModel) => Array.from(new Uint8Array((await tileData(model, {level: model.levelCount - 1, x: 0, y: 0})).data as ArrayBuffer));
         const expected = await picture(await open());
         // Fails three times, then gets through: the same picture.
@@ -151,7 +149,7 @@ describe("the reads of a tile", () => {
     it("run a fixed number at a time, however many files the tile touches", async () => {
         const s = await serve();
         const sources = Array.from({length: 30}, () => ({url: `${s.url}/elevation-3857-float32-west.tif`, bands: ["height"]}));
-        const model = await GeoTiffTileSetModel.create({sources, dataType: RasterDataType.ELEVATION, pool: null, maxConcurrentReads: 4});
+        const model = await GeoTiffTileSetModel.create({sources, terrain: true}, {pool: null, limits: {concurrentReads: 4}});
         let active = 0, most = 0, reads = 0;
         for (const image of imagesOf(model)) {
             const original = image.readRasters;
@@ -169,14 +167,14 @@ describe("the reads of a tile", () => {
     it("are preceded by opening the files, reported one by one", async () => {
         const s = await serve();
         const seen: string[] = [];
-        await GeoTiffTileSetModel.create({pool: null, dataType: RasterDataType.ELEVATION, onProgress: ({opened, total}) => seen.push(`${opened}/${total}`), sources: [
-            {url: `${s.url}/elevation-3857-float32-west.tif`, bands: ["height"]}, {url: `${s.url}/elevation-3857-float32-east.tif`, bands: ["height"]}]});
+        await GeoTiffTileSetModel.create({ sources: [
+            {url: `${s.url}/elevation-3857-float32-west.tif`, bands: ["height"]}, {url: `${s.url}/elevation-3857-float32-east.tif`, bands: ["height"]}], terrain: true}, {pool: null, onProgress: ({opened, total}) => seen.push(`${opened}/${total}`)});
         expect(seen).toEqual(["1/2", "2/2"]);
     });
 
     it("refuse a limit that is not a whole number of at least 1", async () => {
         const s = await serve();
-        const open = (maxConcurrentReads: number) => GeoTiffTileSetModel.create({url: `${s.url}/elevation-3857-float32.tif`, pool: null, maxConcurrentReads});
+        const open = (maxConcurrentReads: number) => GeoTiffTileSetModel.create({url: `${s.url}/elevation-3857-float32.tif`}, {pool: null, limits: {concurrentReads: maxConcurrentReads}});
         await expect(open(0)).rejects.toThrow(/maxConcurrentReads must be a whole number of at least 1, got 0/);
         await expect(open(2.5)).rejects.toThrow(/maxConcurrentReads must be a whole number of at least 1, got 2.5/);
     });
@@ -186,10 +184,9 @@ describe("an imagery mosaic", () => {
     it("reads, for a tile, only the files under it, and shows what one file of the whole would", async () => {
         const s = await serve();
         const style = {render: {type: "pseudocolor" as const, band: "h", stretch: [0, 3000] as [number, number]}};
-        const whole = await GeoTiffTileSetModel.create({url: `${s.url}/elevation-3857-float32.tif`, bands: ["h"], style, pool: null});
+        const whole = await GeoTiffTileSetModel.create({url: `${s.url}/elevation-3857-float32.tif`, bands: ["h"], style}, {pool: null});
         const mosaic = await GeoTiffTileSetModel.create({
-            sources: ["west", "east"].map((half) => ({url: `${s.url}/elevation-3857-float32-${half}.tif`, bands: ["h"]})), style, pool: null,
-        });
+            sources: ["west", "east"].map((half) => ({url: `${s.url}/elevation-3857-float32-${half}.tif`, bands: ["h"]})), style}, {pool: null});
         const internals = mosaic as unknown as { sampleFile: (...args: unknown[]) => Promise<unknown> };
         const original = internals.sampleFile.bind(mosaic);
         let files = 0;
@@ -219,10 +216,8 @@ describe("what the model says and guards", () => {
     it("sources in different references: the error says which source is in which, the largest group first", async () => {
         const s = await serve();
         const error = await GeoTiffTileSetModel.create({
-            sources: [{url: `${s.url}/elevation-4326-int16-scaled.tif`}, {url: `${s.url}/elevation-3857-float32-west.tif`}, {url: `${s.url}/elevation-3857-float32-east.tif`}],
-            dataType: RasterDataType.ELEVATION, pool: null,
-        }).catch((e: unknown) => e) as { cause: string; params: { references: { identifier: string; inputs: number[] }[] } };
-        expect(error.cause).toBe("REFERENCE_MISMATCH");
+            sources: [{url: `${s.url}/elevation-4326-int16-scaled.tif`}, {url: `${s.url}/elevation-3857-float32-west.tif`}, {url: `${s.url}/elevation-3857-float32-east.tif`}], terrain: true}, {pool: null}).catch((e: unknown) => e) as { code: string; params: { references: { identifier: string; inputs: number[] }[] } };
+        expect(error.code).toBe("reference.mismatch");
         expect(error.params.references).toEqual([{identifier: "EPSG:3857", inputs: [2, 3]}, {identifier: "EPSG:4326", inputs: [1]}]);
         expect(JSON.stringify(error.params)).not.toContain("http");
     });
@@ -230,8 +225,7 @@ describe("what the model says and guards", () => {
     it("two period changes of terrain end on the later one, whichever finishes first", async () => {
         const s = await serve();
         const month = (band: number, period: string) => ({url: `${s.url}/monthly-4326-float32.tif`, bands: [{name: "tavg", band}], period});
-        const model = await GeoTiffTileSetModel.create({sources: [month(1, "2024-01"), month(7, "2024-07"), month(12, "2024-12")],
-            dataType: RasterDataType.ELEVATION, pool: null});
+        const model = await GeoTiffTileSetModel.create({sources: [month(1, "2024-01"), month(7, "2024-07"), month(12, "2024-12")], terrain: true}, {pool: null});
         expect(model.period).toBe("2024-12");
         const internals = model as unknown as { openBands: (keys: unknown) => Promise<void> };
         const original = internals.openBands.bind(model);
@@ -243,7 +237,7 @@ describe("what the model says and guards", () => {
 
     it("an exception of the host's tile callback is said on the console and goes no further", async () => {
         const s = await serve();
-        const model = await GeoTiffTileSetModel.create({url: `${s.url}/rgb-3857-uint8.tif`, pool: null});
+        const model = await GeoTiffTileSetModel.create({url: `${s.url}/rgb-3857-uint8.tif`}, {pool: null});
         const said = vi.spyOn(console, "error").mockImplementation(() => undefined);
         const failed = vi.fn();
         model.getTileData({level: 0, x: 0, y: 0}, () => { throw new Error("the host's own bug"); }, failed, null);

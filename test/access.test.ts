@@ -1,5 +1,4 @@
 import {afterEach, describe, expect, it} from "vitest";
-import {RasterDataType} from "@luciad/ria/model/tileset/RasterDataType.js";
 import {GeoTiffTileSetModel, toManifest} from "../src/index.js";
 import {addReference, parseWellKnownText} from "@luciad/ria/reference/ReferenceProvider.js";
 import {startRangeServer, tileData, type RecordedRequest} from "./helpers.js";
@@ -30,17 +29,17 @@ const redirect = (from: Server, to: string) => `${from.url}/__redirect/${encodeU
 describe("credentials, headers and parameters reach the intended server only", () => {
     it("sends the token to the input's origin, not to an input on another origin with its own options", async () => {
         const {a, b} = await origins();
-        const model = await GeoTiffTileSetModel.create({pool: null, sources: [
+        const model = await GeoTiffTileSetModel.create({ sources: [
             {url: `${a.url}/s2-red-10m.tif`, bands: ["red"], requestHeaders: headers, requestParameters: {token: TOKEN}},
             {url: `${b.url}/s2-nir-10m.tif`, bands: ["nir"]},
-        ], style: {render: {type: "pseudocolor", band: "nir", stretch: [0, 1]}}});
+        ], style: {render: {type: "pseudocolor", band: "nir", stretch: [0, 1]}}}, {pool: null});
         await tileData(model, {level: 0, x: 0, y: 0});
         expect(a.requests.length).toBeGreaterThan(0);
         expect(a.requests.every((r) => r.headers.authorization === headers.Authorization && r.url.includes(`token=${TOKEN}`))).toBe(true);
         expect(b.requests.length).toBeGreaterThan(0);
         expect(b.requests.some(carries)).toBe(false);
         // Never shown: URLs of bands, sources and manifests have no added parameters.
-        expect(JSON.stringify([model.getBands(), model.getSource(), toManifest(model)])).not.toContain(TOKEN);
+        expect(JSON.stringify([model.getBands(), model.spec, toManifest(model)])).not.toContain(TOKEN);
     });
 
     it("gives a manifest's files the token on the manifest's origin only", async () => {
@@ -49,7 +48,7 @@ describe("credentials, headers and parameters reach the intended server only", (
             sources: [{url: "s2-red-10m.tif", bands: ["red"]}, {url: `${other}/s2-nir-10m.tif`, bands: ["nir"]}],
             style: {render: {type: "pseudocolor", band: "nir", stretch: [0, 1]}}})});
         other = b.url;
-        const model = await GeoTiffTileSetModel.create({manifest: `${a.url}/m.json`, requestHeaders: headers, pool: null});
+        const model = await GeoTiffTileSetModel.create({manifest: `${a.url}/m.json`}, {requestHeaders: headers, pool: null});
         await tileData(model, {level: 0, x: 0, y: 0});
         expect(a.requests.map((r) => r.url.split("?")[0])).toEqual(expect.arrayContaining(["/m.json", "/s2-red-10m.tif"]));
         expect(a.requests.every(carries)).toBe(true);
@@ -61,22 +60,21 @@ describe("credentials, headers and parameters reach the intended server only", (
 
     it("follows same-origin redirects and refuses cross-origin ones, naming the withheld host", async () => {
         const {a, b} = await origins();
-        const same = await GeoTiffTileSetModel.create({url: redirect(a, `${a.url}/rgb-3857-uint8.tif`), requestHeaders: headers, pool: null});
-        expect(same.getBandNames()).toEqual(["b1", "b2", "b3"]);
-        const rejected = GeoTiffTileSetModel.create({url: redirect(a, `${b.url}/rgb-3857-uint8.tif`), requestParameters: {token: TOKEN}, pool: null});
-        await expect(rejected).rejects.toMatchObject({cause: "ERROR_LOADING_FILE"});
+        const same = await GeoTiffTileSetModel.create({url: redirect(a, `${a.url}/rgb-3857-uint8.tif`)}, {requestHeaders: headers, pool: null});
+        expect(same.getBandNames()).toEqual(["red", "green", "blue"]);
+        const rejected = GeoTiffTileSetModel.create({url: redirect(a, `${b.url}/rgb-3857-uint8.tif`)}, {requestParameters: {token: TOKEN}, pool: null});
+        await expect(rejected).rejects.toMatchObject({code: "file.load-failed"});
         const error = await rejected.catch((e) => e);
-        expect(String((error.originalError as Error).message)).toContain(new URL(b.url).host);
+        expect(String((error.cause as Error).message)).toContain(new URL(b.url).host);
         expect(error.message).not.toContain(TOKEN);
         expect(b.requests.length).toBe(0);
         // Without headers or parameters there is nothing to withhold: the redirect is followed.
-        expect((await GeoTiffTileSetModel.create({url: redirect(a, `${b.url}/rgb-3857-uint8.tif`), pool: null})).getBandNames()).toHaveLength(3);
+        expect((await GeoTiffTileSetModel.create({url: redirect(a, `${b.url}/rgb-3857-uint8.tif`)}, {pool: null})).getBandNames()).toHaveLength(3);
     });
 
     it("uses renewed headers for the next requests, without reading again", async () => {
         const {a} = await origins();
-        const model = await GeoTiffTileSetModel.create({url: `${a.url}/elevation-3857-float32.tif`, dataType: RasterDataType.ELEVATION,
-            requestHeaders: {Authorization: "Bearer one"}, pool: null});
+        const model = await GeoTiffTileSetModel.create({url: `${a.url}/elevation-3857-float32.tif`, terrain: true}, {requestHeaders: {Authorization: "Bearer one"}, pool: null});
         await tileData(model, {level: 0, x: 0, y: 0});
         const before = a.requests.length;
         model.requestHeaders = {Authorization: "Bearer two"};

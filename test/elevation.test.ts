@@ -89,10 +89,7 @@ describe("LuciadElev0 PNG encoding", () => {
 describe("GeoTiffTileSetModel elevation", () => {
     it("exposes a LuciadFusion-like quadtree of 64 x 64 point samples", async () => {
         const model = await GeoTiffTileSetModel.create({
-            file: await openFixture("elevation-3857-float32.tif"),
-            dataType: RasterDataType.ELEVATION,
-            pool: null,
-        });
+            file: await openFixture("elevation-3857-float32.tif"), terrain: true}, {pool: null});
         expect(model.dataType).toBe(RasterDataType.ELEVATION);
         expect(model.samplingMode).toBe(RasterSamplingMode.POINT);
         expect(model.reference.identifier).toBe("EPSG:3857");
@@ -104,10 +101,7 @@ describe("GeoTiffTileSetModel elevation", () => {
 
     it("returns LuciadElev0 PNG heights that match the source surface at every sample", async () => {
         const model = await GeoTiffTileSetModel.create({
-            file: await openFixture("elevation-3857-float32.tif"),
-            dataType: RasterDataType.ELEVATION,
-            pool: null,
-        });
+            file: await openFixture("elevation-3857-float32.tif"), terrain: true}, {pool: null});
         for (const tile of [{level: 0, x: 0, y: 0}, {level: 1, x: 3, y: 1}, {level: 2, x: 2, y: 3}]) {
             const heights = await tileHeights(model, tile);
             expect(heights.length).toBe(64 * 64);
@@ -130,10 +124,7 @@ describe("GeoTiffTileSetModel elevation", () => {
 
     it("gives neighbouring tiles identical heights on their shared edge (no seams)", async () => {
         const model = await GeoTiffTileSetModel.create({
-            file: await openFixture("elevation-3857-float32.tif"),
-            dataType: RasterDataType.ELEVATION,
-            pool: null,
-        });
+            file: await openFixture("elevation-3857-float32.tif"), terrain: true}, {pool: null});
         const west = await tileHeights(model, {level: 2, x: 1, y: 1});
         const east = await tileHeights(model, {level: 2, x: 2, y: 1});
         const north = await tileHeights(model, {level: 2, x: 1, y: 2});
@@ -144,11 +135,7 @@ describe("GeoTiffTileSetModel elevation", () => {
 
     it("delivers nodata as the LuciadElev0 nodata marker, or as elevation.noDataHeight when set", async () => {
         const model = await GeoTiffTileSetModel.create({
-            file: await openFixture("elevation-3857-float32.tif"),
-            dataType: RasterDataType.ELEVATION,
-            elevation: {noDataHeight: -500},
-            pool: null,
-        });
+            file: await openFixture("elevation-3857-float32.tif"), terrain: {noDataHeight: -500}}, {pool: null});
         // The middle of the hole: pixel (130, 90) -> x = 1003915, y = 5997285, in tile (3, 2) of level 2.
         const tile = {level: 2, x: 3, y: 2};
         const b = model.getTileBounds(tile);
@@ -161,10 +148,7 @@ describe("GeoTiffTileSetModel elevation", () => {
         expect(Array.from(heights).every((h) => h > -9000)).toBe(true); // the raw -9999 never leaks through
 
         const byDefault = await GeoTiffTileSetModel.create({
-            file: await openFixture("elevation-3857-float32.tif"),
-            dataType: RasterDataType.ELEVATION,
-            pool: null,
-        });
+            file: await openFixture("elevation-3857-float32.tif"), terrain: true}, {pool: null});
         const marked = await tileHeights(byDefault, tile);
         expect(Number.isNaN(marked[j * 64 + i])).toBe(true);           // v = 0 in the PNG
         expect(Array.from(marked).filter(Number.isFinite).every((h) => h > 0)).toBe(true);
@@ -172,18 +156,12 @@ describe("GeoTiffTileSetModel elevation", () => {
 
     it("rejects a NaN noDataHeight (LuciadRIA discards tiles containing NaN)", async () => {
         await expect(GeoTiffTileSetModel.create({
-            file: await openFixture("elevation-3857-float32.tif"),
-            dataType: RasterDataType.ELEVATION,
-            elevation: {noDataHeight: NaN},
-        })).rejects.toBeInstanceOf(RangeError);
+            file: await openFixture("elevation-3857-float32.tif"), terrain: {noDataHeight: NaN}})).rejects.toBeInstanceOf(RangeError);
     });
 
     it("converts Int16 with GDAL scale/offset and honours PixelIsPoint", async () => {
         const model = await GeoTiffTileSetModel.create({
-            file: await openFixture("elevation-4326-int16-scaled.tif"),
-            dataType: RasterDataType.ELEVATION,
-            pool: null,
-        });
+            file: await openFixture("elevation-4326-int16-scaled.tif"), terrain: true}, {pool: null});
         expect(model.reference.identifier).toBe("EPSG:4326");
         // PixelIsPoint: GDAL writes the first pixel centre as tie point, half a pixel in from the 5.0 / 52.0 corner.
         expect(model.bounds!.x).toBeCloseTo(5.0005, 9);
@@ -209,12 +187,10 @@ describe("GeoTiffTileSetModel elevation", () => {
             fd.getValue = (name: string) => (name === "PhotometricInterpretation" ? 6 : getValue(name));
             return image;
         };
-        const options = {file: tiff, dataType: RasterDataType.ELEVATION, elevation: {height: "b1"}, pool: null};
-        await expect(GeoTiffTileSetModel.create(options))
-            .rejects.toMatchObject({name: "GeoTiffModelError", cause: "INVALIDELEVATION"});
-        await expect(GeoTiffTileSetModel.create(options)).rejects.toBeInstanceOf(GeoTiffModelError);
+        await expect(GeoTiffTileSetModel.create({file: tiff, terrain: {height: "red"}}, {pool: null}))
+            .rejects.toMatchObject({name: "GeoTiffModelError", code: "elevation.invalid-band"});
+        await expect(GeoTiffTileSetModel.create({file: tiff, terrain: {height: "red"}}, {pool: null})).rejects.toBeInstanceOf(GeoTiffModelError);
         await expect(GeoTiffTileSetModel.create({
-            file: await openFixture("rgb-3857-uint8.tif"), dataType: RasterDataType.ELEVATION, elevation: {height: "b6"}, pool: null,
-        })).rejects.toMatchObject({name: "StyleError", path: "elevation.height"});
+            file: await openFixture("rgb-3857-uint8.tif"), terrain: {height: "b6"}}, {pool: null})).rejects.toMatchObject({name: "StyleError", path: "terrain.height"});
     });
 });

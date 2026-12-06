@@ -22,8 +22,11 @@
       "import": "./lib/rs/presets.js",
       "default": "./lib/rs/presets.js"
     },
-    "./lib/*.js": "./lib/*.js",
-    "./lib/*": "./lib/*.js",
+    "./toolkit": {
+      "types": "./lib/toolkit.d.ts",
+      "import": "./lib/toolkit.js",
+      "default": "./lib/toolkit.js"
+    },
     "./package.json": "./package.json",
     "./schema/*": "./schema/*"
   },
@@ -52,7 +55,8 @@
     "demo:build": "vite build --config demo/vite.config.ts",
     "docs": "typedoc",
     "docs:check": "typedoc --emit none --treatValidationWarningsAsErrors",
-    "check:no-stac": "node scripts/check-no-stac.mjs"
+    "check:no-stac": "node scripts/check-no-stac.mjs",
+    "check:ria-range": "node scripts/check-ria-range.mjs"
   },
   "keywords": [
     "luciadria",

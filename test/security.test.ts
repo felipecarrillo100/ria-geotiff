@@ -2,9 +2,8 @@
 // it cannot send the application's signer to another host, put text into generated code, show a token in a message,
 // stall the page or ask for unbounded memory.
 import {afterEach, describe, expect, it} from "vitest";
-import {
-    compileExpression, GeoTiffTileSetModel, parseColor, readManifest, validateManifest, type ExpressionNode, type UrlSigner,
-} from "../src/index.js";
+import {GeoTiffTileSetModel, readManifest, validateManifest, type UrlSigner} from "../src/index.js";
+import {compileExpression, parseColor, type ExpressionNode} from "../src/toolkit.js";
 import {startRangeServer} from "./helpers.js";
 
 type Server = Awaited<ReturnType<typeof startRangeServer>>;
@@ -24,9 +23,9 @@ describe("a signer named by a source", () => {
         const mine = await serve(), other = await serve();
         const signed: string[] = [];
         const signer: UrlSigner = {id: "my-storage", matches: (url) => url.startsWith(mine.url), sign: async (url) => { signed.push(url); return `${url}?token=SECRET`; }};
-        const ok = await GeoTiffTileSetModel.create({sources: [{url: `${mine.url}/rgb-3857-uint8.tif`, sign: "my-storage"}], signers: [signer], pool: null});
+        const ok = await GeoTiffTileSetModel.create({sources: [{url: `${mine.url}/rgb-3857-uint8.tif`, sign: "my-storage"}]}, {signers: [signer], pool: null});
         expect(ok.getBandNames()).toHaveLength(3);
-        const foreign = GeoTiffTileSetModel.create({sources: [{url: `${other.url}/rgb-3857-uint8.tif?x=1`, sign: "my-storage"}], signers: [signer], pool: null});
+        const foreign = GeoTiffTileSetModel.create({sources: [{url: `${other.url}/rgb-3857-uint8.tif?x=1`, sign: "my-storage"}]}, {signers: [signer], pool: null});
         await expect(foreign).rejects.toThrow(/does not sign URLs of/);
         await expect(foreign).rejects.not.toThrow(/x=1/);
         expect(signed).toEqual([`${mine.url}/rgb-3857-uint8.tif`]);
@@ -39,11 +38,11 @@ describe("a signer named by a source", () => {
         // Takes no URL by itself (it cannot tell from the URL alone), and says which hosts it signs for when named.
         const signer: UrlSigner = {id: "by-name", matches: () => false, signs: (url) => url.startsWith(mine.url),
             sign: async (url) => { signed.push(url); return `${url}?token=T`; }};
-        await GeoTiffTileSetModel.create({url: `${mine.url}/rgb-3857-uint8.tif`, signers: [signer], pool: null});
+        await GeoTiffTileSetModel.create({url: `${mine.url}/rgb-3857-uint8.tif`}, {signers: [signer], pool: null});
         expect(signed).toEqual([]);
-        await GeoTiffTileSetModel.create({sources: [{url: `${mine.url}/rgb-3857-uint8.tif`, sign: "by-name"}], signers: [signer], pool: null});
+        await GeoTiffTileSetModel.create({sources: [{url: `${mine.url}/rgb-3857-uint8.tif`, sign: "by-name"}]}, {signers: [signer], pool: null});
         expect(signed).toEqual([`${mine.url}/rgb-3857-uint8.tif`]);
-        await expect(GeoTiffTileSetModel.create({sources: [{url: `${other.url}/rgb-3857-uint8.tif`, sign: "by-name"}], signers: [signer], pool: null}))
+        await expect(GeoTiffTileSetModel.create({sources: [{url: `${other.url}/rgb-3857-uint8.tif`, sign: "by-name"}]}, {signers: [signer], pool: null}))
             .rejects.toThrow(/its signs\(url\) says no/);
         expect(other.requests).toHaveLength(0);
     });
@@ -97,11 +96,11 @@ describe("a message about a redirect", () => {
         const a = await serve(), b = await serve();
         const url = `${a.url}/__redirect/${encodeURIComponent(`${b.url}/rgb-3857-uint8.tif`)}`;
         const signer: UrlSigner = {matches: (u) => u.startsWith(a.url), sign: async (u) => `${u}?sig=SECRET`};
-        const rejected = GeoTiffTileSetModel.create({url, signers: [signer], requestHeaders: {Authorization: "Bearer t"}, pool: null});
+        const rejected = GeoTiffTileSetModel.create({url}, {signers: [signer], requestHeaders: {Authorization: "Bearer t"}, pool: null});
         await expect(rejected).rejects.toThrow(/withheld/);
         const error = await rejected.catch((e: unknown) => e);
         expect(a.requests.some((r) => r.url.includes("sig=SECRET"))).toBe(true);
-        expect(JSON.stringify([String(error), (error as Error).message, String((error as { originalError?: unknown }).originalError)])).not.toContain("SECRET");
+        expect(JSON.stringify([String(error), (error as Error).message, String((error as { cause?: unknown }).cause)])).not.toContain("SECRET");
     });
 });
 
@@ -118,13 +117,14 @@ describe("a colour", () => {
 describe("the numbers of a manifest", () => {
     const manifest = (extra: object) => ({type: "ria-geotiff/stack", version: 1, sources: [{url: "a.tif"}], ...extra});
     it.each([
-        ["tileSize", 0.5], ["tileSize", 1e9], ["cacheSize", 1e9], ["byteCacheSize", Number.POSITIVE_INFINITY], ["decodedBlocks", 2.5], ["decodedBlocks", 1e9],
-        ["statisticsSize", 1e7], ["cacheSize", -1], ["cacheSize", "64"],
+        ["tileSize", 0.5], ["tileSize", 1e9], ["tileSize", Number.POSITIVE_INFINITY], ["tileSize", -1], ["tileSize", "64"],
+        // Memory limits are not a manifest's to set: they belong to whoever opens it.
+        ["cacheSize", 64], ["byteCacheSize", 16], ["decodedBlocks", 96], ["statisticsSize", 512], ["credentials", true],
     ])("%s: %s is refused", (key, value) => {
         expect(validateManifest(manifest({[key]: value})).map((p) => p.path)).toContain(key);
     });
     it("reasonable ones pass", () => {
-        expect(validateManifest(manifest({tileSize: 256, cacheSize: 512, byteCacheSize: 16, decodedBlocks: 96, statisticsSize: 512}))).toEqual([]);
+        expect(validateManifest(manifest({tileSize: 256}))).toEqual([]);
     });
 });
 

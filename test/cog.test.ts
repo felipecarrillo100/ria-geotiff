@@ -63,7 +63,7 @@ describe("probeCog", () => {
         server = await startRangeServer();
         expect((await GeoTiffTileSetModel.infoFromURL(`${server.url}/rgb-3857-uint8.tif`)).isCog).toBe(true);
         expect((await GeoTiffTileSetModel.infoFromURL(`${server.url}/not-cog-no-overviews.tif`)).isCog).toBe(false);
-        const model = await GeoTiffTileSetModel.create({url: `${server.url}/not-cog-strips.tif`, pool: null});
+        const model = await GeoTiffTileSetModel.create({url: `${server.url}/not-cog-strips.tif`}, {pool: null});
         expect(model.getModelInfo().isCog).toBe(false);
     });
 });

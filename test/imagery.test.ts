@@ -9,9 +9,8 @@ import {openFixture, startRangeServer, tileData} from "./helpers.js";
 describe("imagery", () => {
     it("serves an RGB COG level by level, full resolution last", async () => {
         const model = await GeoTiffTileSetModel.create({
-            sources: [{file: await openFixture("rgb-3857-uint8.tif"), resampling: "nearest"}], tileSize: 64, pool: null,
-            style: {render: {type: "rgb", red: "b1", green: "b2", blue: "b3", stretch: [0, 255]}},
-        });
+            sources: [{file: await openFixture("rgb-3857-uint8.tif"), resampling: "nearest"}], tileSize: 64,
+            style: {render: {type: "rgb", red: "red", green: "green", blue: "blue", stretch: [0, 255]}}}, {pool: null});
         expect(model.dataType).toBe(RasterDataType.IMAGE);
         expect(model.levelCount).toBe(2); // 64x48 overview + 128x96 image
         expect(model.getTileColumnCount(1)).toBe(2);
@@ -26,9 +25,8 @@ describe("imagery", () => {
 
     it("makes the part of partial edge tiles beyond the image transparent", async () => {
         const model = await GeoTiffTileSetModel.create({
-            sources: [{file: await openFixture("rgb-3857-uint8.tif"), resampling: "nearest"}], tileSize: 64, pool: null,
-            style: {render: {type: "rgb", red: "b1", green: "b2", blue: "b3", stretch: [0, 255]}},
-        });
+            sources: [{file: await openFixture("rgb-3857-uint8.tif"), resampling: "nearest"}], tileSize: 64,
+            style: {render: {type: "rgb", red: "red", green: "green", blue: "blue", stretch: [0, 255]}}}, {pool: null});
         // The image is 96 rows high: the bottom tile row (y = 0) only has 32 rows of data.
         const data = await tileData(model, {level: 1, x: 0, y: 0});
         expect(data.pixelFormat).toBe(PixelFormat.RGBA_8888);
@@ -39,14 +37,14 @@ describe("imagery", () => {
 
     it("declares the pixel format of the bytes it delivers for single-band data without nodata", async () => {
         // Regression: a missing GDAL nodata (null) produced 4-byte pixels declared as RGB_888.
-        const model = await GeoTiffTileSetModel.create({sources: [{file: await openFixture("gray-3857-uint16.tif"), resampling: "nearest"}], tileSize: 64, pool: null});
+        const model = await GeoTiffTileSetModel.create({sources: [{file: await openFixture("gray-3857-uint16.tif"), resampling: "nearest"}], tileSize: 64}, {pool: null});
         const data = await tileData(model, {level: 1, x: 0, y: 1});
         expect(data.pixelFormat).toBe(PixelFormat.RGBA_8888);
         expect((data.data as ArrayBuffer).byteLength).toBe(64 * 64 * 4);
     });
 
     it("reports file information", async () => {
-        const model = await GeoTiffTileSetModel.create({sources: [{file: await openFixture("elevation-3857-float32.tif"), resampling: "nearest"}], tileSize: 64, pool: null});
+        const model = await GeoTiffTileSetModel.create({sources: [{file: await openFixture("elevation-3857-float32.tif"), resampling: "nearest"}], tileSize: 64}, {pool: null});
         const info = model.getModelInfo();
         expect(info).toMatchObject({
             width: 300, height: 200, tileWidth: 64, tileHeight: 64, bands: 1, isCog: true,
@@ -88,12 +86,7 @@ describe("create from a URL over HTTP", () => {
 
     it("reads the COG with range requests and sends headers and parameters", async () => {
         const model = await GeoTiffTileSetModel.create({
-            url: `${server.url}/elevation-3857-float32.tif`,
-            dataType: RasterDataType.ELEVATION,
-            requestHeaders: {"X-Test": "yes"},
-            requestParameters: {token: "abc"},
-            pool: null,
-        });
+            url: `${server.url}/elevation-3857-float32.tif`, terrain: true}, {requestHeaders: {"X-Test": "yes"}, requestParameters: {token: "abc"}, pool: null});
         await tileData(model, {level: 0, x: 0, y: 0});
         expect(server.requests.length).toBeGreaterThan(0);
         expect(server.requests.every((r) => r.url.includes("token=abc"))).toBe(true);
@@ -107,10 +100,7 @@ describe("create from a URL over HTTP", () => {
         // instead of 1), which in browsers ends in refused streams and corrupt reads. The model passes blockSize.
         const before = server.requests.length;
         const model = await GeoTiffTileSetModel.create({
-            url: `${server.url}/elevation-3857-float32.tif`,
-            dataType: RasterDataType.ELEVATION,
-            pool: null,
-        });
+            url: `${server.url}/elevation-3857-float32.tif`, terrain: true}, {pool: null});
         for (const tile of [{level: 0, x: 0, y: 0}, {level: 2, x: 3, y: 1}, {level: 2, x: 6, y: 3}]) {
             await tileData(model, tile);
         }
@@ -124,8 +114,8 @@ describe("create from a URL over HTTP", () => {
     });
 
     it("rejects missing files with ERROR_LOADING_FILE", async () => {
-        await expect(GeoTiffTileSetModel.create({url: `${server.url}/missing.tif`, pool: null}))
-            .rejects.toMatchObject({cause: "ERROR_LOADING_FILE"});
+        await expect(GeoTiffTileSetModel.create({url: `${server.url}/missing.tif`}, {pool: null}))
+            .rejects.toMatchObject({code: "file.load-failed"});
     });
 
     it("returns info for a COG", async () => {

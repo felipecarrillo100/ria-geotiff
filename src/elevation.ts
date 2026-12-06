@@ -54,7 +54,7 @@ export interface ElevationTileStructure {
  */
 export function elevationTileStructure(main: RasterGrid, tileSize = DEFAULT_ELEVATION_TILE_SIZE): ElevationTileStructure {
     if (!Number.isInteger(tileSize) || tileSize < 2) {
-        throw new RangeError(`elevation.tileSize must be an integer >= 2, got ${tileSize}`);
+        throw new RangeError(`terrain.tileSize must be an integer >= 2, got ${tileSize}`);
     }
     if (main.width < 2 || main.height < 2) {
         throw new Error(`Elevation needs at least 2 x 2 pixels, got ${main.width} x ${main.height}`);

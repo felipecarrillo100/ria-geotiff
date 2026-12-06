@@ -1,25 +1,25 @@
 /**
- * Reason codes carried by {@link GeoTiffModelError.cause}.
- *
- * The string values are part of the public API: applications test them with `error.cause === "..."`.
+ * The kinds of {@link GeoTiffModelError}, by the name the library uses for them inside (the second argument of its
+ * constructor, which only the library calls). Applications test {@link RiaGeoTiffError.code}
+ * (`"file.load-failed"`, `"reference.unknown"`, ...). Not exported by the package.
  *
  * @category Errors
  */
 export type GeoTiffModelErrorCause =
     /**
      * The file could not be fetched or is not a TIFF: a network or CORS error, an HTTP error status, a redirect to
-     * another origin that was refused, or bytes geotiff.js cannot parse. `originalError` holds the lower-level
+     * another origin that was refused, or bytes geotiff.js cannot parse. `cause` holds the lower-level
      * error.
      */
     | "ERROR_LOADING_FILE"
     /**
      * The coordinate reference of the GeoTIFF is not known to LuciadRIA.
      * `error.identifier` holds the identifier (for example `"EPSG:25832"`): load its definition with
-     * `addReference` / `parseWellKnownText` and try again, or pass `options.reference`.
+     * `addReference` / `parseWellKnownText` and try again, give the runtime a `resolveReference`, or name a reference in the spec.
      */
     | "UnknownIdentifier"
     /**
-     * The GeoTIFF has no georeferencing, or declares no EPSG reference, and no `options.reference` was given.
+     * The GeoTIFF has no georeferencing, or declares no EPSG reference, and the spec names no `reference`.
      */
     | "BoundsMissing"
     /** Elevation was requested for data that cannot represent elevation (for example RGB imagery). */
@@ -30,15 +30,15 @@ export type GeoTiffModelErrorCause =
      */
     | "READ_FAILED"
     /**
-     * One read would decode more than `maxReadSize` (see {@link CreateModelOptions}): the file has no overview coarse
-     * enough for the view, as in a large GeoTIFF without overviews seen zoomed out. Found as the `originalError` of
+     * One read would decode more than `limits.readSize` (see {@link GeoTiffRuntime}): the file has no overview coarse
+     * enough for the view, as in a large GeoTIFF without overviews seen zoomed out. Found as the `cause` of
      * a {@link GeoTiffReadError}; its area is shown as no data, and appears when zoomed in. Convert the file to a COG
-     * (`gdal_translate -of COG`), or raise `maxReadSize`.
+     * (`gdal_translate -of COG`), or raise `limits.readSize`.
      */
     | "READ_TOO_LARGE"
     /**
      * The sources of a {@link GeoTiffTileSetModel} declare different coordinate references (and no
-     * `options.reference` was given).
+     * the spec names no `reference`).
      */
     | "REFERENCE_MISMATCH";
 
@@ -129,18 +129,26 @@ export class RiaGeoTiffError extends Error {
      * @param problems the problems one by one; default none
      * @param info the error's `code` (default `"geotiff.error"`) and `params` (default none)
      */
-    constructor(message: string, problems: RiaGeoTiffProblem[] = [], info: { code?: string; params?: Record<string, unknown> } = {}) {
+    constructor(message: string, problems: RiaGeoTiffProblem[] = [], info: { code?: string; params?: Record<string, unknown>; cause?: unknown } = {}) {
         super(message);
         this.name = "RiaGeoTiffError";
         this.problems = problems;
         this.code = info.code ?? "geotiff.error";
         this.params = info.params ?? {};
+        // The standard place of the error underneath (network, geotiff.js, LuciadRIA): `error.cause`.
+        if (info.cause !== undefined) this.cause = info.cause;
     }
 
     /**
+     * The error underneath, when there is one: what the network, geotiff.js or LuciadRIA said. The standard
+     * `Error.cause`, so loggers and developer tools show it.
+     */
+    override cause?: unknown;
+
+    /**
      * The fields of the subclass that are set, for display: for example
-     * `{cause: "UnknownIdentifier", identifier: "EPSG:25832"}` for a {@link GeoTiffModelError},
-     * `{path: "render.red"}` for a `StyleError`. A lower-level error (`originalError`) is given as its message.
+     * `{identifier: "EPSG:25832"}` for a {@link GeoTiffModelError}, `{path: "render.red"}` for a `StyleError`.
+     * The error underneath (`cause`) is given as its message.
      * `name`, `message`, `stack`, `problems`, `code` and `params` are not included.
      *
      * @returns a new object with every field that is not undefined
@@ -168,7 +176,7 @@ export class RiaGeoTiffError extends Error {
  * Error with which {@link GeoTiffTileSetModel.create} and {@link GeoTiffTileSetModel.infoFromURL} reject when a
  * file cannot be used.
  *
- * Test {@link GeoTiffModelError.cause} to react to a specific problem.
+ * Test {@link RiaGeoTiffError.code} to react to a specific problem.
  *
  * @example
  * ```ts
@@ -180,7 +188,7 @@ export class RiaGeoTiffError extends Error {
  *   const model = await GeoTiffTileSetModel.create({url});
  *   map.layerTree.addChild(new RasterTileSetLayer(model, {label: "COG"}));
  * } catch (error) {
- *   if (error instanceof GeoTiffModelError && error.cause === "UnknownIdentifier") {
+ *   if (error instanceof GeoTiffModelError && error.code === "reference.unknown") {
  *     console.log(`Load the definition of ${error.identifier} first`);
  *   }
  * }
@@ -189,32 +197,27 @@ export class RiaGeoTiffError extends Error {
  * @category Errors
  */
 export class GeoTiffModelError extends RiaGeoTiffError {
-    /** Machine readable reason, see {@link GeoTiffModelErrorCause}. */
-    override readonly cause: GeoTiffModelErrorCause;
-    /** For `UnknownIdentifier`: the reference identifier LuciadRIA does not know. */
+    /** For `"reference.unknown"`: the reference identifier LuciadRIA does not know (also in `params`). */
     readonly identifier?: string;
-    /** For `INVALIDELEVATION`: a description of the pixel layout that was found. */
+    /** For `"elevation.invalid-band"`: a description of the pixel layout that was found (also in `params`). */
     readonly pixelFormat?: string;
-    /** The lower-level error (network, geotiff.js, ...), when there is one. */
-    readonly originalError?: unknown;
 
     /**
      * Creates an error. Applications normally only catch these errors; the library creates them.
      *
      * @param message human readable description, available as `error.message`
-     * @param cause machine readable reason, see {@link GeoTiffModelErrorCause}
-     * @param details optional extra information: `identifier` (for `UnknownIdentifier`), `pixelFormat` (for
-     *   `INVALIDELEVATION`) and `error`, the lower-level error, stored as {@link GeoTiffModelError.originalError}
+     * @param cause which kind of error, by its internal name; it gives the error its `code`
+     * @param details optional extra information: `identifier`, `pixelFormat`, further `params`, and `error`, the
+     *   error underneath, which becomes {@link RiaGeoTiffError.cause}
      */
     constructor(message: string, cause: GeoTiffModelErrorCause, details: { identifier?: string; pixelFormat?: string; error?: unknown; params?: Record<string, unknown> } = {}) {
         super(message, [], {code: CAUSE_CODES[cause] ?? "geotiff.error", params: {
             ...(details.identifier !== undefined ? {identifier: details.identifier} : {}),
-            ...(details.pixelFormat !== undefined ? {pixelFormat: details.pixelFormat} : {}), ...details.params}});
+            ...(details.pixelFormat !== undefined ? {pixelFormat: details.pixelFormat} : {}), ...details.params},
+            ...(details.error !== undefined ? {cause: details.error} : {})});
         this.name = "GeoTiffModelError";
-        this.cause = cause;
         this.identifier = details.identifier;
         this.pixelFormat = details.pixelFormat;
-        this.originalError = details.error;
     }
 }
 
@@ -232,7 +235,7 @@ export type GeoTiffReadRecovery = "finerImage" | "retry" | "nodata";
 
 /**
  * A problem reading data from a file while serving tiles. The tile is still delivered (see `recovery`), so this is
- * reported to read error listeners (`model.addReadErrorListener` / `options.onReadError`) rather than thrown.
+ * reported to read error listeners (`model.addReadErrorListener` / the runtime's `onReadError`) rather than thrown.
  * Each combination of file and image is reported once per model; a request that does not get through (`"retry"`,
  * and `"nodata"` after every try) is reported once per outage, so again when the file has read in between.
  *
@@ -249,12 +252,12 @@ export class GeoTiffReadError extends GeoTiffModelError {
     readonly recovery: GeoTiffReadRecovery;
 
     /**
-     * Creates a read error with cause `READ_FAILED` and a message naming the file, the image and the recovery.
+     * Creates a read error (code `"read.failed"`) with a message naming the file, the image and the recovery.
      * Applications normally only receive these errors in read error listeners; the library creates them.
      *
      * @param details what failed: `url` (or `"file <index>"`), `fileIndex`, `image` (0 = full resolution),
-     *   `recovery` (see {@link GeoTiffReadRecovery}) and `error`, the lower-level error, stored as
-     *   {@link GeoTiffModelError.originalError}
+     *   `recovery` (see {@link GeoTiffReadRecovery}) and `error`, the error underneath, which becomes
+     *   {@link RiaGeoTiffError.cause}
      */
     constructor(details: { url: string; fileIndex: number; image: number; recovery: GeoTiffReadRecovery; error: unknown }) {
         const reason = (details.error as Error)?.message ?? String(details.error);

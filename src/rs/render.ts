@@ -12,6 +12,7 @@ import {
 import {compileExpression, expressionBands, toExpressionNode, type BandArrays, type CompiledExpression, type ExpressionArray} from "./expression.js";
 import {resolveStretch, stretchNeedsStatistics, type BandStatistics, type ResolvedStretch} from "./stats.js";
 import {renderSources, StyleError, type BandStyle, type ChannelSource, type MaskRule} from "./style.js";
+import {RAMPS, type RampName} from "./ramps.js";
 
 /**
  * A style validated against the available bands, ready to render tiles. Created by {@link compileStyle}.
@@ -148,6 +149,15 @@ function compileMask(rule: MaskRule, bandNames: string[], path: string): Compile
     };
 }
 
+/** The colour map of a render: a ready-made ramp by its name, else what was given. */
+function colorMapOf(colorMap: RampName | ColorMapSpec | ColorFunction | undefined): ColorMapSpec | ColorFunction | undefined {
+    if (typeof colorMap !== "string") return colorMap;
+    if (!Object.prototype.hasOwnProperty.call(RAMPS, colorMap)) {
+        throw new StyleError(`unknown ramp "${colorMap}". Ready-made ramps: ${Object.keys(RAMPS).join(", ")}`, "render.colorMap");
+    }
+    return RAMPS[colorMap];
+}
+
 /** Gamma on positions: entry i (of LUT_SIZE) is the position, in the same steps, that it is drawn at. */
 function gammaPositions(gamma = 1): Uint16Array {
     const lut = new Uint16Array(LUT_SIZE);
@@ -167,7 +177,7 @@ function gammaLut(gamma = 1): Uint8Array {
 const TRANSPARENT = 0;
 
 /**
- * Validates a style against the band names and prepares it for rendering. Throws {@link StyleError}.
+ * Validates a style against the band names and prepares it for rendering. Throws `StyleError`.
  *
  * Everything that can be checked without data is checked here: the render type, that every source and mask rule
  * names a band or an expression, that bands exist in `bandNames`, that expressions parse and only use those bands,
@@ -177,7 +187,7 @@ const TRANSPARENT = 0;
  * @param style - The style.
  * @param bandNames - The names of the bands available in the data (for example `["red", "green", "blue", "nir"]`).
  * @returns The compiled style.
- * @throws {@link StyleError} with the path of the offending property, for example:
+ * @throws `StyleError` with the path of the offending property, for example:
  *   `""` (no style object), `render`, `render.type`, `render.red`, `render.sources[0]` (missing source or unknown
  *   band), `render.expression`, `render.red.expression` (invalid expression or unknown band in it), `mask[0]`,
  *   `mask[0].band`, `mask[0].expression`, `render.colorMap`, `render.colorMap.stops[2].color` (invalid colour map),
@@ -254,7 +264,7 @@ export function compileStyle(style: BandStyle, bandNames: string[]): CompiledSty
             }
         };
     } else if (render.type === "pseudocolor") {
-        renderPixels = pseudocolorRenderer(render.colorMap ?? GREY_RAMP, render.gamma ?? 1);
+        renderPixels = pseudocolorRenderer(colorMapOf(render.colorMap) ?? GREY_RAMP, render.gamma ?? 1);
     } else {
         // Custom: the application colours the evaluated values itself.
         const paint = render.paint;
@@ -472,7 +482,7 @@ export type Legend =
  *   available (statistic-based stretches then resolve to [0, 1]).
  * @returns The legend: `kind: "rgb"` for RGB renders, `"classes"` for class tables, `"ramp"` for ramps, `"custom"`
  *   for colour functions and custom renders.
- * @throws {@link ColorMapError} only when the ramp of the style was made invalid after compiling.
+ * @throws `ColorMapError` only when the ramp of the style was made invalid after compiling.
  *
  * @example
  * ```ts
@@ -497,7 +507,7 @@ export function legendOf(compiled: CompiledStyle, stats: (BandStatistics | null 
     const title = compiled.sources[0]?.key;
     const {min, max} = ranges[0] ?? {min: 0, max: 1};
     if (render.type === "custom" || typeof render.colorMap === "function") return {kind: "custom", min, max, title};
-    const spec = render.colorMap ?? GREY_RAMP;
+    const spec = (colorMapOf(render.colorMap) as ColorMapSpec | undefined) ?? GREY_RAMP;
     if (isColorTable(spec)) {
         return {kind: "classes", title, entries: spec.entries.map((e) => ({color: e.color, value: e.value, label: e.label ?? String(e.value)}))};
     }

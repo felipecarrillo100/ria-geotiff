@@ -1,0 +1,481 @@
+## ria-geotiff
+type AccessHook
+type AccessKind
+function autoStyle
+const BAND_ROLES
+type BandDescription
+type BandDetails
+type BandInfo
+type BandLocation
+type BandOverview
+type BandStatistics
+type BandStyle
+type CacheLimits
+type ChannelSpec
+type CogProbe
+type ColorFunction
+class ColorMapError
+type ColorMapSpec
+type ColorTableJSON
+type CustomRender
+const DEFAULT_STRETCH
+type ExpressionArray
+class ExpressionError
+type FileSpec
+type GeoTiffImageryModel
+class GeoTiffModelError
+class GeoTiffReadError
+type GeoTiffReadErrorListener
+type GeoTiffReadRecovery
+type GeoTiffRuntime
+type GeoTiffSource
+type GeoTiffSpec
+type GeoTiffTerrainModel
+class GeoTiffTileSetModel
+type GeoTiffTileSetModelInfo
+type GetInfoGeotiffFromUrlOptions
+type HttpAccessOptions
+type IdentifiedBase
+type IdentifiedGeoTiff
+type IdentifiedJson
+type IdentifiedManifest
+type IdentifiedSource
+type IdentifiedUnknown
+const IDENTIFY_MAX_JSON_BYTES
+const IDENTIFY_PROBE_BYTES
+function identifySource
+type IdentifySourceOptions
+type Legend
+const MANIFEST_TYPE
+class ManifestError
+type ManifestSource
+type ManifestSpec
+type MaskRule
+type ModelPerformance
+const periodId
+const PixelMeaningEnum
+function probeCog
+type ProbeCogOptions
+type PseudocolorRender
+type RampJSON
+type RampName
+type RampStop
+function readManifest
+type RenderSpec
+type Resampling
+type ResolvedBand
+type ResolvedSource
+type ResolvedStretch
+type Rgba
+type RgbRender
+class RiaGeoTiffError
+type RiaGeoTiffProblem
+type RiaGeoTiffRequest
+type RiaGeoTiffRequestListener
+type SourceDefaults
+type SourceKind
+type SourcesSpec
+type SpecOptions
+type StackManifest
+type StretchSpec
+class StyleError
+type TerrainOptions
+function toManifest
+type UrlSigner
+type UrlSpec
+function validateManifest
+type WorkLimits
+
+### UrlSpec
+bands?
+file?
+manifest?
+period?
+reference?
+sources?
+style?
+terrain?
+tileSize?
+url
+
+### FileSpec
+bands?
+file
+manifest?
+period?
+reference?
+sources?
+style?
+terrain?
+tileSize?
+url?
+
+### SourcesSpec
+$schema?
+attribution?
+bandDescriptions?
+bands?
+combine?
+defaults?
+description?
+file?
+manifest?
+period?
+reference?
+sources
+style?
+styles?
+terrain?
+tileSize?
+title?
+type?
+url?
+version?
+
+### ManifestSpec
+bands?
+base?
+file?
+manifest
+period?
+reference?
+sources?
+style?
+terrain?
+tileSize?
+url?
+
+### SpecOptions
+period?
+reference?
+style?
+terrain?
+tileSize?
+
+### GeoTiffSource
+access?
+bands?
+credentials?
+crsName?
+file?
+lazy?
+nodata?
+offset?
+period?
+requestHeaders?
+requestParameters?
+resampling?
+scale?
+sign?
+url?
+
+### SourceDefaults
+access?
+crsName?
+lazy?
+nodata?
+offset?
+resampling?
+scale?
+sign?
+
+### BandDetails
+aliases?
+dataType?
+offset?
+role?
+scale?
+statistics?
+title?
+unit?
+wavelength?
+
+### TerrainOptions
+height?
+noDataHeight?
+tileSize?
+
+### GeoTiffRuntime
+access?
+cache?
+credentials?
+limits?
+onProgress?
+onReadError?
+onRequest?
+pool?
+requestHeaders?
+requestParameters?
+resolve?
+resolveReference?
+rewriteUrl?
+signal?
+signers?
+
+### CacheLimits
+blocks?
+bytes?
+tiles?
+
+### WorkLimits
+concurrentOpens?
+concurrentReads?
+readSize?
+statisticsSize?
+
+### HttpAccessOptions
+credentials?
+requestHeaders?
+requestParameters?
+
+### UrlSigner
+id?
+matches
+sign
+signs?
+
+### BandDescription
+aliases?
+band?
+dataType?
+name
+offset?
+role?
+scale?
+statistics?
+title?
+unit?
+wavelength?
+
+### StackManifest
+$schema?
+attribution?
+bandDescriptions?
+combine?
+defaults?
+description?
+period?
+reference?
+sources
+style?
+styles?
+terrain?
+tileSize?
+title?
+type
+version
+
+### ManifestSource
+access?
+bands?
+crsName?
+lazy?
+nodata?
+offset?
+period?
+resampling?
+scale?
+sign?
+url
+
+### RiaGeoTiffProblem
+code
+message
+params?
+path
+severity
+
+### RiaGeoTiffRequest
+error?
+kind
+method
+ms
+range?
+status?
+url
+
+### RiaGeoTiffError
+cause?
+code
+details
+params
+problems
+toJSON
+
+### GeoTiffModelError
+cause?
+code
+details
+identifier?
+params
+pixelFormat?
+problems
+toJSON
+
+### GeoTiffReadError
+cause?
+code
+details
+fileIndex
+identifier?
+image
+params
+pixelFormat?
+problems
+recovery
+toJSON
+url
+
+### StyleError
+cause?
+code
+details
+params
+path
+position?
+problems
+toJSON
+
+### ManifestError
+cause?
+code
+details
+params
+problems
+toJSON
+
+### BandStyle
+mask?
+render
+
+### RgbRender
+blue
+gamma?
+green
+red
+saturation?
+stretch?
+type
+
+### PseudocolorRender
+band?
+colorMap?
+expression?
+gamma?
+stretch?
+type
+
+### CustomRender
+paint
+sources
+stretch?
+type
+
+### MaskRule
+band?
+bits?
+expression?
+invert?
+range?
+values?
+
+### BandInfo
+aliases
+dataType
+input
+locations
+name
+offset
+period?
+resampling
+resolution
+role?
+sample
+scale
+statistics?
+title?
+unit?
+url?
+wavelength?
+
+### BandLocation
+input
+isCog?
+sample
+url?
+
+### BandOverview
+aliases?
+band?
+dataType?
+name
+offset?
+opened
+periods
+role?
+scale?
+statistics?
+title?
+unit?
+wavelength?
+
+### GeoTiffTileSetModel
+static create
+static infoFromURL
+addReadErrorListener
+addStyleChangeListener
+clearCache
+computeStatistics
+credentials
+describeBands
+dispose
+getBandNames
+getBands
+getDataExtent
+getImage
+getLegend
+getModelInfo
+getPerformance
+getPeriods
+getResolvedStretches
+getRoles
+getStatistics
+getStyle
+getTerrain
+getTileData
+getValuesAt
+isTerrain
+period
+requestHeaders
+requestParameters
+requestStatistics
+resolveBand
+setPeriod
+setStyle
+spec
+toImagery
+toTerrain
+withPeriod
+withStyle
+
+## ria-geotiff/presets
+const CLASS_PRESETS
+const COMPOSITES
+const INDICES
+const LANDSAT_QA_CLOUD_MASK
+type PresetGroup
+function presetsFor
+function presetStyle
+const SCL_CLOUD_MASK
+const STYLE_PRESETS
+type StylePreset
+
+## ria-geotiff/ramps
+const DNBR_SEVERITY
+const NDVI_SENTINEL_HUB
+function ramp
+const RAMP_GROUPS
+type RampName
+const RAMPS
+const SCL_TABLE
+const WORLDCOVER_TABLE

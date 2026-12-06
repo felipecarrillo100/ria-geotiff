@@ -287,7 +287,7 @@ function checkNode(node: ExpressionNode, depth = 0): void {
  *
  * @param src - The expression text, for example `"(nir - red) / (nir + red)"`.
  * @returns The syntax tree. Band names are not checked here (see {@link compileExpression}).
- * @throws {@link ExpressionError} with the `position` of the offending character for an invalid number, an
+ * @throws `ExpressionError` with the `position` of the offending character for an invalid number, an
  *   unexpected character or token, a missing `)`, an unexpected end, an unknown function, or a function called with
  *   the wrong number of arguments.
  *
@@ -387,7 +387,7 @@ function checkCall(fn: FunctionName, args: ExpressionNode[], pos?: number): Expr
  *
  * @param expr - The JSON-array expression.
  * @returns The syntax tree. Band names are not checked here.
- * @throws {@link ExpressionError} (without position) for an empty or non-array value, a malformed `["band", ...]`,
+ * @throws `ExpressionError` (without position) for an empty or non-array value, a malformed `["band", ...]`,
  *   an operator with fewer than two operands, an unknown operator or function, or a wrong number of arguments.
  *
  * @category Expressions
@@ -425,8 +425,8 @@ export function fromExpressionArray(expr: ExpressionArray): ExpressionNode {
  *
  * @param expr - The expression: string grammar, JSON-array text, or a JSON-array value.
  * @returns The syntax tree.
- * @throws {@link ExpressionError} when the expression is invalid (with a position for the string grammar).
- *   A string starting with `[` that is not valid JSON also gives an {@link ExpressionError}.
+ * @throws `ExpressionError` when the expression is invalid (with a position for the string grammar).
+ *   A string starting with `[` that is not valid JSON also gives an `ExpressionError`.
  *
  * @example
  * ```ts
@@ -575,7 +575,7 @@ export function canCompile(): boolean {
  * @param bandNames - The band names the expression may use (for example the bands of the dataset).
  * @param mode - The evaluation strategy: `"auto"` (default), `"compiled"` or `"vectorised"`.
  * @returns A function `(bands, n, out) => void` that writes the results for `n` pixels into `out`.
- * @throws {@link ExpressionError} when the expression is invalid (see {@link parseExpression}), when a string
+ * @throws `ExpressionError` when the expression is invalid (see {@link parseExpression}), when a string
  *   starting with `[` is not valid JSON or not a valid JSON-array expression (for example when its first element is
  *   not an operator name), or when it uses a band that is not in `bandNames` (no position; the message lists the
  *   available names).

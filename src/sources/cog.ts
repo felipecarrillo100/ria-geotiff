@@ -2,7 +2,7 @@
  * Is a GeoTIFF cloud optimized? A look at its header only (the TIFF directories), never at the image data: tiled
  * images, directories before the data, overviews for images larger than a tile, and GDAL's layout note.
  */
-import type {HttpRequestOptions} from "@luciad/ria/util/HttpRequestOptions.js";
+import type {HttpAccessOptions} from "../fileutils.js";
 import {accessFetch} from "../http.js";
 import type {IdentifySourceOptions} from "./identify.js";
 
@@ -305,7 +305,7 @@ export function urlReader(url: string, options: ProbeCogOptions): { reader: Read
     let failure: CogProbe | undefined;
     const reader: Reader = async (offset, length) => {
         // Asked per request, as for every input: the hook can renew a token.
-        const access: HttpRequestOptions | null = options.access ? options.access(new URL(url), "source") : options;
+        const access: HttpAccessOptions | null = options.access ? options.access(new URL(url), "source") : options;
         if (target === undefined) {
             const signed = signer ? await signer.sign(url) : url;
             target = options.rewriteUrl ? options.rewriteUrl(signed) : signed;
