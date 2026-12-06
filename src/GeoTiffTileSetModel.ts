@@ -731,7 +731,7 @@ const noop = () => undefined;
  * const redUrl = ...;                      // URL of a single-band COG with red reflectance
  * const nirUrl = ...;                      // URL of a single-band COG with near infrared reflectance
  * const model = await GeoTiffTileSetModel.create({
- *   sources: [{url: redUrl, bands: "red"}, {url: nirUrl, bands: "nir"}],
+ *   sources: [{url: redUrl, bands: ["red"]}, {url: nirUrl, bands: ["nir"]}],
  *   style: {render: {type: "pseudocolor", expression: "(nir - red) / (nir + red)", stretch: [-0.2, 0.9],
  *            colorMap: {stops: [{position: 0, color: "#a50026"}, {position: 1, color: "#006837"}]}}},
  * });
@@ -877,10 +877,10 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      * const terrain = await GeoTiffTileSetModel.create({url: demUrl, dataType: RasterDataType.ELEVATION});
      * map.layerTree.addChild(new RasterTileSetLayer(terrain, {label: "Terrain"}));
      *
-     * // Name the bands once, then style by name (locations are 1-based, as in GDAL).
+     * // Name the bands of the file, in its order, then style by name.
      * const named = await GeoTiffTileSetModel.create({
      *   url: cogUrl,
-     *   bands: {red: "b3", nir: "b4"},
+     *   bands: ["blue", "green", "red", "nir"],
      *   style: {render: {type: "pseudocolor", expression: "(nir - red) / (nir + red)", stretch: [-0.2, 0.9]}},
      * });
      * map.layerTree.addChild(new RasterTileSetLayer(named, {label: "NDVI"}));
@@ -1594,7 +1594,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      * const map = ...;                         // your LuciadRIA WebGLMap
      * // model: a GeoTiffTileSetModel with bands "red" and "nir" and an NDVI style, on the map
      * const mapToModel = createTransformation(map.reference, model.reference);
-     * map.domNode.addEventListener("click", async (event) => {
+     * map.domNode.addEventListener("click", async (event: MouseEvent) => {
      *   const rect = map.domNode.getBoundingClientRect();
      *   const viewPoint = createPoint(null, [event.clientX - rect.left, event.clientY - rect.top]);
      *   try {

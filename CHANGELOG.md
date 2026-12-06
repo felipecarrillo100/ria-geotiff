@@ -39,6 +39,17 @@ From the external review of the library (`docs/api-review.md`). No name, option 
   an unhandled rejection.
 - `REFERENCE_MISMATCH` carries `params.references`: the numbers of the sources in each reference.
 
+### After the API review: typings, examples, documents (2026-12-06)
+
+- **The examples in the comments of the sources are type-checked** with the README and the guide
+  (`test/docs.test.ts`). Two were stale and are corrected: the `create` example (`bands` as a map) and the class
+  example (`bands: "red"`).
+- `@internal` members (`build`, `readRetryDelays`) are no longer in the published typings (`stripInternal`).
+- The library type-checks against LuciadRIA 2025.0.20 as well as 2026.1.2; the peer range stays `>=2024.1`
+  (2024 releases were not available to check).
+- What the documents say about expressions is what happens: parsed by a fixed grammar, then compiled.
+- The notes in `docs/history/` are marked as historical.
+
 ### Mosaics that hold together (2026-11-29)
 
 Found by flying over complete grids of 225 to 4,096 terrain tiles (`spikes/terrain-grid-15x15/`).

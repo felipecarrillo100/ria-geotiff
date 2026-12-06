@@ -1,5 +1,9 @@
 # API friction found while building the studio's "Add a layer" tab and layer list
 
+> **Historical.** This note records how the design was reached. The API it describes has changed since
+> (for one, the model no longer reads STAC: catalogs are the business of `stac-finder`). What holds today is in
+> `README.md`, `docs/developer-guide.md` and `CHANGELOG.md`; do not implement from this file.
+
 Each entry: what the UI needed, what it does instead (demo/src/studio/openData.ts, footprints.ts, studio.ts), and a
 proposed API change. Ordered by how much they cost the UI. All 21 findings are fixed; each says how.
 

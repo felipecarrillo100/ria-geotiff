@@ -467,7 +467,9 @@ reject with a `StyleError` whose `path` names the property (`render.colorMap.sto
 
 ### 4.6 Expressions
 
-Band math in a safe grammar (never evaluated as JavaScript):
+Band math in a safe grammar: the text is parsed, and only the grammar's operators, functions and band names can
+come out of it. What is compiled is that tree, never the text; a tree given ready-made (`compileExpression`) is
+checked against the same grammar first.
 
 ```
 (nir - red) / (nir + red)

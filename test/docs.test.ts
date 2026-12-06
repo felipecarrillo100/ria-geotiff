@@ -4,7 +4,7 @@
 // A snippet is wrapped in an async function (so it may await and declare what it likes), its imports are moved to
 // the top of the module, and `...` (a value of the application) becomes a value of any type. Names that a snippet
 // uses without declaring them (`map`, `model`, a URL) are declared once, below, as the guide says they exist.
-import {readFileSync} from "node:fs";
+import {readdirSync, readFileSync} from "node:fs";
 import {dirname, join, resolve} from "node:path";
 import {fileURLToPath} from "node:url";
 import ts from "typescript";
@@ -31,6 +31,23 @@ declare const ndvi: GeoTiffTileSetModel;
 void [RasterTileSetLayer, RasterDataType];
 `;
 
+/**
+ * Values of the application that the examples in the comments of src/ take for granted, each said in the example's
+ * own words ("slider: your time slider"). An example's own declaration of the same name wins.
+ */
+const EXAMPLE_PRELUDE = `
+declare const slider: HTMLInputElement & {value: any}, legendElement: HTMLElement, legend: HTMLElement, bar: HTMLElement & {set(v: number): void};
+declare const minLabel: HTMLElement, maxLabel: HTMLElement;
+declare const token: string, catalogToken: string, sameHostUrl: string, discoveredUrl: string, storageUrl: string;
+declare function storageToken(): string;
+declare function currentToken(): Promise<string>;
+declare function myCatalogCode(document: unknown, url?: string): Promise<import("ria-geotiff").GeoTiffSource[]>;
+declare const sources: import("ria-geotiff").GeoTiffSource[];
+declare const myRamp: import("ria-geotiff").RampJSON, t: number;
+declare const red: Float32Array, nir: Float32Array, scl: Float32Array, values: Float32Array;
+declare const compiled: import("ria-geotiff").CompiledStyle, stats: import("ria-geotiff").BandStatistics;
+`;
+
 interface Snippet { file: string; line: number; code: string }
 
 function snippetsOf(file: string): Snippet[] {
@@ -46,8 +63,27 @@ function snippetsOf(file: string): Snippet[] {
     return out;
 }
 
+/** The `ts` examples in the comments of a source file: what a developer reads in the editor's hover. */
+function examplesOf(file: string): Snippet[] {
+    const lines = readFileSync(join(root, file), "utf8").split("\n");
+    const out: Snippet[] = [];
+    for (let i = 0; i < lines.length; i++) {
+        if (!/^\s*\*\s*```ts\s*$/.test(lines[i])) continue;
+        const start = i + 1;
+        const body: string[] = [];
+        for (i++; i < lines.length && !/^\s*\*\s*```\s*$/.test(lines[i]); i++) body.push(lines[i].replace(/^\s*\* ?/, ""));
+        out.push({file, line: start + 1, code: body.join("\n")});
+    }
+    return out;
+}
+
+/** Every TypeScript file under src/. */
+function sourceFiles(dir = "src"): string[] {
+    return readdirSync(join(root, dir), {withFileTypes: true}).flatMap((e) => (e.isDirectory() ? sourceFiles(`${dir}/${e.name}`) : e.name.endsWith(".ts") ? [`${dir}/${e.name}`] : []));
+}
+
 /** A snippet as a module: imports on top, the rest in an async function. */
-function moduleOf(code: string): string | null {
+function moduleOf(code: string, library?: Map<string, string>): string | null {
     const lines = code.split("\n");
     // Fragments that are not statements (an object literal, a property list) are shown for reading, not copied.
     const first = lines.find((l) => l.trim() && !l.trim().startsWith("//"))?.trim() ?? "";
@@ -66,14 +102,43 @@ function moduleOf(code: string): string | null {
     if (text.includes('import("./app.js")')) return null;
     const own = imports.join("\n");
     const assumed = PRELUDE_IMPORTS.filter(([name]) => !new RegExp(`\\b${name}\\b`).test(own)).map(([, line]) => line);
+    // An example in a comment of the library names the library's own things without importing them.
+    if (library) {
+        const taken = new Set(PRELUDE_IMPORTS.map(([name]) => name));
+        for (const [name, module] of library) {
+            if (taken.has(name) || new RegExp(`\\b${name}\\b`).test(own) || !new RegExp(`\\b${name}\\b`).test(text)) continue;
+            // Not when the example declares the name itself.
+            if (new RegExp(`\\b(const|let|function|class|interface|type)\\s+${name}\\b`).test(text)) continue;
+            assumed.push(`import {${name}} from "${module}";`);
+        }
+        assumed.push(EXAMPLE_PRELUDE);
+    }
     return `${own}\n${assumed.join("\n")}\n${PRELUDE}\nexport async function snippet() {\n${text}\n}\n`;
 }
 
-function check(snippets: Snippet[]): string[] {
+const COMPILER_PATHS = {"ria-geotiff": ["src/index.ts"], "ria-geotiff/ramps": ["src/rs/ramps.ts"], "ria-geotiff/presets": ["src/rs/presets.ts"]};
+
+/** What the library exports, and from which entry: the names an example in its comments may use as they are. */
+function libraryExports(): Map<string, string> {
+    const entries = Object.entries(COMPILER_PATHS).map(([module, [file]]) => [module, join(root, file)] as const);
+    const program = ts.createProgram(entries.map(([, file]) => file), {target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext,
+        moduleResolution: ts.ModuleResolutionKind.Bundler, noEmit: true, skipLibCheck: true, types: []});
+    const checker = program.getTypeChecker();
+    const names = new Map<string, string>();
+    for (const [module, file] of entries) {
+        const symbol = checker.getSymbolAtLocation(program.getSourceFile(file)!);
+        for (const e of symbol ? checker.getExportsOfModule(symbol) : []) if (!names.has(e.name)) names.set(e.name, module);
+    }
+    // Documented for those who read the sources, not exported.
+    names.set("getReferenceFromPrjFile", join(root, "src/fileutils"));
+    return names;
+}
+
+function check(snippets: Snippet[], library?: Map<string, string>): string[] {
     const files = new Map<string, string>();
     const origin = new Map<string, Snippet>();
     snippets.forEach((s, n) => {
-        const text = moduleOf(s.code);
+        const text = moduleOf(s.code, library);
         if (text === null) return;
         const name = join(root, `test/.docs/snippet-${n}.ts`);
         files.set(name, text);
@@ -82,7 +147,7 @@ function check(snippets: Snippet[]): string[] {
     const options: ts.CompilerOptions = {
         target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, strict: true, noEmit: true,
         skipLibCheck: true, lib: ["lib.es2023.d.ts", "lib.dom.d.ts", "lib.dom.iterable.d.ts"], types: [], noUnusedLocals: false,
-        baseUrl: root, paths: {"ria-geotiff": ["src/index.ts"], "ria-geotiff/ramps": ["src/rs/ramps.ts"], "ria-geotiff/presets": ["src/rs/presets.ts"]},
+        baseUrl: root, paths: COMPILER_PATHS,
     };
     const host = ts.createCompilerHost(options);
     const read = host.readFile.bind(host), exists = host.fileExists.bind(host), source = host.getSourceFile.bind(host);
@@ -117,6 +182,12 @@ describe("the code in the documentation compiles", () => {
         expect(wrong("model.getSource().periods;")).toBe(1);
         expect(wrong('await GeoTiffTileSetModel.create({sources: [{url, bands: "red"}]});')).toBe(1);
         expect(wrong("const value = ...;\nawait model.setPeriod(value);\nmap.layerTree.addChild(new RasterTileSetLayer(model, {label: \"x\"}));")).toBe(0);
+    }, 120_000);
+
+    it("the examples in the comments of src/", () => {
+        const snippets = sourceFiles().flatMap(examplesOf);
+        expect(snippets.length).toBeGreaterThan(50);
+        expect(check(snippets, libraryExports())).toEqual([]);
     }, 120_000);
 
     for (const file of ["README.md", "docs/developer-guide.md", "docs/manifest.md"]) {

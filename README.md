@@ -76,7 +76,9 @@ await model.setStyle({render: {type: "rgb", red: "nir", green: "red", blue: "red
 - Renders: `rgb`, `pseudocolor` (`band` or `expression` through a ramp or class table), `custom` (your own paint).
 - Stretches: `[min, max]`, `{type: "percentile", low, high}` (default 2–98), `{type: "stddev", n}`, `{type: "minmax"}`.
 - Masks: `{band, values}`, `{band, bits}`, `{band, range}`, `{expression}`, with `invert`.
-- Expressions are parsed by a fixed grammar, never evaluated as JavaScript: user-typed expressions are safe.
+- Expressions are parsed by a fixed grammar: only its operators, functions and band names exist, so user-typed
+  expressions are safe. The parsed tree is compiled to a loop (or interpreted, under a strict Content Security
+  Policy); a tree built by hand is held to the same grammar before it is used.
 - `withStyle(style)` makes a twin with another style sharing files and caches (swipe comparisons).
 
 ### Time series

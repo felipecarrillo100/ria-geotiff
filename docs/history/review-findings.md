@@ -1,5 +1,9 @@
 # Documentation review findings
 
+> **Historical.** This note records how the design was reached. The API it describes has changed since
+> (for one, the model no longer reads STAC: catalogs are the business of `stac-finder`). What holds today is in
+> `README.md`, `docs/developer-guide.md` and `CHANGELOG.md`; do not implement from this file.
+
 A review of the ria-geotiff documentation from the point of view of a developer who has not seen the library. Phase 1
 used only the documentation: `docs/developer-guide.md`, `docs/manifest.md`, `README.md` and the TSDoc comments in
 `src/` (the API reference). Phase 2 checked each gap against the code and fixed the documentation.

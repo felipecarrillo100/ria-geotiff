@@ -1,5 +1,9 @@
 # API design: one model, one factory
 
+> **Historical.** This note records how the design was reached. The API it describes has changed since
+> (for one, the model no longer reads STAC: catalogs are the business of `stac-finder`). What holds today is in
+> `README.md`, `docs/developer-guide.md` and `CHANGELOG.md`; do not implement from this file.
+
 Status: agreed direction, being implemented on `remote-sensing-styling`.
 
 The workflow the API is built around:
