@@ -95,7 +95,7 @@ function sourceEvaluator(source: ChannelSource, bandNames: string[], path: strin
     try {
         return compileExpression(source.expression!, bandNames);
     } catch (e) {
-        throw new StyleError((e as Error).message, `${path}.expression`);
+        throw new StyleError((e as Error).message, `${path}.expression`, e);
     }
 }
 
@@ -108,7 +108,7 @@ function compileMask(rule: MaskRule, bandNames: string[], path: string): Compile
         try {
             expr = compileExpression(rule.expression, bandNames);
         } catch (e) {
-            throw new StyleError((e as Error).message, `${path}.expression`);
+            throw new StyleError((e as Error).message, `${path}.expression`, e);
         }
         const read = [...expressionBands(toExpressionNode(rule.expression))];
         let tmp = new Float32Array(0);
@@ -128,7 +128,8 @@ function compileMask(rule: MaskRule, bandNames: string[], path: string): Compile
     const band = rule.band;
     if (!band) throw new StyleError("a mask rule needs a band or an expression", path);
     if (!bandNames.includes(band)) throw new StyleError(`unknown band "${band}". Available: ${bandNames.join(", ")}`, `${path}.band`);
-    const values = rule.values ? new Set(rule.values) : null;
+    // As stored: the band holds 32-bit values, so 0.1 in the rule is compared as the 0.1 of the band.
+    const values = rule.values ? new Set(rule.values.map(Math.fround)) : null;
     const bitMask = rule.bits ? rule.bits.reduce((m, b) => m | (1 << b), 0) : 0;
     const range = rule.range;
     if (!values && !bitMask && !range) throw new StyleError("a mask rule needs values, bits, range or an expression", path);
@@ -145,6 +146,14 @@ function compileMask(rule: MaskRule, bandNames: string[], path: string): Compile
             }
         },
     };
+}
+
+/** Gamma on positions: entry i (of LUT_SIZE) is the position, in the same steps, that it is drawn at. */
+function gammaPositions(gamma = 1): Uint16Array {
+    const lut = new Uint16Array(LUT_SIZE);
+    const inv = 1 / (gamma > 0 ? gamma : 1);
+    for (let i = 0; i < LUT_SIZE; i++) lut[i] = Math.round((LUT_SIZE - 1) * Math.pow(i / (LUT_SIZE - 1), inv));
+    return lut;
 }
 
 /** Gamma LUT: normalised position (LUT_SIZE steps) to a display byte. */
@@ -321,7 +330,7 @@ function pseudocolorRenderer(spec: ColorMapSpec | ColorFunction, gamma: number) 
     }
 
     // A ramp (or function) over the stretch range: positions 0..1 through gamma into a LUT_SIZE lookup table.
-    const g = gammaLut(gamma);
+    const g = gammaPositions(gamma);
     const useGamma = gamma !== 1;
     let lutFor: (min: number, max: number) => Uint32Array;
     if (typeof spec === "function") {
@@ -359,7 +368,7 @@ function pseudocolorRenderer(spec: ColorMapSpec | ColorFunction, gamma: number) 
             const t = (x - min) * scale;
             // Rounded to the nearest entry: truncation shifted every value down by up to one entry.
             let k = t <= 0 ? 0 : t >= LUT_SIZE - 1 ? LUT_SIZE - 1 : (t + 0.5) | 0;
-            if (useGamma) k = Math.round(g[k] * (LUT_SIZE - 1) / 255);
+            if (useGamma) k = g[k];
             px[i] = lut[k];
         }
     };
@@ -493,8 +502,11 @@ export function legendOf(compiled: CompiledStyle, stats: (BandStatistics | null 
         return {kind: "classes", title, entries: spec.entries.map((e) => ({color: e.color, value: e.value, label: e.label ?? String(e.value)}))};
     }
     const ramp = resolveRamp(spec);
+    // With a gamma the value v is drawn at position ((v - min) / (max - min))^(1/gamma): a stop at position p shows
+    // the value min + p^gamma * (max - min).
+    const gamma = render.gamma !== undefined && render.gamma > 0 ? render.gamma : 1;
     return {
         kind: "ramp", min, max, title, blend: ramp.blend, gradient: cssGradient(spec),
-        stops: ramp.stops.map((s) => ({value: min + s.position * (max - min), color: s.css, ...(s.label ? {label: s.label} : {})})),
+        stops: ramp.stops.map((s) => ({value: min + Math.pow(s.position, gamma) * (max - min), color: s.css, ...(s.label ? {label: s.label} : {})})),
     };
 }

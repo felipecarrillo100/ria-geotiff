@@ -50,6 +50,30 @@ From the external review of the library (`docs/api-review.md`). No name, option 
 - What the documents say about expressions is what happens: parsed by a fixed grammar, then compiled.
 - The notes in `docs/history/` are marked as historical.
 
+### After the API review: the claims that had not been re-checked (2026-12-06)
+
+Each was first shown by a test that failed (`test/claims.test.ts`).
+
+- **`==` and `!=` in expressions, and `values` in a mask rule, compare as the band stores its values** (32 bits):
+  `b == 0.1` was never true, and a mask on 0.1 hid nothing.
+- **A stretch that says nothing usable is refused** with a `StyleError`: an unknown type (`"percentil"`), `low`
+  above `high`, an empty or backwards range. Before, the layer was drawn in one colour without a word.
+- **A channel with both `band` and `expression` is refused**; the expression used to be dropped silently.
+- **A `StyleError` for an expression keeps the character position** (`position`, `params.position`).
+- **The legend of a ramp with a gamma** gives the value drawn at each stop; the gamma no longer reduces the ramp
+  to 256 steps.
+- **`toManifest` keeps a scale and offset that a band states for itself**, and no longer writes the first band's
+  for the whole source.
+- Request headers given as a `Headers` object are kept (the `Range` was lost).
+- `identifySource`: an error thrown by the application's `rewriteUrl` or signer is reported as that, not as CORS.
+- The interpreter used under a strict Content Security Policy no longer allocates per pixel (not benchmarked).
+- Documentation: the mask rule's two paragraphs about no-data pixels agree (they are hidden); what `sign` must
+  tolerate (called at the same time for many sources, and again for the same URL); HTTP 416 is no longer called
+  "the file is empty" outright.
+- Not changed: a same-origin redirect of a request with headers is refused in browsers (COR-7): browsers hide
+  the target of such a redirect, and the guide says so. A server that ignores `Range` makes a COG probe read up
+  to the bytes it needs (COR-13); band names with spaces or dashes (COR-15) cannot exist, names are identifiers.
+
 ### Mosaics that hold together (2026-11-29)
 
 Found by flying over complete grids of 225 to 4,096 terrain tiles (`spikes/terrain-grid-15x15/`).

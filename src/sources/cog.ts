@@ -324,7 +324,7 @@ export function urlReader(url: string, options: ProbeCogOptions): { reader: Read
             await response.body?.cancel().catch(() => undefined);
             const s = response.status;
             failure = fail(s === 401 || s === 403 ? `HTTP ${s}: the server refused access; the URL may need credentials or a signed URL`
-                : s === 416 ? "the file is empty" : `HTTP ${s} from the server`, 0);
+                : s === 416 ? "HTTP 416: the file is empty, or shorter than the bytes asked for" : `HTTP ${s} from the server`, 0);
             throw failure;
         }
         // A server that ignores Range answers 200 with the whole file: keep only the bytes asked for.

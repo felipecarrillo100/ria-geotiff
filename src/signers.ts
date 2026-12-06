@@ -41,7 +41,10 @@ export interface UrlSigner {
     matches(url: string): boolean;
     /**
      * Signs a URL, for example by appending a token. Called once when the source is opened, and again when a read
-     * fails: the file is then reopened with the new URL and the read is retried once.
+     * fails: the file is then reopened with the new URL and the read is retried once. It may be called for many
+     * sources at the same time (a model opens eight files at once), and again for a URL it has signed before: it
+     * must give a URL that works each time. Keep the token yourself and renew it once for all callers; do not start a
+     * renewal per call.
      *
      * @param url The URL as given.
      * @returns A promise of the URL to request.

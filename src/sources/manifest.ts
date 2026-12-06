@@ -338,8 +338,11 @@ export function toManifest(model: GeoTiffTileSetModel, details: Pick<StackManife
             const entry = byInput.get(l.input) ?? {bands: [], scale: i === 0 ? b.scale : 1, offset: i === 0 ? b.offset : 0, resampling: b.resampling};
             entry.bands.push({sample: l.sample, description: {name: b.name, ...(b.role ? {role: b.role} : {}), ...(b.aliases.length ? {aliases: b.aliases} : {}),
                 ...(b.title ? {title: b.title} : {}), ...(b.unit ? {unit: b.unit} : {}), ...(b.wavelength !== undefined ? {wavelength: b.wavelength} : {}),
-                // The data type only when the source declared it: otherwise the file says.
-                ...(declared(l.input, b.name)?.dataType ? {dataType: declared(l.input, b.name)!.dataType} : {})}});
+                // The data type, and a scale or offset of the band's own, only when the source declared them:
+                // otherwise the file says.
+                ...(declared(l.input, b.name)?.dataType ? {dataType: declared(l.input, b.name)!.dataType} : {}),
+                ...(declared(l.input, b.name)?.scale !== undefined ? {scale: declared(l.input, b.name)!.scale} : {}),
+                ...(declared(l.input, b.name)?.offset !== undefined ? {offset: declared(l.input, b.name)!.offset} : {})}});
             byInput.set(l.input, entry);
         });
     }
@@ -370,9 +373,12 @@ export function toManifest(model: GeoTiffTileSetModel, details: Pick<StackManife
         const signer = typeof input.sign === "string" ? input.sign
             : (sign as { signer?: { id?: string } } | undefined)?.signer?.id ?? (sign as { id?: string } | undefined)?.id;
         const resampling = input.resampling ?? e.resampling;
+        // The source's scale and offset as given; else what the file's own metadata gave its first band, unless the
+        // bands state their own (which would then be taken for the other bands' too).
+        const own = e.bands.some((b) => b.description.scale !== undefined || b.description.offset !== undefined);
         bySource.set(input, {url, bands: written(e.bands),
-            ...(input.scale !== undefined ? {scale: input.scale} : e.scale !== 1 ? {scale: e.scale} : {}),
-            ...(input.offset !== undefined ? {offset: input.offset} : e.offset !== 0 ? {offset: e.offset} : {}),
+            ...(input.scale !== undefined ? {scale: input.scale} : e.scale !== 1 && !own ? {scale: e.scale} : {}),
+            ...(input.offset !== undefined ? {offset: input.offset} : e.offset !== 0 && !own ? {offset: e.offset} : {}),
             ...(resampling !== "bilinear" ? {resampling: resampling as "nearest"} : {}),
             ...(signer ? {sign: signer} : {}), ...said(input)});
     }

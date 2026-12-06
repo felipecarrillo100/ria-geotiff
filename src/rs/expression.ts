@@ -510,8 +510,9 @@ function jsOf(node: ExpressionNode, ids: Map<string, string>): string {
                 case "^": return `Math.pow(${l}, ${r})`;
                 case "&&": return `((${l}) && (${r}) ? 1 : 0)`;
                 case "||": return `((${l}) || (${r}) ? 1 : 0)`;
-                case "==": return `(${l} === ${r} ? 1 : 0)`;
-                case "!=": return `(${l} !== ${r} ? 1 : 0)`;
+                // Equal as stored: a band holds 32-bit values, and 0.1 there is not the 0.1 of a literal.
+                case "==": return `(Math.fround(${l}) === Math.fround(${r}) ? 1 : 0)`;
+                case "!=": return `(Math.fround(${l}) !== Math.fround(${r}) ? 1 : 0)`;
                 case "<": case "<=": case ">": case ">=": return `(${l} ${node.op} ${r} ? 1 : 0)`;
                 default: return `(${l} ${node.op} ${r})`;
             }
@@ -648,7 +649,12 @@ function evalVec(node: ExpressionNode, bands: BandArrays, n: number): Float64Arr
         case "call": {
             const args = node.args.map((x) => evalVec(x, bands, n));
             const r = args[0];
-            for (let i = 0; i < n; i++) r[i] = call(node.fn, args.map((x) => x[i]));
+            // One list of arguments, filled again for every pixel: none is made per pixel.
+            const a = new Array<number>(args.length);
+            for (let i = 0; i < n; i++) {
+                for (let k = 0; k < args.length; k++) a[k] = args[k][i];
+                r[i] = call(node.fn, a);
+            }
             return r;
         }
     }
@@ -665,8 +671,8 @@ function binary(op: BinaryOp, a: number, b: number): number {
         case "<=": return a <= b ? 1 : 0;
         case ">": return a > b ? 1 : 0;
         case ">=": return a >= b ? 1 : 0;
-        case "==": return a === b ? 1 : 0;
-        case "!=": return a !== b ? 1 : 0;
+        case "==": return Math.fround(a) === Math.fround(b) ? 1 : 0;
+        case "!=": return Math.fround(a) !== Math.fround(b) ? 1 : 0;
         case "&&": return a && b ? 1 : 0;
         case "||": return a || b ? 1 : 0;
     }
@@ -676,10 +682,10 @@ function call(fn: FunctionName, a: number[]): number {
     switch (fn) {
         case "clamp": return Math.min(Math.max(a[0], a[1]), a[2]);
         case "where": return a[0] ? a[1] : a[2];
-        case "mean": return a.reduce((s, v) => s + v, 0) / a.length;
+        case "mean": { let s = 0; for (let k = 0; k < a.length; k++) s += a[k]; return s / a.length; }
         case "isnan": return a[0] !== a[0] ? 1 : 0;
-        case "min": return Math.min(...a);
-        case "max": return Math.max(...a);
+        case "min": { let m = a[0]; for (let k = 1; k < a.length; k++) m = Math.min(m, a[k]); return m; }
+        case "max": { let m = a[0]; for (let k = 1; k < a.length; k++) m = Math.max(m, a[k]); return m; }
         case "atan2": return Math.atan2(a[0], a[1]);
         case "pow": return Math.pow(a[0], a[1]);
         default: return (Math[fn] as (x: number) => number)(a[0]);

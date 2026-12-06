@@ -202,7 +202,9 @@ export type RenderSpec = RgbRender | PseudocolorRender | CustomRender;
  * - With `expression`, `band`, `values`, `bits` and `range` are ignored. A pixel matches when the expression is
  *   non-zero and not NaN.
  * - Otherwise `band` and at least one of `values`, `bits` and `range` are required; a pixel matches when any of them
- *   matches. Pixels where `band` is NaN never match and are never hidden, not even with `invert`.
+ *   matches.
+ * - Pixels where the rule has no data (NaN in `band`, in a band the `expression` reads, or as its result) are hidden,
+ *   with or without `invert`: a rule cannot vouch for a pixel it has no value for.
  *
  * A style hides a pixel when any of its rules hides it.
  *
@@ -280,10 +282,56 @@ export class StyleError extends RiaGeoTiffError {
      * @param message - What is wrong.
      * @param path - Where, for example `render.red`, `render.colorMap.stops[2].color`, `mask[0].band` or `""` for the
      *   style itself.
+     * @param from - The error this one reports, when there is one: an {@link ExpressionError} gives its position.
      */
-    constructor(message: string, readonly path: string) {
-        super(path ? `${path}: ${message}` : message, [{code: "style.invalid", path, severity: "error", message}], {code: "style.invalid", params: {path}});
+    constructor(message: string, readonly path: string, from?: unknown) {
+        const position = (from as { position?: unknown } | undefined)?.position;
+        super(path ? `${path}: ${message}` : message, [{code: "style.invalid", path, severity: "error", message}],
+            {code: "style.invalid", params: {path, ...(typeof position === "number" ? {position} : {})}});
         this.name = "StyleError";
+        if (typeof position === "number") this.position = position;
+    }
+
+    /**
+     * For an error in an expression of the style: the 0-based index of the offending character in its text, when
+     * the grammar knows it (also in `params.position`), so that an editor can point at it.
+     */
+    readonly position?: number;
+}
+
+/**
+ * Refuses a stretch that says nothing usable: a style read from JSON is not checked by the compiler, and a stretch
+ * with a misspelt type or an empty range would draw every pixel in one colour without a word.
+ */
+function checkStretch(stretch: unknown, path: string): void {
+    if (stretch === undefined) return;
+    const number = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+    const bad = (what: string) => new StyleError(`not a usable stretch: ${what}`, path);
+    if (Array.isArray(stretch)) {
+        if (stretch.length !== 2 || !number(stretch[0]) || !number(stretch[1])) throw bad("[min, max] takes two numbers");
+        if (!(stretch[1] > stretch[0])) throw bad(`max (${stretch[1]}) must be above min (${stretch[0]})`);
+        return;
+    }
+    if (!stretch || typeof stretch !== "object") throw bad('give [min, max] or {type: "percentile" | "minmax" | "stddev" | "fixed"}');
+    const s = stretch as { type?: unknown; min?: unknown; max?: unknown; low?: unknown; high?: unknown; n?: unknown };
+    switch (s.type) {
+        case "fixed":
+            if (!number(s.min) || !number(s.max)) throw bad("a fixed stretch needs min and max");
+            if (!(s.max > s.min)) throw bad(`max (${s.max}) must be above min (${s.min})`);
+            return;
+        case "percentile": {
+            const low = s.low ?? 2, high = s.high ?? 98;
+            if (!number(low) || !number(high) || low < 0 || high > 100) throw bad("low and high are percentages from 0 to 100");
+            if (!(high > low)) throw bad(`high (${high}) must be above low (${low})`);
+            return;
+        }
+        case "minmax":
+            return;
+        case "stddev":
+            if (s.n !== undefined && !(number(s.n) && s.n > 0)) throw bad("n is a positive number of standard deviations");
+            return;
+        default:
+            throw bad(`unknown type ${JSON.stringify(s.type)}; one of "percentile", "minmax", "stddev", "fixed"`);
     }
 }
 
@@ -320,6 +368,8 @@ export interface ChannelSource {
  */
 export function channelSource(spec: ChannelSpec | undefined, path: string, fallbackStretch?: StretchSpec, fallbackGamma?: number): ChannelSource {
     if (spec === undefined || spec === null) throw new StyleError("a band or an expression is required", path);
+    checkStretch(fallbackStretch, "render.stretch");
+    if (typeof spec === "object") checkStretch(spec.stretch, `${path}.stretch`);
     if (typeof spec === "string") {
         // A bare string is a band name if it is an identifier, otherwise an expression.
         return /^[A-Za-z_][A-Za-z0-9_]*$/.test(spec)
@@ -327,6 +377,7 @@ export function channelSource(spec: ChannelSpec | undefined, path: string, fallb
             : {key: spec.trim(), expression: spec, stretch: fallbackStretch, gamma: fallbackGamma};
     }
     if (!spec.band && spec.expression === undefined) throw new StyleError("a band or an expression is required", path);
+    if (spec.band && spec.expression !== undefined) throw new StyleError("give a band or an expression, not both", path);
     const key = spec.band ?? (typeof spec.expression === "string" ? spec.expression.trim() : JSON.stringify(spec.expression));
     return {key, band: spec.band, expression: spec.band ? undefined : spec.expression,
         stretch: spec.stretch ?? fallbackStretch, gamma: spec.gamma ?? fallbackGamma};

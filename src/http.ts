@@ -223,7 +223,10 @@ export interface Observe {
 }
 
 async function accessFetchOnce(url: string, access: HttpRequestOptions | null, init: RequestInit, fetchFn: typeof fetch): Promise<Response> {
-    const headers = {...(init.headers as Record<string, string> | undefined ?? {}), ...(access?.requestHeaders ?? {})};
+    // Whatever form the caller's headers have (a record, a Headers object, pairs): a record, so none is lost.
+    const given: Record<string, string> = {};
+    new Headers(init.headers ?? {}).forEach((value, name) => { given[name] = value; });
+    const headers = {...given, ...(access?.requestHeaders ?? {})};
     const params = access?.requestParameters;
     const credentials = credentialsMode(access?.credentials);
     const guarded = !isEmpty(access?.requestHeaders) || !isEmpty(params);

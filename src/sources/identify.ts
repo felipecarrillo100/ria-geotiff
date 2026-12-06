@@ -200,6 +200,13 @@ export async function identifySource(source: string | URL | Blob, options: Ident
         const signed = signer ? await signer.sign(url) : url;
         return options.rewriteUrl ? options.rewriteUrl(signed) : signed;
     };
+    // What the application's own signer or rewriteUrl throws is said as such: it is not the network's doing.
+    try {
+        await target();
+    } catch (e) {
+        if (signal?.aborted) throw signal.reason;
+        return {kind: "unknown", url, reason: `rewriteUrl or the signer failed: ${(e as Error)?.message ?? String(e)}`};
+    }
     let response: Response;
     try {
         response = await accessFetch(await target(), access, {headers: {Range: `bytes=0-${IDENTIFY_PROBE_BYTES - 1}`}, signal}, fetch,
