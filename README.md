@@ -19,6 +19,10 @@ them as **imagery** styled with band math in the browser, or uses them as **terr
   starts with the files of the bands shown.
 - **One box for any URL**: `identifySource(url)` tells a COG, a manifest or other JSON apart with one range
   request; `probeCog` says whether a GeoTIFF is cloud optimized.
+- **Know a file before opening it**: `infoFromURL(url)` and `infoFromFile(file)` read the header only and report
+  the projection the file states, whether it can be shown (`"ok"`, `"zoomed-in-only"`, `"too-large"`, judged with
+  the model's limits), its bands and layout. A memory budget keeps large files that are not COGs from exhausting
+  the browser, and leaves COGs of any size untouched.
 
 A model opens a list of files and does not care where the list came from: write it by hand, save it as a manifest,
 or build it from a catalog with the library of your choice ([From a catalog](#from-a-catalog)).
@@ -234,8 +238,9 @@ shown in messages.
 
 ### Inspecting a file, and migrating
 
-`GeoTiffTileSetModel.infoFromURL(url)` (size, bands, data type, CRS, tiling, COG layout) and `model.getModelInfo()`
-are the first step for a single file. Coming from 0.1.0: every old name and its new place is in
+`GeoTiffTileSetModel.infoFromURL(url)`, `GeoTiffTileSetModel.infoFromFile(file)` (size, bands, data type, the
+projection as the file states it, tiling, COG layout, and whether it can be shown with the model's limits) and
+`model.getModelInfo()` are the first step for a single file. Coming from 0.1.0: every old name and its new place is in
 [docs/migration-0.x.md](docs/migration-0.x.md). Coming from 0.0.x: the URL factory and the gradient, band mapping
 and nodata setters are replaced by `GeoTiffTileSetModel.create` with a `style`, see the
 [0.0.x table](docs/migration-0.x.md#from-00x).

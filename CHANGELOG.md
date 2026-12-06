@@ -1,6 +1,34 @@
 # Changelog
 
-## 1.0.0 (unreleased)
+## 1.1.0 (unreleased)
+
+Additions only: code written for 1.0 works unchanged. COGs are read as before.
+
+### Know a file before opening it
+
+- **`GeoTiffTileSetModel.infoFromFile(file, {prj, limits, tileSize})`**: the info of a local GeoTIFF (a `File` or
+  any `Blob`), read in slices, as `infoFromURL` reads a URL.
+- **The info reports facts for the application to decide on** (in `infoFromURL`, `infoFromFile` and
+  `getModelInfo`): `projection` (`epsg` as the file declares it; `wkt`, the text of a `.prj` as it is; `geoKeys`
+  of a projection without a code; nothing resolved or checked against LuciadRIA), `view` (`"ok"`,
+  `"zoomed-in-only"` with `coarsestResolution`, or `"too-large"`, with problem codes `view.zoomed-in-only` and
+  `view.too-large`), `cog`, `fileSize`, `rangeRequests`, `extent`, `compression`, `colour`, `fileBands` (name, data
+  type, no-data, scale, offset, unit, statistics), and `tileMatrix` with each image's `resolution` (now also in
+  `getModelInfo`). `infoFromURL` takes `limits` and `tileSize` for the verdict.
+
+### Large files that are not COGs cannot exhaust the browser
+
+- **A read costs what it decodes.** `limits.readSize` now counts the blocks a read touches, whole, and the array
+  it returns. Before, only the window's pixels were counted: a small window over a strip of thousands of rows
+  decoded the whole strip, over the limit. For a file without overviews the zoomed-out read now counts its blocks
+  too, so it is refused at about half the image size it was before (about 6,500 × 6,500 pixels of RGB with the
+  default 256 MiB). COGs read small blocks: their reads are unchanged.
+- **`limits.memory`** (MiB, default 512): the reads in flight together decode at most this much; a read waits its
+  turn while the others hold the rest, and one read alone always runs. A COG's reads never wait.
+- **`cache.blockBytes`** (MiB, default 128): decoded blocks are also evicted by bytes.
+- **The 8-bit fast path** (RGB without styling) had no size check and ran outside the read queue: it has both.
+
+## 1.0.0 (2026-12-06)
 
 The versions before 1.0.0 were for fine-tuning: the API changed from one 0.x version to the next, and each change
 is listed here. The published 0.0.x versions are the earlier, different API.

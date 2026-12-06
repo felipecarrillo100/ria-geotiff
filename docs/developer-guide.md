@@ -859,6 +859,47 @@ switch (found.kind) {
 if (model) map.layerTree.addChild(new RasterTileSetLayer(model, {label: "Opened"}));
 ```
 
+### Before opening a file: what it is, and whether it can be shown
+
+`GeoTiffTileSetModel.infoFromURL(url)` and `GeoTiffTileSetModel.infoFromFile(file)` (a `File` the user picked or
+dropped) read the header only, decode no pixel, and report facts; the application decides what to do with them.
+`infoFromURL` also works on a `blob:` URL (it is read with range requests, as any other URL).
+
+| Field | What it says |
+|---|---|
+| `projection` | `epsg` (`"EPSG:32633"`) when the file declares a code; `wkt`, the text of a `.prj` as it is (next to the URL, or given with `infoFromFile(file, {prj})`); `geoKeys`, the parameters of a projection without a code. A GeoTIFF holds no WKT itself |
+| `view` | `"ok"`, `"zoomed-in-only"` (with `coarsestResolution`, the coarsest pixel size that can be shown) or `"too-large"`, with `problems` that have a `code` and `params`. Judged with `limits.readSize`, by the rule the model uses for each read: a COG is `"ok"` at any size |
+| `cog`, `isCog` | Whether it is a COG, and why not |
+| `fileSize`, `rangeRequests` | The size, and whether the server answers range requests (`false`: every read downloads the whole file) |
+| `width`, `height`, `extent`, `tileMatrix` | Size in pixels, extent in the file's own coordinates, and each image with its pixel size |
+| `fileBands` | Each band: name, data type, no-data, scale, offset, unit, and GDAL's statistics when the file has them |
+| `compression`, `colour`, `canBeElevation` | How the file is stored, what its samples are, whether its values can be heights |
+
+The flow of an application that lets users open files: info first; then the projection, which is the application's
+part (load the definition of an EPSG code LuciadRIA does not know, parse a `.prj` text, or ask the user); then the
+model.
+
+```ts
+import {addReference, parseWellKnownText} from "@luciad/ria/reference/ReferenceProvider.js";
+
+const file = ...;                                   // a File dropped on the map
+const askUser = async (message: string): Promise<string | null> => ...;   // the application's own dialog
+const info = await GeoTiffTileSetModel.infoFromFile(file);
+if (info.view.status === "too-large") throw new Error(info.view.problems[0].message);
+if (info.view.status === "zoomed-in-only") console.warn(info.view.problems[0].message);   // opens; shows closer in
+let reference = info.projection.epsg;               // the application makes sure LuciadRIA knows it
+if (!reference && info.projection.wkt) {
+    addReference(parseWellKnownText(info.projection.wkt), "user:dropped");
+    reference = "user:dropped";
+}
+reference ??= await askUser("This file states no coordinate reference: which one is it?");
+const model = await GeoTiffTileSetModel.create({file, ...(reference ? {reference} : {})});
+map.layerTree.addChild(new RasterTileSetLayer(model, {label: file.name}));
+```
+
+`limits` and `tileSize` in the options judge `view` with the limits of the model you will create
+(`infoFromFile(file, {limits: {readSize: 64}})`); by default, those of `create`.
+
 ### Offer the styles that fit the bands
 
 ```ts
@@ -1130,7 +1171,7 @@ Where to start:
 | To | Read |
 |---|---|
 | Open data | `GeoTiffTileSetModel.create`, `GeoTiffSpec` (`UrlSpec`, `FileSpec`, `SourcesSpec`, `ManifestSpec`), `GeoTiffRuntime`, `GeoTiffSource`, `BandDescription` |
-| Know a file before opening it | `GeoTiffTileSetModel.infoFromURL`, `identifySource`, `probeCog` |
+| Know a file before opening it | `GeoTiffTileSetModel.infoFromURL`, `GeoTiffTileSetModel.infoFromFile`, `identifySource`, `probeCog` |
 | Show it | LuciadRIA's `RasterTileSetLayer`, with the model |
 | Style it | `GeoTiffTileSetModel.setStyle`, `BandStyle`, `withStyle`, `getLegend`, `presetsFor` |
 | Terrain | `TerrainOptions`, `toTerrain`, `toImagery`, `isTerrain`, `getTerrain` |
@@ -1311,7 +1352,8 @@ counts, cache hits and average read and render times.
 | Goal | Change |
 |---|---|
 | Fewer, larger reads and renders | `tileSize: 512` |
-| Less memory | Lower `cache.tiles` (MiB), `cache.blocks` (count; a 1024 × 1024 Float32 block is 4 MiB) and, for mosaics of many files, `cache.bytes` (MiB per source) |
+| Less memory | Lower `cache.tiles` (MiB), `cache.blocks` (count; a 1024 × 1024 Float32 block is 4 MiB), `cache.blockBytes` (MiB of decoded blocks, default 128), `limits.memory` (MiB the reads in flight decode together, default 512) and, for mosaics of many files, `cache.bytes` (MiB per source) |
+| Smaller devices (phones) | Lower `limits.readSize` and `limits.memory`: files that do not fit are then judged `"zoomed-in-only"` or `"too-large"` by the info before they are opened |
 | Instant restyling over a large area | Raise `cache.tiles` |
 | Faster opening of models with many bands | `lazy: true` on the sources of the bands that are not shown first ([4.2](#42-sources)) |
 | A first picture without a statistics read | `statistics` in the band descriptions ([4.3](#43-bands)) |
@@ -1330,6 +1372,12 @@ counts, cache hits and average read and render times.
 - **CORS**: servers must allow cross-origin range requests, or you need a proxy.
 - **Memory grows with sources**: each source keeps up to `cache.bytes` (default 16) MiB of fetched bytes; for a
   mosaic of hundreds of files lower it (`cache: {bytes: 2}`).
+- **What reads decode is bounded.** One read decodes at most `limits.readSize` (256 MiB), counting the blocks it
+  touches whole (a strip spans the image width) and the array it returns; the reads in flight together at most
+  `limits.memory` (512 MiB): a read waits its turn while the others hold the rest. A COG's reads decode a few MiB
+  and never wait; a file without overviews, zoomed out, is read one or two reads at a time. Decoded blocks kept for
+  reuse are bounded by `cache.blocks` and `cache.blockBytes`. No browser says how much memory is left: these are the
+  application's limits, not the device's.
 
 ---
 
@@ -1493,12 +1541,17 @@ Yes, with `GeoTiffTileSetModel.create`: any GeoTIFF that geotiff.js reads, with 
 is read at full resolution even when zoomed out, and a file in strips reads more per tile, so both are slower.
 `GeoTiffTileSetModel.infoFromURL` reports `isCog`. Convert large files to COGs with GDAL.
 
-How large is safe without overviews? Zoomed out, one read decodes the whole image: width × height × bands × bytes
-per sample, which `getModelInfo().zoomedOutBytes` gives. No read decodes more than `limits.readSize` (256 MiB by
-default): about 9,000 × 9,000 pixels of 8-bit RGB, 11,000 × 11,000 of one 16-bit band, 8,000 × 8,000 of one Float32
-band. A larger file still opens, but its zoomed-out tiles are shown as no data, reported as a `GeoTiffReadError`
-whose `cause` is an error with the code `"read.too-large"`, and it appears once zoomed in. Raising `limits.readSize` trades this
-for the risk of the browser tab running out of memory (a read needs 2 to 3 times its size at its peak).
+How large is safe without overviews? Ask the file first: `infoFromURL` / `infoFromFile` give `view`, `"ok"`,
+`"zoomed-in-only"` (with the coarsest pixel size it can be shown at) or `"too-large"`, before anything is read.
+Zoomed out, one read decodes the whole image: its blocks (width × height × bands × bytes per sample, which
+`getModelInfo().zoomedOutBytes` gives) and the array returned, about twice that. No read decodes more than
+`limits.readSize` (256 MiB by default): about 6,500 × 6,500 pixels of 8-bit RGB, 8,000 × 8,000 of one 16-bit band,
+5,700 × 5,700 of one Float32 band. A larger file still opens, but its zoomed-out tiles are shown as no data,
+reported as a `GeoTiffReadError` whose `cause` is an error with the code `"read.too-large"`, and it appears once
+zoomed in. A file in strips of thousands of rows can be over the limit even at full resolution (`"too-large"`).
+Raising `limits.readSize` trades this for the risk of the browser tab running out of memory; `limits.memory` keeps
+the reads in flight together within a budget. Overviews kept in a separate `.ovr` file are not read yet: convert
+the file to a COG (below) to see all of it at any scale.
 
 #### Is my file a COG?
 
