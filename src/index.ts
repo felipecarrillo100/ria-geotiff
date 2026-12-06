@@ -8,8 +8,9 @@
  */
 export {GeoTiffTileSetModel} from "./GeoTiffTileSetModel.js";
 export type {
-    BandInfo, BandLocation, ModelPerformance, Resampling, GeoTiffTileSetModelInfo, GetInfoGeotiffFromUrlOptions,
+    BandInfo, BandLocation, ModelPerformance, Resampling, GeoTiffTileSetModelInfo, GetInfoGeotiffFromUrlOptions, InfoFromFileOptions,
 } from "./GeoTiffTileSetModel.js";
+export type {FileBand, FileProjection, FileView} from "./fileInfo.js";
 export type {
     BandDetails, CacheLimits, FileSpec, GeoTiffImageryModel, GeoTiffRuntime, GeoTiffSource, GeoTiffSpec, GeoTiffTerrainModel, ManifestSpec,
     ResolvedSource, SourceDefaults, SourcesSpec, SpecOptions, TerrainOptions, UrlSpec, WorkLimits,

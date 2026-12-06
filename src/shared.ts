@@ -49,6 +49,11 @@ export async function openURL(url: string, access: () => AccessResult, cacheSize
 
 const clients = new WeakMap<GeoTIFF, AccessClient>();
 
+/** What the first answer of a file said about range requests and its size; null for a file not opened from a URL. */
+export function transferOf(tiff: GeoTIFF): { ranged: boolean; size: number | null } | null {
+    return clients.get(tiff)?.first ?? null;
+}
+
 /**
  * How many requests of a file opened with {@link openURL} did not get through so far (see `AccessClient.notThrough`);
  * null for a file that is not read over HTTP.

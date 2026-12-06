@@ -289,11 +289,23 @@ export class AccessClient extends BaseClient {
      */
     notThrough = 0;
 
+    /**
+     * The first answer of the file: whether the server answered with the range asked for (206), and the file's
+     * size (from `Content-Range`, or `Content-Length` when the whole file came back).
+     */
+    first?: { ranged: boolean; size: number | null };
+
     override async request(options: RequestInit = {}): Promise<BaseResponse> {
         const signal = options.signal as AbortSignal | undefined;
         try {
             const response = await accessFetch(this.url, await this.accessOf(), {headers: options.headers, signal}, fetch, this.observe);
             if (response.status >= 400 && isTransientStatus(response.status)) this.notThrough++;
+            if (!this.first && response.ok) {
+                const total = /\/(\d+)\s*$/.exec(response.headers.get("Content-Range") ?? "")?.[1];
+                const length = response.headers.get("Content-Length");
+                this.first = {ranged: response.status === 206,
+                    size: total !== undefined ? Number(total) : response.status === 200 && length !== null ? Number(length) : null};
+            }
             return new AccessResponse(response);
         } catch (e) {
             if (e instanceof RedirectWithheldError) this.withheld = e;

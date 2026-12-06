@@ -133,17 +133,6 @@ describe("a large file without overviews", () => {
     });
 });
 
-describe("the projection a file holds, today", () => {
-    it("a projection without an EPSG code is reported as null, and its parameters nowhere", async () => {
-        server = await startRangeServer();
-        const info = await GeoTiffTileSetModel.infoFromURL(`${server.url}/custom-crs.tif`);
-        expect(info.crsName).toBeNull();
-        expect(JSON.stringify(info)).not.toContain("7.123");
-        const none = await GeoTiffTileSetModel.infoFromURL(`${server.url}/no-crs.tif`);
-        expect(none.crsName).toBeNull();
-    });
-});
-
 describe("the read queue and the block cache", () => {
     it("admits reads by count and by bytes, in arrival order, and always one alone", async () => {
         const {ReadQueue} = await import("../src/readQueue.js");

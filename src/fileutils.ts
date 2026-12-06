@@ -81,12 +81,34 @@ export function withRequestParameters(url: string, options: HttpAccessOptions): 
  */
 export async function getReferenceFromPrjFile(url: string, options: HttpAccessOptions | null,
     prepare?: (prjUrl: string) => string | Promise<string>, onRequest?: RiaGeoTiffRequestListener): Promise<string | null> {
+    return identifierOfPrj(await readPrjText(url, options, prepare, onRequest));
+}
+
+/**
+ * The text of the `.prj` file next to a GeoTIFF, as it is, or null when there is none (see
+ * {@link getReferenceFromPrjFile} for the URL and the options). Never throws.
+ *
+ * @internal
+ */
+export async function readPrjText(url: string, options: HttpAccessOptions | null,
+    prepare?: (prjUrl: string) => string | Promise<string>, onRequest?: RiaGeoTiffRequestListener): Promise<string | null> {
     try {
         const prjUrl = prjUrlOf(url);
         const response = await accessFetch(prepare ? await prepare(prjUrl) : prjUrl, options, {}, fetch, {onRequest, kind: "file", url: prjUrl});
         if (!response.ok) return null;
         // A .prj is a few hundred bytes of text.
-        return parseWellKnownText(await readText(response, 262144, "The .prj file")).identifier;
+        const text = (await readText(response, 262144, "The .prj file")).trim();
+        return text || null;
+    } catch {
+        return null;
+    }
+}
+
+/** LuciadRIA's identifier of a `.prj` text, or null when there is no text or it does not parse. @internal */
+export function identifierOfPrj(text: string | null): string | null {
+    if (!text) return null;
+    try {
+        return parseWellKnownText(text).identifier;
     } catch {
         return null;
     }

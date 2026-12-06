@@ -18,13 +18,14 @@ import {
     chooseImage, DEFAULT_ELEVATION_TILE_SIZE, elevationTileStructure, interpolate, samplePositions, sampleWindow,
 } from "./elevation.js";
 import {GeoTiffModelError, GeoTiffReadError, type GeoTiffReadErrorListener, type GeoTiffReadRecovery} from "./errors.js";
-import {getReferenceFromPrjFile, type HttpAccessOptions} from "./fileutils.js";
+import {getReferenceFromPrjFile, identifierOfPrj, readPrjText, type HttpAccessOptions} from "./fileutils.js";
+import {fileFacts, type FileBand, type FileProjection, type FileView} from "./fileInfo.js";
 import {discoveredInputs, hostOf, originOf, withoutQuery, type AccessHook, type AccessResult, type Observe, type RiaGeoTiffRequestListener} from "./http.js";
 import type {HttpRequestHeaders, HttpRequestParameters} from "@luciad/ria/util/HttpRequestOptions.js";
 import {areaExtent, columnOf, gridOfMainImage, gridOfOverview, rowOf, type RasterGrid} from "./geometry.js";
 import {PixelMeaningEnum} from "./interfaces.js";
 import {encodeLuciadElevationPng} from "./luciadElevationPng.js";
-import {defaultPool, mapLimited, openURL, readImages, requestsNotThrough, resolveReference} from "./shared.js";
+import {defaultPool, mapLimited, openURL, readImages, requestsNotThrough, resolveReference, transferOf} from "./shared.js";
 import {colorMapOf, colourSampleNames, gdalBandDescription, gdalScaleOffset, geoKeysOf, isMaskImage, photometricOf} from "./tiff.js";
 import {
     analyzePixelFormat, bitsPerSampleOf, canRepresentElevation, detectSamplingMode, isConvertedToRGB,
@@ -43,7 +44,7 @@ import {analyzeCog, type CogProbe} from "./sources/cog.js";
 import {specOfModel, type StackManifest} from "./sources/manifest.js";
 import {presetStyle} from "./rs/presets.js";
 import type {UrlSigner} from "./signers.js";
-import type {BandDetails, GeoTiffImageryModel, GeoTiffRuntime, GeoTiffSpec, GeoTiffTerrainModel, ResolvedSource, SourcesSpec, TerrainOptions} from "./spec.js";
+import type {BandDetails, GeoTiffImageryModel, GeoTiffRuntime, GeoTiffSpec, GeoTiffTerrainModel, ResolvedSource, SourcesSpec, TerrainOptions, WorkLimits} from "./spec.js";
 
 // ----------------------------------------------------------------------------------------------------- options
 
@@ -134,6 +135,34 @@ export interface EngineOptions extends HttpAccessOptions {
  * @category Model
  */
 export interface GetInfoGeotiffFromUrlOptions extends HttpAccessOptions {
+    /**
+     * The limit the verdict (`view`) is judged with: `limits.readSize` of the model that would open the file, in MiB.
+     * Default 256, as in `create`.
+     *
+     * @since 1.1.0
+     */
+    limits?: Pick<WorkLimits, "readSize">;
+    /** The tile size of the model that would open the file, for the verdict. Default 256, as in `create`. @since 1.1.0 */
+    tileSize?: number;
+}
+
+/**
+ * Options for {@link GeoTiffTileSetModel.infoFromFile}.
+ *
+ * @category Model
+ * @since 1.1.0
+ */
+export interface InfoFromFileOptions {
+    /**
+     * The `.prj` of the file, when the application has it (the user picked it, or it came with the file): its text,
+     * or the file. Reported as it is in `projection.wkt` when the GeoTIFF declares no EPSG code. A browser cannot
+     * read a file next to another by itself, so none is looked for.
+     */
+    prj?: string | Blob;
+    /** As for {@link GetInfoGeotiffFromUrlOptions.limits}. */
+    limits?: Pick<WorkLimits, "readSize">;
+    /** As for {@link GetInfoGeotiffFromUrlOptions.tileSize}. */
+    tileSize?: number;
 }
 
 /** Information read from a GeoTIFF, see {@link GeoTiffTileSetModel.infoFromURL} and {@link GeoTiffTileSetModel.getModelInfo}.
@@ -175,10 +204,44 @@ export interface GeoTiffTileSetModelInfo {
      */
     zoomedOutBytes: number;
     /**
-     * Images of the file (full resolution first, mask images left out). Only set by
-     * {@link GeoTiffTileSetModel.infoFromURL}.
+     * The projection the file states, as it states it (an EPSG code, a `.prj` text, or the GeoKeys of a projection
+     * without a code), for the application to resolve. `crsName` is LuciadRIA's identifier, as in 1.0.
+     *
+     * @since 1.1.0
+     */
+    projection: FileProjection;
+    /**
+     * Whether the file can be shown, and from which zoom: judged from its header with `limits.readSize`. A COG is
+     * `"ok"` at any size; a large file without overviews is `"zoomed-in-only"`; one with huge strips `"too-large"`.
+     *
+     * @since 1.1.0
+     */
+    view: FileView;
+    /** The full COG analysis of {@link probeCog} (its checks and reasons); null when it could not be made. @since 1.1.0 */
+    cog: CogProbe | null;
+    /** The file's size in bytes, when the server or the `Blob` says it; null otherwise. @since 1.1.0 */
+    fileSize: number | null;
+    /**
+     * Whether the file is read in pieces: true for a `Blob` and for a server that answers range requests (206);
+     * false when the server sent the whole file, which a large file cannot afford; null when not known.
+     *
+     * @since 1.1.0
+     */
+    rangeRequests: boolean | null;
+    /** `[minX, minY, maxX, maxY]` in the file's own coordinates; null without georeferencing. @since 1.1.0 */
+    extent: [number, number, number, number] | null;
+    /** The compression of the full-resolution image: `"deflate"`, `"lzw"`, `"jpeg"`, `"zstd"`, `"none"`, … @since 1.1.0 */
+    compression: string;
+    /** What the samples are: `"gray"`, `"rgb"`, `"palette"`, `"ycbcr"`, … (TIFF photometric interpretation). @since 1.1.0 */
+    colour: string;
+    /** Each band of the file as its header describes it: name, data type, no-data, scale, offset, unit, statistics. @since 1.1.0 */
+    fileBands: FileBand[];
+    /**
+     * Images of the file (full resolution first, mask images left out).
      */
     tileMatrix?: {
+        /** Pixel size of the image, in the file's units (pixels without georeferencing). @since 1.1.0 */
+        resolution?: number;
         /** Index of the image: 0 = full resolution, higher = coarser overviews. */
         zoom: number;
         /** Number of tile columns of the image. */
@@ -642,6 +705,9 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
             return file;
         });
         await Promise.all(files.map((f) => probeOpened(f.tiff)));   // for getModelInfo().isCog and BandLocation.isCog
+        // getModelInfo's facts of the first file, from its header (judged with this model's limits).
+        factsOfFile.set(files[0].tiff, await infoFacts(files[0].tiff, files[0].images,
+            {limits: {readSize: options.maxReadSize}, tileSize: elevationRequested ? undefined : options.tileSize}));
         files.forEach((f, i) => { f.index = i; });
 
         let reference = options.reference;
@@ -1504,10 +1570,13 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      * Information about the first GeoTIFF of the model: size, tiling, bands, pixel layout and reference. Step 1
      * (capabilities) for a single file; see also {@link GeoTiffTileSetModel.infoFromURL}.
      *
-     * @returns the information of the full-resolution image; `tileMatrix` is not set
+     * @returns the information of the first file (since 1.1.0 with its `tileMatrix`, judged with this model's limits)
      */
     getModelInfo(): GeoTiffTileSetModelInfo {
-        return describeImage(this._files[0].images, this._files[0].tiff);
+        const file = this._files[0];
+        const {resolutions, ...facts} = factsOfFile.get(file.tiff)!;
+        const tileMatrix = tileMatrixOf(file.images).map((t) => ({...t, resolution: resolutions[t.zoom]}));
+        return {...describeImage(file.images, file.tiff), ...facts, tileMatrix};
     }
 
     /**
@@ -1605,18 +1674,52 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         const images = await readImages(tiff);
         await probeOpened(tiff);
         const info = describeImage(images.filter((image) => !isMaskImage(image)), tiff);
-        info.tileMatrix = images
-            .filter((image) => !isMaskImage(image))
-            .sort((a, b) => b.getWidth() * b.getHeight() - a.getWidth() * a.getHeight())
-            .map((image, zoom) => ({
-                zoom,
-                tileColumnCount: Math.ceil(image.getWidth() / image.getTileWidth()),
-                tileRowCount: Math.ceil(image.getHeight() / image.getTileHeight()),
-                tileWidth: image.getTileWidth(),
-                tileHeight: image.getTileHeight(),
-            }));
-        if (!info.crsName) info.crsName = await getReferenceFromPrjFile(url, options);
-        return info;
+        info.tileMatrix = tileMatrixOf(images);
+        const prj = info.crsName ? null : await readPrjText(url, options);
+        if (!info.crsName) info.crsName = identifierOfPrj(prj);
+        const {resolutions, ...facts} = await infoFacts(tiff, images, {...options, wkt: prj});
+        info.tileMatrix = info.tileMatrix.map((t) => ({...t, resolution: resolutions[t.zoom]}));
+        return {...info, ...facts};
+    }
+
+    /**
+     * Reads the header of a local GeoTIFF (a `File` the user picked or dropped, or any `Blob`) and returns what is
+     * known about it, without creating a model: the same information as {@link infoFromURL}, read with
+     * `Blob.slice`. No `.prj` is looked for (a browser cannot read a file next to another); give it as `options.prj`
+     * when the application has it.
+     *
+     * @param file the GeoTIFF
+     * @param options the `.prj`, and the limits of the verdict
+     * @returns a promise for the information
+     * @throws {@link GeoTiffModelError} with code `"file.load-failed"` when the file cannot be read
+     *
+     * @example
+     * ```ts
+     * const file = ...;                        // a File the user dropped on the map
+     * const info = await GeoTiffTileSetModel.infoFromFile(file);
+     * if (info.view.status === "too-large") console.warn(info.view.problems[0].message);
+     * const projection = info.projection.epsg ?? info.projection.wkt;   // for the application to resolve, or ask for
+     * ```
+     *
+     * @since 1.1.0
+     */
+    static async infoFromFile(file: Blob, options: InfoFromFileOptions = {}): Promise<GeoTiffTileSetModelInfo> {
+        let tiff: GeoTIFF;
+        try {
+            // fromBlob reads slices with FileReader (browsers); elsewhere the Blob is read whole.
+            tiff = typeof FileReader !== "undefined" ? await fromBlob(file) : await fromArrayBuffer(await file.arrayBuffer());
+        } catch (error) {
+            throw new GeoTiffModelError("Error loading GeoTIFF file from a Blob", "ERROR_LOADING_FILE", {error});
+        }
+        const images = await readImages(tiff);
+        await probeOpened(tiff);
+        const info = describeImage(images.filter((image) => !isMaskImage(image)), tiff);
+        info.tileMatrix = tileMatrixOf(images);
+        const prj = options.prj === undefined ? null : typeof options.prj === "string" ? options.prj.trim() || null : (await options.prj.text()).trim() || null;
+        if (!info.crsName) info.crsName = identifierOfPrj(prj);
+        const {resolutions, ...facts} = await infoFacts(tiff, images, {...options, wkt: prj});
+        info.tileMatrix = info.tileMatrix.map((t) => ({...t, resolution: resolutions[t.zoom]}));
+        return {...info, ...facts, fileSize: file.size, rangeRequests: true};
     }
 
     // ------------------------------------------------------------------------------------------------- tiles
@@ -2521,8 +2624,41 @@ async function probeOpened(tiff: GeoTIFF): Promise<CogProbe | undefined> {
     }
 }
 
+/** The images of a file without masks, the largest first. */
+function imagesBySize(images: GeoTIFFImage[]): GeoTIFFImage[] {
+    return images.filter((image) => !isMaskImage(image)).sort((a, b) => b.getWidth() * b.getHeight() - a.getWidth() * a.getHeight());
+}
+
+function tileMatrixOf(images: GeoTIFFImage[]): NonNullable<GeoTiffTileSetModelInfo["tileMatrix"]> {
+    return imagesBySize(images).map((image, zoom) => ({
+        zoom,
+        tileColumnCount: Math.ceil(image.getWidth() / image.getTileWidth()),
+        tileRowCount: Math.ceil(image.getHeight() / image.getTileHeight()),
+        tileWidth: image.getTileWidth(),
+        tileHeight: image.getTileHeight(),
+    }));
+}
+
+/** The 1.1 facts of a file, for the info: projection, verdict, bands, layout, and what its first answer said. */
+type InfoFacts = Pick<GeoTiffTileSetModelInfo, "projection" | "view" | "cog" | "fileSize" | "rangeRequests" | "extent" | "compression" | "colour" | "fileBands">;
+
+/** The facts of `getModelInfo`, computed once when a model is created (for its first file). */
+const factsOfFile = new WeakMap<GeoTIFF, InfoFacts & { resolutions: number[] }>();
+
+async function infoFacts(tiff: GeoTIFF, images: GeoTIFFImage[], options: { limits?: Pick<WorkLimits, "readSize">; tileSize?: number; wkt?: string | null })
+    : Promise<InfoFacts & { resolutions: number[] }> {
+    const sorted = imagesBySize(images);
+    const facts = await fileFacts(tiff, sorted, {readSize: options.limits?.readSize, tileSize: options.tileSize, wkt: options.wkt});
+    const transfer = transferOf(tiff);
+    return {
+        projection: facts.projection, view: facts.view, cog: cogOfTiff.get(tiff) ?? null,
+        fileSize: transfer?.size ?? null, rangeRequests: transfer ? transfer.ranged : null,
+        extent: facts.extent, compression: facts.compression, colour: facts.colour, fileBands: facts.fileBands, resolutions: facts.resolutions,
+    };
+}
+
 /** The information of a file from its images (full resolution and overviews, no masks; the largest is the main one). */
-function describeImage(images: GeoTIFFImage[], tiff: GeoTIFF): GeoTiffTileSetModelInfo {
+function describeImage(images: GeoTIFFImage[], tiff: GeoTIFF): Omit<GeoTiffTileSetModelInfo, keyof InfoFacts> {
     const size = (image: GeoTIFFImage) => image.getWidth() * image.getHeight();
     const main = images.reduce((a, b) => (size(b) > size(a) ? b : a));
     const coarsest = images.reduce((a, b) => (size(b) < size(a) ? b : a));

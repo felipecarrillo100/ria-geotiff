@@ -21,7 +21,10 @@ type CustomRender
 const DEFAULT_STRETCH
 type ExpressionArray
 class ExpressionError
+type FileBand
+type FileProjection
 type FileSpec
+type FileView
 type GeoTiffImageryModel
 class GeoTiffModelError
 class GeoTiffReadError
@@ -45,6 +48,7 @@ const IDENTIFY_MAX_JSON_BYTES
 const IDENTIFY_PROBE_BYTES
 function identifySource
 type IdentifySourceOptions
+type InfoFromFileOptions
 type Legend
 const MANIFEST_TYPE
 class ManifestError
@@ -423,6 +427,7 @@ wavelength?
 
 ### GeoTiffTileSetModel
 static create
+static infoFromFile
 static infoFromURL
 addReadErrorListener
 addStyleChangeListener
