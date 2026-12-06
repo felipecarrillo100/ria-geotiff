@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.1 (unreleased)
+## 1.1.1 (2026-12-06)
 
 - **Overviews the COG probe did not reach are no longer reported as missing.** When a file's directories are spread
   through it (each after its image data), `probeCog` and `identifySource` stop after their second read; they
