@@ -924,7 +924,7 @@ at all: they go to read error listeners.
 | Error | Raised by | Useful fields |
 |---|---|---|
 | `GeoTiffModelError` | `GeoTiffTileSetModel.create`, `asElevation`, `infoFromURL` | `cause` (below), `message`, `identifier` (for `UnknownIdentifier`), `pixelFormat` (for `INVALIDELEVATION`), `originalError` (the network or geotiff.js error) |
-| `GeoTiffReadError` | Tile, statistics and `getValuesAt` reads, reported to `onReadError` / `addReadErrorListener` once per file and image, never thrown | `url` (without added parameters), `fileIndex` (0-based), `image` (0 = full resolution), `recovery` (`finerImage` / `nodata`), `originalError` |
+| `GeoTiffReadError` | Tile, statistics and `getValuesAt` reads, reported to `onReadError` / `addReadErrorListener` once per file and image (an outage: once each time it happens), never thrown | `url` (without added parameters), `fileIndex` (0-based), `image` (0 = full resolution), `recovery` (`finerImage` / `nodata`), `originalError` |
 | `StyleError` | `GeoTiffTileSetModel.create`, `setStyle`, `withStyle`, `compileStyle`, `asElevation` (for `elevation.height`) | `path` (`render.red`, `mask[0].band`, `render.colorMap.stops[2].color`, `elevation.height`, …) |
 | `ExpressionError` | `parseExpression`, `compileExpression` (inside a style it becomes a `StyleError`) | `position`: 0-based index of the offending character, when known |
 | `ColorMapError` | The colour map functions (`resolveRamp`, `rampFromValues`, …); inside a style it becomes a `StyleError` | `path` inside the colour map, `reason` |
@@ -941,7 +941,7 @@ logs. A code keeps its meaning within a major version.
 | `file.load-failed` | `GeoTiffModelError`, cause `ERROR_LOADING_FILE` | |
 | `file.bounds-missing` | `GeoTiffModelError`, cause `BoundsMissing` | |
 | `reference.unknown` | `GeoTiffModelError`, cause `UnknownIdentifier` | `identifier` |
-| `reference.mismatch` | `GeoTiffModelError`, cause `REFERENCE_MISMATCH` | |
+| `reference.mismatch` | `GeoTiffModelError`, cause `REFERENCE_MISMATCH` | `references`: `{identifier, inputs}[]`, the numbers of the sources (first is 1) in each reference, the largest group first |
 | `elevation.invalid-band` | `GeoTiffModelError`, cause `INVALIDELEVATION` | `pixelFormat` |
 | `read.failed` | `GeoTiffReadError` | `url`, `image`, `recovery` |
 | `read.too-large` | `GeoTiffModelError`, cause `READ_TOO_LARGE` | |

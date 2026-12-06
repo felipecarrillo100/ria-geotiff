@@ -37,13 +37,31 @@ export async function openURL(url: string, access: () => HttpRequestOptions | nu
         // geotiff.js' decoded-tile cache (`tiff.cache = true`) is not enabled: fetched bytes are already cached by its
         // block source, so re-reading a block costs a decode, not a request. Keep the explicit blockSize when moving
         // to geotiff.js 3.1 (which restores the default itself): it costs nothing and guards against such changes.
-        return await fromCustomClient(client, sourceOptions);
+        const tiff = await fromCustomClient(client, sourceOptions);
+        clients.set(tiff, client);
+        return tiff;
     } catch (error) {
         // A refused cross-origin redirect is buried in geotiff.js' aggregate error: name the withheld host.
         const withheld = client.withheld ?? findWithheld(error);
         throw new GeoTiffModelError(`Error loading GeoTIFF file from URL: ${displayUrl}${withheld ? ` (${withheld.message})` : ""}`,
             "ERROR_LOADING_FILE", {error: withheld ?? error});
     }
+}
+
+const clients = new WeakMap<GeoTIFF, AccessClient>();
+
+/**
+ * How many requests of a file opened with {@link openURL} did not get through so far (see `AccessClient.notThrough`);
+ * null for a file that is not read over HTTP.
+ */
+export function requestsNotThrough(tiff: GeoTIFF): number | null {
+    return clients.get(tiff)?.notThrough ?? null;
+}
+
+/** For tests: notes a request of the file that did not get through, as its client would. @internal */
+export function noteRequestNotThrough(tiff: GeoTIFF): void {
+    const client = clients.get(tiff);
+    if (client) client.notThrough++;
 }
 
 function findWithheld(error: unknown, depth = 0): RedirectWithheldError | null {

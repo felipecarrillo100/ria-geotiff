@@ -233,7 +233,8 @@ export type GeoTiffReadRecovery = "finerImage" | "retry" | "nodata";
 /**
  * A problem reading data from a file while serving tiles. The tile is still delivered (see `recovery`), so this is
  * reported to read error listeners (`model.addReadErrorListener` / `options.onReadError`) rather than thrown.
- * Each combination of file and image is reported once per model.
+ * Each combination of file and image is reported once per model; a request that does not get through (`"retry"`,
+ * and `"nodata"` after every try) is reported once per outage, so again when the file has read in between.
  *
  * @category Errors
  */

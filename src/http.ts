@@ -4,6 +4,7 @@
  */
 import type {HttpRequestHeaders, HttpRequestParameters, HttpRequestOptions} from "@luciad/ria/util/HttpRequestOptions.js";
 import {BaseClient, BaseResponse} from "geotiff";
+import {isTransientStatus} from "./readQueue.js";
 
 /**
  * What a request is for, as passed to an {@link AccessHook}: `"file"` (a GeoTIFF or `.prj` file), `"manifest"`,
@@ -274,11 +275,22 @@ export class AccessClient extends BaseClient {
     /** The last refused redirect (geotiff.js does not pass request errors on). */
     withheld: RedirectWithheldError | null = null;
 
+    /**
+     * How many requests did not get through so far: no answer at all (the network, a browser that refuses more
+     * requests), or an answer that says "later" (408, 425, 429, 5xx). geotiff.js does not pass the cause of a failed
+     * request on, so a read compares this count before and after to know why it failed.
+     */
+    notThrough = 0;
+
     override async request(options: RequestInit = {}): Promise<BaseResponse> {
+        const signal = options.signal as AbortSignal | undefined;
         try {
-            return new AccessResponse(await accessFetch(this.url, this.accessOf(), {headers: options.headers, signal: options.signal}, fetch, this.observe));
+            const response = await accessFetch(this.url, this.accessOf(), {headers: options.headers, signal}, fetch, this.observe);
+            if (response.status >= 400 && isTransientStatus(response.status)) this.notThrough++;
+            return new AccessResponse(response);
         } catch (e) {
             if (e instanceof RedirectWithheldError) this.withheld = e;
+            else if (!signal?.aborted && (e as Error)?.name !== "AbortError") this.notThrough++;
             throw e;
         }
     }

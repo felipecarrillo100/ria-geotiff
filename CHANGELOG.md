@@ -23,6 +23,22 @@ From the external review of the library (`docs/api-review.md`). No name, option 
   or a file may be 32 MiB at most and a larger answer is cancelled; a `.prj` 256 KiB.
 - A colour longer than 80 characters is not a colour (a very long one could stall the page).
 
+### After the API review: reads (2026-12-06)
+
+- **An imagery mosaic reads, for a tile, only the files under it.** Every file of the model was asked, and each one
+  outside the tile answered with arrays of "no data" as large as the tile. A mosaic of 768 tiles opened as
+  imagery: memory after the first view 2,416 MB before, 641 MB after (one run each; opening 48.7 s and 11.5 s,
+  first view 7.4 s and 3.9 s, on a network that varies).
+- **Whether a failed read is tried again is decided by what happened to its requests**, not by the text of the
+  error: no answer, or 408, 425, 429 or 5xx. An error of a damaged file whose message holds "503" or "timeout" is
+  no longer waited on for a minute. 403 and 404 are not tried again.
+- **A second outage of the same file is reported again**: what was reported about requests that did not get
+  through is forgotten when the file reads.
+- `setPeriod` on terrain: the last call wins, as for imagery.
+- An exception thrown by the host's tile callback is written to the console with the tile, and no longer becomes
+  an unhandled rejection.
+- `REFERENCE_MISMATCH` carries `params.references`: the numbers of the sources in each reference.
+
 ### Mosaics that hold together (2026-11-29)
 
 Found by flying over complete grids of 225 to 4,096 terrain tiles (`spikes/terrain-grid-15x15/`).

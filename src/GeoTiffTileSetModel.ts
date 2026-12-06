@@ -12,7 +12,7 @@ import type {ModelDescriptor} from "@luciad/ria/model/ModelDescriptor.js";
 import {fromArrayBuffer, fromBlob, type GeoTIFF, type GeoTIFFImage, type Pool} from "geotiff";
 
 import {DecodedBlockCache} from "./blockCache.js";
-import {isTransientReadError, ReadQueue} from "./readQueue.js";
+import {isTransientReadError, markTransient, ReadQueue} from "./readQueue.js";
 import {
     chooseImage, DEFAULT_ELEVATION_TILE_SIZE, elevationTileStructure, interpolate, samplePositions, sampleWindow,
 } from "./elevation.js";
@@ -23,7 +23,7 @@ import type {HttpRequestHeaders, HttpRequestOptions, HttpRequestParameters} from
 import {areaExtent, columnOf, gridOfMainImage, gridOfOverview, rowOf, type RasterGrid} from "./geometry.js";
 import {PixelMeaningEnum} from "./interfaces.js";
 import {encodeLuciadElevationPng} from "./luciadElevationPng.js";
-import {defaultPool, mapLimited, openURL, readImages, resolveReference} from "./shared.js";
+import {defaultPool, mapLimited, openURL, readImages, requestsNotThrough, resolveReference} from "./shared.js";
 import {colorMapOf, gdalBandDescription, gdalScaleOffset, geoKeysOf, isMaskImage, photometricOf} from "./tiff.js";
 import {
     analyzePixelFormat, bitsPerSampleOf, canRepresentElevation, detectSamplingMode, isConvertedToRGB,
@@ -614,6 +614,8 @@ interface OpenFile {
     /** The signer in use. */
     sign?: (url: string) => Promise<string>;
     reopening?: Promise<void>;
+    /** What was reported about requests that did not get through, forgotten when the file reads again. */
+    outages?: Set<string>;
 }
 
 interface BandPart { file: OpenFile; sample: number; scale: number; offset: number }
@@ -942,8 +944,13 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
             const references = await referencesOf(files, options);
             const other = references.findIndex((r) => r !== references[0]);
             if (other > 0) {
+                // Which sources are in which reference (numbers as in the message: the first source is 1), the
+                // largest group first: enough for an application to open one group, or to say which to leave out.
+                const groups = new Map<string, number[]>();
+                references.forEach((r, i) => groups.set(String(r), [...(groups.get(String(r)) ?? []), i + 1]));
+                const byReference = [...groups].map(([identifier, inputs]) => ({identifier, inputs})).sort((a, b) => b.inputs.length - a.inputs.length);
                 throw new GeoTiffModelError(`All sources must use the same reference: ${references[0]} (input 1) and ${references[other]} (input ${other + 1})`,
-                    "REFERENCE_MISMATCH");
+                    "REFERENCE_MISMATCH", {params: {references: byReference}});
             }
             referenceId = references[0];
             reference = await referenceFor(references[0], options.resolveReference);
@@ -1151,7 +1158,10 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         if (period === this._period) return;
         if (this._elevation) {
             const options = this._elevation.options;
+            // The last call wins, as for imagery: an earlier one that finishes opening later changes nothing.
+            const token = ++this._styleToken;
             await this.openBands(heightKeys(options.height, this.entries(), period));
+            if (token !== this._styleToken) return;
             this._elevation = elevationMode([...this._init.bands], options, this.entries(), period);
             this._period = period;
             this.invalidate();
@@ -1642,7 +1652,8 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
     /**
      * Registers a listener for read errors, see {@link GeoTiffReadError}: data of a file that cannot be read while
      * serving tiles or statistics. The affected values are then read from a finer image (elevation) or missing (no
-     * data). Each combination of file and image is reported once. Listeners are shared with twins
+     * data). Each combination of file and image is reported once; an outage (requests that
+     * do not get through) once each time it happens. Listeners are shared with twins
      * ({@link withStyle}, {@link asElevation}), which read the same files. While at least one listener is registered
      * the model does not log these errors itself.
      *
@@ -1880,10 +1891,17 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
             return;
         }
         const run = this._elevation ? this.elevationTile(tile, this._elevation, signal) : this.renderTile(tile, signal);
-        run.then(
-            (data) => { if (!signal?.aborted) onSuccess(tile, data); },
-            (error) => { if (!signal?.aborted) onError(tile, error); },
-        );
+        // What the host's callbacks throw is the host's: it is said on the console, with the tile, and does not
+        // become an unhandled rejection (nor an error of a tile that was read well).
+        const hand = (what: () => void) => {
+            if (signal?.aborted) return;
+            try {
+                what();
+            } catch (e) {
+                console.error(`ria-geotiff: the callback of tile ${tile.level}/${tile.x}/${tile.y} threw`, e);
+            }
+        };
+        run.then((data) => hand(() => onSuccess(tile, data)), (error) => hand(() => onError(tile, error)));
     }
 
     /** Band values of a tile from the cache, else read once (shared by concurrent requests and twins). */
@@ -2027,8 +2045,15 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
             }
             return source;
         });
+        // Only the files under the samples are read: in a mosaic that is a few of many, and a file elsewhere would
+        // cost arrays of "no data" as large as the tile, for every tile.
+        const {xs, ys} = lattice;
+        const west = Math.min(xs[0], xs[xs.length - 1]), east = Math.max(xs[0], xs[xs.length - 1]);
+        const south = Math.min(ys[0], ys[ys.length - 1]), north = Math.max(ys[0], ys[ys.length - 1]);
         const values = new Map<BandPart, Float32Array>();
         await Promise.all([...byFile.entries()].map(async ([file, parts]) => {
+            const [minX, minY, maxX, maxY] = areaExtent(file.grids[0]);
+            if (east < minX || west > maxX || north < minY || south > maxY) return;
             const read = await this.sampleFile(file, parts.map((p) => p.sample), lattice, signal, fullResolution);
             parts.forEach((p, i) => {
                 const v = read[i];
@@ -2037,11 +2062,16 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
             });
         }));
         const result: BandArrays = {};
-        sources.forEach((source, i) => {
-            const first = values.get(source.parts[0])!;
-            const merged = source.parts.length === 1 ? first : Float32Array.from(first);
-            for (const part of source.parts.slice(1)) {
-                const v = values.get(part)!;
+        sources.forEach((source) => {
+            // The parts that were read, in the order of the sources: the first with data at a sample shows.
+            const read = source.parts.map((part) => values.get(part)).filter((v): v is Float32Array => v !== undefined);
+            if (read.length === 0) {
+                result[source.key] = new Float32Array(xs.length * ys.length).fill(Number.NaN);
+                return;
+            }
+            // A part's values may be shared (the same sample of a file under two names): merged into a copy.
+            const merged = read.length === 1 ? read[0] : Float32Array.from(read[0]);
+            for (const v of read.slice(1)) {
                 for (let k = 0; k < merged.length; k++) if (merged[k] !== merged[k]) merged[k] = v[k];
             }
             result[source.key] = merged;
@@ -2101,7 +2131,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
             ]);
         } catch (error) {
             if (signal?.aborted || (error as Error)?.name === "AbortError") throw error;
-            this.reportReadFailure(file, k, error, "nodata");
+            this.reportReadFailure(file, k, error, "nodata", isTransientReadError(error));
             return empty();
         }
 
@@ -2197,7 +2227,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
                 if (signal?.aborted || (error as Error)?.name === "AbortError") throw error;
                 // The requests never got through, in all the tries of readWithRetry: a finer image would not either.
                 if (isTransientReadError(error)) {
-                    this.reportReadFailure(file, level, error, "nodata");
+                    this.reportReadFailure(file, level, error, "nodata", true);
                     return null;
                 }
                 // Too large: a finer image is larger still.
@@ -2239,8 +2269,23 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
             const raster = await image.readRasters({...options, samples});
             return (Array.isArray(raster) ? raster : [raster]) as unknown as NumericArray[];
         };
-        // One of a fixed number of reads at a time.
-        const attempt = () => this._shared.reads.run(read);
+        // One of a fixed number of reads at a time. A read that fails while a request of its file did not get
+        // through failed for that reason (see markTransient): it is worth trying again. Any other failure is not.
+        const attempt = async () => {
+            const tiff = file.tiff, before = requestsNotThrough(tiff);
+            try {
+                const values = await this._shared.reads.run(read);
+                // The file reads again: an outage that was reported is over, and the next one is reported anew.
+                if (file.outages?.size) {
+                    file.outages.forEach((key) => this._shared.reported.delete(key));
+                    file.outages.clear();
+                }
+                return values;
+            } catch (e) {
+                if (before !== null && requestsNotThrough(tiff)! > before && !signal?.aborted) markTransient(e);
+                throw e;
+            }
+        };
         let error: unknown;
         try {
             return await attempt();
@@ -2262,7 +2307,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         // waits and comes whole. It is never delivered with "no data" in place of data that could not be fetched yet.
         for (const delay of GeoTiffTileSetModel.readRetryDelays) {
             if (!isTransientReadError(error) || signal?.aborted || this._disposed) break;
-            this.reportReadFailure(file, k, error, "retry");
+            this.reportReadFailure(file, k, error, "retry", true);
             await sleep(delay);
             try {
                 return await attempt();
@@ -2273,12 +2318,16 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         throw error;
     }
 
-    private reportReadFailure(file: OpenFile, image: number, error: unknown, recovery: GeoTiffReadRecovery): void {
-        // Once per file, image and what was done about it.
-        const key = `${file.index}/${image}${recovery === "retry" ? "/retry" : ""}`;
+    /**
+     * Reports a failed read once per file, image and what was done about it. `outage`: the requests did not get
+     * through; that is reported once per outage, and again when the file has read in between.
+     */
+    private reportReadFailure(file: OpenFile, image: number, error: unknown, recovery: GeoTiffReadRecovery, outage = false): void {
+        const key = `${file.index}/${image}${outage ? `/outage/${recovery}` : ""}`;
         const shared = this._shared;
         if (shared.reported.has(key)) return;
         shared.reported.add(key);
+        if (outage) (file.outages ??= new Set()).add(key);
         const readError = new GeoTiffReadError({url: file.url ?? `file ${file.index}`, fileIndex: file.index, image, recovery, error});
         if (shared.listeners.size === 0) {
             console.warn(`ria-geotiff: ${readError.message}`);

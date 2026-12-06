@@ -27,14 +27,32 @@ export class ReadQueue {
 }
 
 /**
- * Whether a failed read is worth trying again: the request did not get through (the network, a busy browser, a
- * server that says try later), as opposed to data that cannot be decoded.
+ * Whether an HTTP answer (or the lack of one: `undefined`) says "not now" rather than "no": the request did not get
+ * through, the server is busy or asks to wait. 403, 404 and the like are answers, and trying again changes nothing.
+ *
+ * @internal
+ */
+export function isTransientStatus(status: number | undefined): boolean {
+    return status === undefined || status === 408 || status === 425 || status === 429 || (status >= 500 && status <= 599);
+}
+
+// The failed reads during which a request of the file did not get through. geotiff.js does not pass the cause of a
+// failed request on (its error says "Request failed" and no more), so the cause is noted where the request is made
+// (AccessClient) and the error of the read is marked here. Nothing is read from the text of a message: a damaged
+// file whose error happens to hold "503" is not a busy server.
+const transient = new WeakSet<object>();
+
+/** Marks the error of a read as caused by a request that did not get through. @internal */
+export function markTransient(error: unknown): void {
+    if (error && typeof error === "object") transient.add(error);
+}
+
+/**
+ * Whether a failed read is worth trying again: a request did not get through (the network, a busy browser, a
+ * server that says try later), as opposed to data that cannot be decoded or a file that is not there.
  *
  * @internal
  */
 export function isTransientReadError(error: unknown): boolean {
-    const e = error as { name?: string; message?: string; errors?: unknown[] } | null | undefined;
-    if (!e || e.name === "AbortError") return false;
-    if (/request failed|error fetching data|failed to fetch|network ?error|load failed|timed? ?out|econnreset|socket hang up|\b(408|425|429|5\d\d)\b/i.test(`${e.name ?? ""} ${e.message ?? ""}`)) return true;
-    return Array.isArray(e.errors) && e.errors.some(isTransientReadError);
+    return !!error && typeof error === "object" && (error as { name?: string }).name !== "AbortError" && transient.has(error);
 }
