@@ -258,7 +258,53 @@ describe("one shape of error", () => {
     });
 });
 
+describe("what a spec says that JSON cannot", () => {
+    it("a no-data value of NaN is written as \"nan\", and read back as NaN", async () => {
+        const s = await serve();
+        const model = await GeoTiffTileSetModel.create({sources: [{url: `${s.url}/s2-red-10m.tif`, bands: ["red"], nodata: "nan"}], style: grey("red")}, run);
+        const text = JSON.stringify(model.spec);
+        expect(text).toContain('"nodata":"nan"');
+        const internals = (m: GeoTiffTileSetModel) => (m as unknown as { _files: { nodata: number | null }[] })._files.map((f) => f.nodata);
+        expect(internals(model).map((v) => Number.isNaN(v))).toEqual([true]);
+        const again = await GeoTiffTileSetModel.create(JSON.parse(text) as SourcesSpec, run);
+        expect(internals(again).map((v) => Number.isNaN(v))).toEqual([true]);
+        // Said once for all sources, the same.
+        const both = await GeoTiffTileSetModel.create({sources: [{url: `${s.url}/s2-red-10m.tif`, bands: ["red"]}, {url: `${s.url}/s2-nir-10m.tif`, bands: ["nir"]}],
+            defaults: {nodata: "nan"}, style: grey("red")}, run);
+        expect(internals(both).map((v) => Number.isNaN(v))).toEqual([true, true]);
+        expect(both.spec.defaults).toMatchObject({nodata: "nan"});
+    });
+});
+
+describe("a manifest lists files by http or https URLs", () => {
+    it.each(["javascript:alert(1)", "file:///etc/passwd", "data:image/tiff;base64,AAAA", "ftp://example.test/a.tif"])("%s is refused before any request", async (url) => {
+        const s = await serve();
+        const manifest = {type: "ria-geotiff/stack" as const, version: 1 as const, sources: [{url}]};
+        expect(await refusal(GeoTiffTileSetModel.create({manifest, base: `${s.url}/m.json`}, run))).toMatch(/sources\[0\] of the manifest has a [a-z]+ URL: a manifest lists files by http or https URLs/);
+        expect(s.requests).toHaveLength(0);
+    });
+    it("what the application's own resolve returns is the application's", async () => {
+        const s = await serve();
+        const manifest = {type: "ria-geotiff/stack" as const, version: 1 as const, sources: [{url: "local:red", bands: ["red"]}]};
+        const model = await GeoTiffTileSetModel.create({manifest}, {...run, resolve: () => `${s.url}/s2-red-10m.tif`});
+        expect(model.getBandNames()).toEqual(["red"]);
+    });
+});
+
 describe("the runtime", () => {
+    it("access: a hook may take its time (a token being renewed), and its failure is the model's", async () => {
+        const s = await serve();
+        const url = `${s.url}/s2-red-10m.tif`;
+        const renew = () => new Promise<string>((resolve) => setTimeout(() => resolve("renewed"), 5));
+        const model = await GeoTiffTileSetModel.create({url, bands: ["red"]}, {...run, access: async () => ({requestHeaders: {Authorization: `Bearer ${await renew()}`}})});
+        expect(model.getBandNames()).toEqual(["red"]);
+        expect(s.requests.length).toBeGreaterThan(0);
+        expect(s.requests.every((r: RecordedRequest) => r.headers.authorization === "Bearer renewed")).toBe(true);
+        const failed = await GeoTiffTileSetModel.create({url}, {...run, access: () => Promise.reject(new Error("the login expired"))}).catch((e: unknown) => e) as GeoTiffModelError;
+        expect(failed).toBeInstanceOf(GeoTiffModelError);
+        expect(failed.code).toBe("file.load-failed");
+    });
+
     it("signal: creating is given up, and no more files are opened", async () => {
         const s = await serve();
         const url = `${s.url}/s2-red-10m.tif`;

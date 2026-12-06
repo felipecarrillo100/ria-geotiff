@@ -66,9 +66,10 @@ export interface GeoTiffSource extends HttpAccessOptions {
     /**
      * Raw value (before scale and offset) that marks missing data. `null` means the file has no nodata value, even
      * when it declares one. Leave it out to use the file's GDAL_NODATA tag. NaN is always missing data, and so are
-     * pixels hidden by the file's internal mask.
+     * pixels hidden by the file's internal mask. `"nan"` stands for NaN where the spec is JSON, which cannot hold
+     * it: {@link GeoTiffTileSetModel.spec} and manifests write it so.
      */
-    nodata?: number | null;
+    nodata?: number | "nan" | null;
     /**
      * Resampling of imagery where the file is coarser than the tiles or not aligned with them, see
      * {@link Resampling}. Default: `"nearest"` for classes (a file with a colour table, a band drawn with a class

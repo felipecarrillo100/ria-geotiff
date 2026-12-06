@@ -25,7 +25,10 @@ export type AccessKind = "file" | "manifest" | "source";
  *
  * @category Protected data
  */
-export type AccessHook = (url: URL, kind: AccessKind) => HttpAccessOptions | null;
+export type AccessHook = (url: URL, kind: AccessKind) => HttpAccessOptions | null | Promise<HttpAccessOptions | null>;
+
+/** What an access rule gives for a request: the options, none, or a promise of either (a token being renewed). @internal */
+export type AccessResult = HttpAccessOptions | null | Promise<HttpAccessOptions | null>;
 
 /**
  * The fetch `credentials` mode of LuciadRIA's `credentials` option.
@@ -272,7 +275,7 @@ class AccessResponse extends BaseResponse {
  * @category Protected data
  */
 export class AccessClient extends BaseClient {
-    constructor(url: string, private readonly accessOf: () => HttpAccessOptions | null, private readonly observe?: Observe) {
+    constructor(url: string, private readonly accessOf: () => AccessResult, private readonly observe?: Observe) {
         super(url);
     }
 
@@ -289,7 +292,7 @@ export class AccessClient extends BaseClient {
     override async request(options: RequestInit = {}): Promise<BaseResponse> {
         const signal = options.signal as AbortSignal | undefined;
         try {
-            const response = await accessFetch(this.url, this.accessOf(), {headers: options.headers, signal}, fetch, this.observe);
+            const response = await accessFetch(this.url, await this.accessOf(), {headers: options.headers, signal}, fetch, this.observe);
             if (response.status >= 400 && isTransientStatus(response.status)) this.notThrough++;
             return new AccessResponse(response);
         } catch (e) {

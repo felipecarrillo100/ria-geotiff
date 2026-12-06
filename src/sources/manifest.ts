@@ -249,7 +249,7 @@ export async function readManifest(source: string | URL | Blob | StackManifest, 
         base = new URL(String(source), typeof location !== "undefined" ? location.href : undefined).toString();
         let response: Response;
         try {
-            response = await accessFetch(base, options.access ? options.access(new URL(base), "manifest") : options, {}, fetch,
+            response = await accessFetch(base, options.access ? await options.access(new URL(base), "manifest") : options, {}, fetch,
                 {onRequest: options.onRequest, kind: "manifest"});
         } catch (e) {
             // No answer at all (the network, CORS, a refused redirect): the same code, without a status.

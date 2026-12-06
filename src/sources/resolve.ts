@@ -152,8 +152,16 @@ export async function resolveSpec(spec: GeoTiffSpec, runtime: GeoTiffRuntime = {
         if (fromManifest) {
             const written = String(input.url);
             const target = runtime.resolve ? await runtime.resolve(written) : resolveUrl(written, base);
-            if (typeof target === "string" || target instanceof URL) input.url = String(target);
-            else input.file = target;
+            if (typeof target === "string" || target instanceof URL) {
+                input.url = String(target);
+                // A manifest may come from anywhere: the files it lists are read over http or https, and nothing else
+                // (no javascript:, data: or file: URL is opened because a document said so). What the application's
+                // own resolve returns is the application's.
+                const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(input.url)?.[1]?.toLowerCase();
+                if (!runtime.resolve && scheme !== "http" && scheme !== "https") {
+                    throw new RangeError(`sources[${i}] of the manifest has a ${scheme ?? "relative"} URL: a manifest lists files by http or https URLs`);
+                }
+            } else input.file = target;
             if (!runtime.resolve) discoveredInputs.set(input, {kind: "file", origin});
         }
         sources.push(input);

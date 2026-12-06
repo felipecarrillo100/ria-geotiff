@@ -305,7 +305,7 @@ export function urlReader(url: string, options: ProbeCogOptions): { reader: Read
     let failure: CogProbe | undefined;
     const reader: Reader = async (offset, length) => {
         // Asked per request, as for every input: the hook can renew a token.
-        const access: HttpAccessOptions | null = options.access ? options.access(new URL(url), "source") : options;
+        const access: HttpAccessOptions | null = options.access ? await options.access(new URL(url), "source") : options;
         if (target === undefined) {
             const signed = signer ? await signer.sign(url) : url;
             target = options.rewriteUrl ? options.rewriteUrl(signed) : signed;

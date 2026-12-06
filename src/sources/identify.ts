@@ -193,7 +193,7 @@ export async function identifySource(source: string | URL | Blob, options: Ident
         throw new RangeError(`Not a URL: ${String(source)}`);
     }
     const signal = options.signal;
-    const access: HttpAccessOptions | null = options.access ? options.access(new URL(url), "source") : options;
+    const access: HttpAccessOptions | null = options.access ? await options.access(new URL(url), "source") : options;
     const signer = (options.signers ?? []).find((s) => s.matches(url));
     const target = async () => {
         const signed = signer ? await signer.sign(url) : url;

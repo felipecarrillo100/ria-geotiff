@@ -1,9 +1,8 @@
 import type {CoordinateReference} from "@luciad/ria/reference/CoordinateReference.js";
 import {getReference} from "@luciad/ria/reference/ReferenceProvider.js";
-import type {HttpAccessOptions} from "./fileutils.js";
 import {fromCustomClient, Pool, type GeoTIFF, type GeoTIFFImage} from "geotiff";
 import {GeoTiffModelError} from "./errors.js";
-import {AccessClient, RedirectWithheldError, type Observe} from "./http.js";
+import {AccessClient, RedirectWithheldError, type AccessResult, type Observe} from "./http.js";
 
 /** Helpers shared by the models: opening files, the decoder pool, references. */
 
@@ -22,7 +21,7 @@ export function defaultPool(): Pool | null {
  * every request, so renewed tokens apply at once). `cacheSize` is the number of 64 KiB blocks of fetched bytes
  * geotiff.js keeps per file (its default is 100). `displayUrl` is the URL shown in errors (without tokens).
  */
-export async function openURL(url: string, access: () => HttpAccessOptions | null, cacheSize?: number, displayUrl = url,
+export async function openURL(url: string, access: () => AccessResult, cacheSize?: number, displayUrl = url,
     observe?: Observe): Promise<GeoTIFF> {
     const client = new AccessClient(url, access, observe && {...observe, url: displayUrl});
     try {

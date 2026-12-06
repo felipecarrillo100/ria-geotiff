@@ -18,7 +18,7 @@ import {
 } from "./elevation.js";
 import {GeoTiffModelError, GeoTiffReadError, type GeoTiffReadErrorListener, type GeoTiffReadRecovery} from "./errors.js";
 import {getReferenceFromPrjFile, type HttpAccessOptions} from "./fileutils.js";
-import {discoveredInputs, hostOf, originOf, withoutQuery, type AccessHook, type Observe, type RiaGeoTiffRequestListener} from "./http.js";
+import {discoveredInputs, hostOf, originOf, withoutQuery, type AccessHook, type AccessResult, type Observe, type RiaGeoTiffRequestListener} from "./http.js";
 import type {HttpRequestHeaders, HttpRequestParameters} from "@luciad/ria/util/HttpRequestOptions.js";
 import {areaExtent, columnOf, gridOfMainImage, gridOfOverview, rowOf, type RasterGrid} from "./geometry.js";
 import {PixelMeaningEnum} from "./interfaces.js";
@@ -280,7 +280,7 @@ interface HttpState { credentials?: boolean | RequestCredentials; requestHeaders
 interface OpenFile {
     index: number;
     /** The options of the next request to this file. */
-    access: () => HttpAccessOptions | null;
+    access: () => AccessResult;
     blocks: DecodedBlockCache;
     input: EngineSource;
     url?: string;
@@ -2327,7 +2327,7 @@ async function referencesOf(files: OpenFile[], options: EngineOptions): Promise<
         const file = files[i];
         // The .prj file goes through the pipeline of its GeoTIFF: signer, rewriteUrl, HTTP options.
         if (!references[i] && file.url) {
-            references[i] = await getReferenceFromPrjFile(file.url, file.access(), (prj) => signedUrl(prj, file.sign, options.rewriteUrl), options.onRequest);
+            references[i] = await getReferenceFromPrjFile(file.url, await file.access(), (prj) => signedUrl(prj, file.sign, options.rewriteUrl), options.onRequest);
         }
     }
     return references;
@@ -2548,7 +2548,7 @@ function byteCacheBlocks(options: EngineOptions): number {
  * The options of each request to an input: the input's own over the model's live ones, sent to a URL the
  * application gave; for discovered sources only on their allowed origin or through their hook; or the `access` hook.
  */
-function accessOf(input: EngineSource, url: string | undefined, options: EngineOptions, http: HttpState): () => HttpAccessOptions | null {
+function accessOf(input: EngineSource, url: string | undefined, options: EngineOptions, http: HttpState): () => AccessResult {
     const rule = discoveredInputs.get(input);
     const own = (): HttpAccessOptions => ({
         credentials: input.credentials ?? http.credentials,

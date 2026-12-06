@@ -999,8 +999,9 @@ model.requestHeaders = {Authorization: `Bearer ${renewed}`};   // the next reque
 A catalog's token is not its storage's. Sources that came from a catalog should say `access: "none"` (once, in
 `defaults`), so that the runtime's `requestHeaders` never go to them. To give the storage its own token, give the
 runtime an `access` function: it decides for every request of the model what is sent, replacing the default rule,
-and returns `null` for none. It runs before every request, so it can return a renewed token. A list of sources
-stays plain JSON: the function is in the runtime, not on a source.
+and returns `null` for none. It runs before every request, so it can return a renewed token; it may also return
+a promise, for a token that has to be fetched first. A list of sources stays plain JSON: the function is in the
+runtime, not on a source. A source's `nodata` may be `"nan"` for the same reason: JSON has no NaN.
 
 ```ts
 const storageHost = ...;                             // host name of the storage that holds the COGs

@@ -72,6 +72,18 @@ The API is frozen from 1.0.0: no breaking change before 2.0.0. Every old name an
 - **Documents.** The README, the developer guide (with "Choose your recipe" and "Coming from
   `WMTSTileSetModel`") and the manifest specification describe the new API; `docs/migration-0.x.md` is new.
 
+Added before publication, from the review of stac-finder (the contract between the two libraries):
+
+- **`nodata: "nan"`** on a source and in `defaults`: NaN as JSON can hold it. `model.spec` and manifests write
+  it, so a saved spec keeps a no-data value of NaN (as JSON it used to become `null`, which means "no no-data
+  value").
+- **An `access` hook may return a promise**: a token that has to be renewed is awaited before the request.
+- **A manifest lists files by http or https URLs**: a source URL of another scheme (`javascript:`, `data:`,
+  `file:`) written in a manifest is refused before any request. URLs given in code, and what the runtime's
+  `resolve` returns, are not restricted.
+- Not changed: a source without `access: "none"` still receives the runtime's credentials on its own origin.
+  A list of discovered URLs says `defaults: {access: "none"}`, as stac-finder's `cogSources` does.
+
 ### After the API review: what comes from outside is not trusted (2026-12-06)
 
 From the external review of the library (`docs/api-review.md`). No name, option or manifest field changes.
