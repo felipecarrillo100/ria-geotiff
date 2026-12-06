@@ -1,6 +1,15 @@
 # Changelog
 
-## 1.1.0 (unreleased)
+## 1.1.1 (unreleased)
+
+- **Overviews the COG probe did not reach are no longer reported as missing.** When a file's directories are spread
+  through it (each after its image data), `probeCog` and `identifySource` stop after their second read; they
+  reported "no overviews" even when the file had them further on. The reason now says "overviews not found in the
+  first N KiB read". The info (`infoFromURL`, `infoFromFile`, `getModelInfo`) and `BandLocation.isCog`, which read
+  every directory, report the overviews the file has (`cog.checks.overviews`, `cog.overviewCount`), in agreement
+  with `tileMatrix`. `isCog` stays false for such a file (its header is not first). Found by MapEvolution.
+
+## 1.1.0 (2026-12-06)
 
 Additions only: code written for 1.0 works unchanged. COGs are read as before.
 

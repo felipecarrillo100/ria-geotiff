@@ -1649,10 +1649,11 @@ check, for display. `infoFromURL(...).isCog` and `getModelInfo().isCog` use the 
 
 The probe reads the header only, and not all of it when the directories are spread through the file (each one
 after its image data, as some writers place them): it then stops after its second read. `headerFirst` is false
-(right: such a file needs several reads to open), and `overviews` is false with the reason "no overviews", **even
-when the file has overviews further on**: the probe did not reach them. `tileMatrix` of `infoFromURL` /
-`infoFromFile` lists every image the file has, overviews included, and `view` is judged from them: rely on those
-for whether a file can be shown. To convert a file:
+(right: such a file needs several reads to open). If no overview was among the directories it reached,
+`overviews` is false and the reason says "overviews not found in the first N KiB read" (before 1.1.1: "no
+overviews", even when the file had them further on). `infoFromURL`, `infoFromFile` and `getModelInfo` read every
+directory: their `cog` reports the overviews the file has, as their `tileMatrix` lists them, and `view` is judged
+from them. To convert a file:
 
 ```bash
 gdal_translate -of COG in.tif out.tif

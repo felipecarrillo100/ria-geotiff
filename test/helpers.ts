@@ -108,6 +108,8 @@ export interface RecordedRequest {
 export interface ServedDocument {
     status?: number;
     body?: string;
+    /** Binary content, instead of `body`. */
+    bytes?: Uint8Array;
     contentType?: string;
 }
 
@@ -138,7 +140,7 @@ export async function startRangeServer(files: Record<string, string | ((origin: 
                     return;
                 }
                 contentType = doc.contentType;
-                body = Buffer.from(doc.body ?? "");
+                body = doc.bytes ? Buffer.from(doc.bytes) : Buffer.from(doc.body ?? "");
             } else {
                 body = doc !== undefined ? Buffer.from(typeof doc === "function" ? doc(origin) : doc)
                     : readFileSync(join(FIXTURES, decodeURIComponent(path)));
@@ -173,4 +175,44 @@ export async function startRangeServer(files: Record<string, string | ((origin: 
         requests,
         close: () => new Promise((resolve) => server.close(() => resolve())),
     };
+}
+
+/**
+ * A tiled, uncompressed TIFF whose directories are spread through the file, as some writers place them (each after
+ * its image data): a 512 x 512 image in four 256 x 256 tiles, its directory past the first 64 KiB, and a 256 x 256
+ * overview whose directory lies more than 4 MiB further. The tiles hold zeros. Not georeferenced.
+ */
+export function spreadDirectoriesTiff(): Uint8Array {
+    const TILE = 256 * 256, GAP = 5 * 1024 * 1024;
+    const entries = (width: number, offsets: number[], overview: boolean, arrays: number): [number, number, number, number][] => [
+        ...(overview ? [[254, 4, 1, 1] as [number, number, number, number]] : []),
+        [256, 4, 1, width], [257, 4, 1, width], [258, 3, 1, 8], [259, 3, 1, 1], [262, 3, 1, 1], [277, 3, 1, 1],
+        [322, 3, 1, 256], [323, 3, 1, 256],
+        [324, 4, offsets.length, offsets.length === 1 ? offsets[0] : arrays],
+        [325, 4, offsets.length, offsets.length === 1 ? TILE : arrays + 4 * offsets.length], [339, 3, 1, 1],
+    ];
+    const ifdSize = (n: number) => 2 + 12 * n + 4;
+    const mainTiles = [8, 8 + TILE, 8 + 2 * TILE, 8 + 3 * TILE];
+    const ifd0 = 8 + 4 * TILE;
+    const main = entries(512, mainTiles, false, 0);
+    const arrays0 = ifd0 + ifdSize(main.length);
+    const overviewTile = arrays0 + 32 + GAP;
+    const ifd1 = overviewTile + TILE;
+    const overview = entries(256, [overviewTile], true, 0);
+    const bytes = new Uint8Array(ifd1 + ifdSize(overview.length));
+    const view = new DataView(bytes.buffer);
+    view.setUint8(0, 0x49); view.setUint8(1, 0x49); view.setUint16(2, 42, true); view.setUint32(4, ifd0, true);
+    const write = (at: number, list: [number, number, number, number][], next: number) => {
+        view.setUint16(at, list.length, true);
+        list.forEach(([tag, type, count, value], i) => {
+            const e = at + 2 + 12 * i;
+            view.setUint16(e, tag, true); view.setUint16(e + 2, type, true); view.setUint32(e + 4, count, true);
+            if (type === 3 && count === 1) view.setUint16(e + 8, value, true); else view.setUint32(e + 8, value, true);
+        });
+        view.setUint32(at + 2 + 12 * list.length, next, true);
+    };
+    write(ifd0, entries(512, mainTiles, false, arrays0), ifd1);
+    mainTiles.forEach((o, i) => { view.setUint32(arrays0 + 4 * i, o, true); view.setUint32(arrays0 + 16 + 4 * i, TILE, true); });
+    write(ifd1, overview, 0);
+    return bytes;
 }

@@ -40,7 +40,7 @@ import {compileStyle, legendOf, type CompiledStyle, type Legend} from "./rs/rend
 import {computeStatistics, statisticsFromSummary, type BandStatistics, type ResolvedStretch} from "./rs/stats.js";
 import {StyleError, type BandStyle} from "./rs/style.js";
 import {autoStyle} from "./sources/autoStyle.js";
-import {analyzeCog, type CogProbe} from "./sources/cog.js";
+import {analyzeCog, NO_OVERVIEWS, type CogProbe} from "./sources/cog.js";
 import {specOfModel, type StackManifest} from "./sources/manifest.js";
 import {presetStyle} from "./rs/presets.js";
 import type {UrlSigner} from "./signers.js";
@@ -2617,14 +2617,27 @@ function paletteTable(image: GeoTIFFImage) {
 /** The COG analysis of each opened file (see probeCog), read from the bytes geotiff.js already fetched. */
 const cogOfTiff = new WeakMap<GeoTIFF, CogProbe>();
 
-/** Runs the COG analysis on an opened GeoTIFF through its own source (cached header blocks: usually no request). */
+/**
+ * Runs the COG analysis on an opened GeoTIFF through its own source (cached header blocks: usually no request).
+ * geotiff.js has read every directory by then: overviews the analysis did not reach (directories spread through
+ * the file) are counted from them, so that `cog`, `isCog` and `tileMatrix` agree.
+ */
 async function probeOpened(tiff: GeoTIFF): Promise<CogProbe | undefined> {
     if (cogOfTiff.has(tiff)) return cogOfTiff.get(tiff);
     try {
-        const probe = await analyzeCog(async (offset, length) => {
+        let probe = await analyzeCog(async (offset, length) => {
             const [buffer] = await tiff.source.fetch([{offset, length}]);
             return new Uint8Array(buffer as ArrayBuffer);
         });
+        if (!probe.checks.overviews && probe.checks.tiff) {
+            const images = (await readImages(tiff)).filter((image) => !isMaskImage(image));
+            if (images.length > 1) {
+                const checks = {...probe.checks, overviews: true};
+                const reasons = probe.reasons.filter((r) => r !== NO_OVERVIEWS && !r.startsWith("overviews not found"));
+                probe = {...probe, checks, reasons, overviewCount: images.length - 1,
+                    isCog: checks.tiff && checks.tiled && checks.headerFirst && checks.overviews};
+            }
+        }
         cogOfTiff.set(tiff, probe);
         return probe;
     } catch {

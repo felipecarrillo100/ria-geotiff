@@ -2,7 +2,7 @@ import {readFileSync} from "node:fs";
 import {join} from "node:path";
 import {afterEach, describe, expect, it} from "vitest";
 import {GeoTiffTileSetModel, probeCog} from "../src/index.js";
-import {FIXTURES, startRangeServer} from "./helpers.js";
+import {FIXTURES, spreadDirectoriesTiff, startRangeServer} from "./helpers.js";
 
 type Server = Awaited<ReturnType<typeof startRangeServer>>;
 let server: Server | null = null;
@@ -65,5 +65,29 @@ describe("probeCog", () => {
         expect((await GeoTiffTileSetModel.infoFromURL(`${server.url}/not-cog-no-overviews.tif`)).isCog).toBe(false);
         const model = await GeoTiffTileSetModel.create({url: `${server.url}/not-cog-strips.tif`}, {pool: null});
         expect(model.getModelInfo().isCog).toBe(false);
+    });
+});
+
+describe("directories spread through the file (1.1.1)", () => {
+    it("probeCog says it did not reach the overviews, rather than that there are none", async () => {
+        const probe = await probeCog(new Blob([spreadDirectoriesTiff()]));
+        expect(probe.isCog).toBe(false);
+        expect(probe.checks).toMatchObject({tiff: true, tiled: true, headerFirst: false, overviews: false});
+        expect(probe.reasons.some((r) => /^overviews not found in the first \d+ KiB read/.test(r))).toBe(true);
+        expect(probe.reasons.some((r) => r.startsWith("no overviews"))).toBe(false);
+    });
+
+    it("the info, which read every directory, reports the overviews the file has", async () => {
+        const fromFile = await GeoTiffTileSetModel.infoFromFile(new Blob([spreadDirectoriesTiff()]));
+        server = await startRangeServer({"/spread.tif": {bytes: spreadDirectoriesTiff()}});
+        const fromUrl = await GeoTiffTileSetModel.infoFromURL(`${server.url}/spread.tif`);
+        for (const info of [fromFile, fromUrl]) {
+            expect(info.tileMatrix).toHaveLength(2);
+            expect(info.cog?.checks).toMatchObject({overviews: true, headerFirst: false});
+            expect(info.cog?.overviewCount).toBe(1);
+            expect(info.cog?.reasons.some((r) => /overviews/.test(r) && !/directories/.test(r))).toBe(false);
+            expect(info.isCog).toBe(false);
+            expect(info.view.status).toBe("ok");
+        }
     });
 });

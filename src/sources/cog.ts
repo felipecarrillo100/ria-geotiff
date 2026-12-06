@@ -33,7 +33,12 @@ export interface CogProbe {
          * one go from the start of the file (required).
          */
         headerFirst: boolean;
-        /** Overviews are present, or not needed: the image fits in one tile (required). */
+        /**
+         * Overviews are present, or not needed: the image fits in one tile (required). False also when the
+         * directories continue beyond the bytes the probe reads and no overview was among those it reached (the
+         * reason then says so). {@link GeoTiffTileSetModel.infoFromURL}, `infoFromFile` and `getModelInfo` read every
+         * directory, and report the overviews the file has.
+         */
         overviews: boolean;
         /**
          * GDAL's structural metadata (the "ghost area" after the TIFF header) declares the COG layout: `LAYOUT=COG`, or
@@ -64,6 +69,9 @@ export type Reader = (offset: number, length: number) => Promise<Uint8Array>;
 
 /** Largest second read, in bytes: directories spread beyond this are reported, not read. */
 const MAX_SECOND_READ = 4 * 1024 * 1024;
+
+/** The reason of a file without overviews. @internal */
+export const NO_OVERVIEWS = "no overviews: zoomed-out views read the full resolution";
 
 interface Directory {
     offset: number;
@@ -226,7 +234,12 @@ export async function analyzeCog(read: Reader): Promise<CogProbe> {
                 ? `the directories are spread through the file (beyond the first ${Math.round(bytesRead / 1024)} KiB read): opening it needs several reads`
                 : "directories (overviews or masks) come after image data: opening it needs several reads");
     }
-    if (!overviews) reasons.push("no overviews: zoomed-out views read the full resolution");
+    if (!overviews) {
+        // Directories not reached are not directories missing: say which it is.
+        reasons.push(incomplete
+            ? `overviews not found in the first ${Math.round(bytesRead / 1024)} KiB read: the directories continue further in the file`
+            : NO_OVERVIEWS);
+    }
     return {
         isCog: reasons.length === 0, checks: {tiff: true, tiled, headerFirst, overviews, gdalLayout}, reasons, bytesRead,
         width: main.width, height: main.height, ...(main.tileWidth !== undefined ? {tileWidth: main.tileWidth, tileHeight: main.tileHeight} : {}),
