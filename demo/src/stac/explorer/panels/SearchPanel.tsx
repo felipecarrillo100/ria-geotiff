@@ -9,6 +9,7 @@ import {domainOf, fromValue, toValue, usePeriodMode} from "../components/periodV
 import {FormatPicker} from "./FormatPicker.js";
 import {groupFormats} from "../formats.js";
 import {PickOutcomeNote} from "./PickOutcomeNote.js";
+import {describePlan} from "stac-finder";
 
 /** Queryables shown as chips before "Show all". */
 const QUERYABLES_SHOWN = 40;
@@ -40,10 +41,10 @@ function Plan() {
     return (
         <Box sx={{border: 1, borderColor: "divider", borderRadius: 1, p: 1.25, bgcolor: "rgba(148,163,184,0.05)"}}>
             <Typography variant="caption" color="text.secondary" component="div">
-                <strong>Sent to the server:</strong> {p.serverApplies.length ? p.serverApplies.join(", ") : "nothing beyond the collection"}
+                <strong>Sent to the server:</strong> {p.serverApplies.length ? describePlan(p).server.join(", ") : "nothing beyond the collection"}
             </Typography>
             {!!p.clientApplies.length && <Typography variant="caption" color="text.secondary" component="div">
-                <strong>Tested here:</strong> {p.clientApplies.map((c) => (c === "exceptDatetime" ? "excluded periods (exactly, for items that cover a span)" : c)).join(", ")}{p.clientFilter ? ` (${cql2Text(p.clientFilter)})` : ""}</Typography>}
+                <strong>Tested here:</strong> {describePlan(p).client.map((c) => (c === "excluded periods" ? "excluded periods (exactly, for items that cover a span)" : c)).join(", ")}{p.clientFilter ? ` (${cql2Text(p.clientFilter)})` : ""}</Typography>}
             {p.serverFilter && <Typography variant="caption" component="div" sx={{fontFamily: "JetBrains Mono, monospace", color: "primary.light", wordBreak: "break-word"}}>
                 {cql2Text(p.serverFilter)}</Typography>}
             {!!p.degradations.length && <Box sx={{display: "flex", gap: 0.5, flexWrap: "wrap", mt: 0.75}}>

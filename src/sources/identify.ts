@@ -29,7 +29,7 @@ export interface IdentifySourceOptions extends HttpAccessOptions {
     /** Rewrites the URL before it is requested (a CORS proxy), as for GeoTIFF sources. The result shows the URL as given. */
     rewriteUrl?: (url: string) => string;
     /** Signers tried on the URL, as for GeoTIFF sources (see {@link UrlSigner}). Default: none. */
-    signers?: UrlSigner[];
+    signers?: readonly UrlSigner[];
     /** Aborts the requests: the promise then rejects with the signal's reason. */
     signal?: AbortSignal;
     /** Called after every request (kind `"source"`), for logs and request counters; see {@link RiaGeoTiffRequest}. */

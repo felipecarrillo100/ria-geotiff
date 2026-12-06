@@ -1,0 +1,799 @@
+{
+  "about": "Specs written by cogSources of stac-finder/cog, read by the tests of ria-geotiff. Written by stac-finder's test/cog.test.ts (UPDATE_FIXTURES=1).",
+  "specs": [
+    {
+      "name": "one item, opened over the reader's test files",
+      "opens": true,
+      "spec": {
+        "sources": [
+          {
+            "url": "https://fixtures.test/s2-red-10m.tif",
+            "bands": [
+              {
+                "name": "red",
+                "band": 1
+              }
+            ],
+            "nodata": 0
+          },
+          {
+            "url": "https://fixtures.test/s2-nir-10m.tif",
+            "bands": [
+              {
+                "name": "nir",
+                "band": 1
+              }
+            ],
+            "nodata": 0
+          },
+          {
+            "url": "https://fixtures.test/s2-scl-20m.tif",
+            "bands": [
+              {
+                "name": "scl",
+                "band": 1
+              }
+            ],
+            "resampling": "nearest",
+            "lazy": true
+          }
+        ],
+        "defaults": {
+          "access": "none",
+          "crsName": "EPSG:32633"
+        },
+        "bandDescriptions": {
+          "red": {
+            "role": "red",
+            "aliases": [
+              "B04"
+            ],
+            "title": "Red",
+            "dataType": "uint16",
+            "scale": 0.0001,
+            "offset": -0.1
+          },
+          "nir": {
+            "role": "nir",
+            "aliases": [
+              "B08"
+            ],
+            "title": "Near infrared",
+            "dataType": "uint16",
+            "scale": 0.0001,
+            "offset": -0.1
+          }
+        },
+        "combine": "bands"
+      }
+    },
+    {
+      "name": "one item, true colour",
+      "spec": {
+        "sources": [
+          {
+            "url": "https://e84.test/a/B04.tif",
+            "bands": [
+              {
+                "name": "red",
+                "band": 1
+              }
+            ],
+            "nodata": 0
+          },
+          {
+            "url": "https://e84.test/a/B03.tif",
+            "bands": [
+              {
+                "name": "green",
+                "band": 1
+              }
+            ]
+          },
+          {
+            "url": "https://e84.test/a/B02.tif",
+            "bands": [
+              {
+                "name": "blue",
+                "band": 1
+              }
+            ]
+          },
+          {
+            "url": "https://e84.test/a/B08.tif",
+            "bands": [
+              {
+                "name": "nir",
+                "band": 1
+              }
+            ],
+            "lazy": true
+          },
+          {
+            "url": "https://e84.test/a/SCL.tif",
+            "bands": [
+              {
+                "name": "scl",
+                "band": 1
+              }
+            ],
+            "resampling": "nearest",
+            "lazy": true
+          }
+        ],
+        "defaults": {
+          "access": "none"
+        },
+        "bandDescriptions": {
+          "red": {
+            "role": "red",
+            "aliases": [
+              "B04"
+            ],
+            "title": "Red",
+            "wavelength": 0.665,
+            "dataType": "uint16",
+            "scale": 0.0001,
+            "offset": -0.1
+          },
+          "green": {
+            "role": "green",
+            "aliases": [
+              "B03"
+            ]
+          },
+          "blue": {
+            "role": "blue",
+            "aliases": [
+              "B02"
+            ]
+          },
+          "nir": {
+            "role": "nir",
+            "aliases": [
+              "B08"
+            ]
+          }
+        },
+        "combine": "bands"
+      }
+    },
+    {
+      "name": "a mosaic of two items of one date",
+      "spec": {
+        "sources": [
+          {
+            "url": "https://e84.test/a/B04.tif",
+            "bands": [
+              {
+                "name": "red",
+                "band": 1
+              }
+            ],
+            "nodata": 0
+          },
+          {
+            "url": "https://e84.test/a/B03.tif",
+            "bands": [
+              {
+                "name": "green",
+                "band": 1
+              }
+            ]
+          },
+          {
+            "url": "https://e84.test/a/B02.tif",
+            "bands": [
+              {
+                "name": "blue",
+                "band": 1
+              }
+            ]
+          },
+          {
+            "url": "https://e84.test/a/B08.tif",
+            "bands": [
+              {
+                "name": "nir",
+                "band": 1
+              }
+            ],
+            "lazy": true
+          },
+          {
+            "url": "https://e84.test/a/SCL.tif",
+            "bands": [
+              {
+                "name": "scl",
+                "band": 1
+              }
+            ],
+            "resampling": "nearest",
+            "lazy": true
+          },
+          {
+            "url": "https://e84.test/b/B04.tif",
+            "bands": [
+              {
+                "name": "red",
+                "band": 1
+              }
+            ],
+            "nodata": 0
+          },
+          {
+            "url": "https://e84.test/b/B03.tif",
+            "bands": [
+              {
+                "name": "green",
+                "band": 1
+              }
+            ]
+          },
+          {
+            "url": "https://e84.test/b/B02.tif",
+            "bands": [
+              {
+                "name": "lue",
+                "band": 1
+              }
+            ]
+          },
+          {
+            "url": "https://e84.test/b/B08.tif",
+            "bands": [
+              {
+                "name": "nir",
+                "band": 1
+              }
+            ],
+            "lazy": true
+          },
+          {
+            "url": "https://e84.test/b/SCL.tif",
+            "bands": [
+              {
+                "name": "scl",
+                "band": 1
+              }
+            ],
+            "resampling": "nearest",
+            "lazy": true
+          }
+        ],
+        "defaults": {
+          "access": "none"
+        },
+        "bandDescriptions": {
+          "red": {
+            "role": "red",
+            "aliases": [
+              "B04"
+            ],
+            "title": "Red",
+            "wavelength": 0.665,
+            "dataType": "uint16",
+            "scale": 0.0001,
+            "offset": -0.1
+          },
+          "green": {
+            "role": "green",
+            "aliases": [
+              "B03"
+            ]
+          },
+          "blue": {
+            "role": "blue",
+            "aliases": [
+              "B02"
+            ]
+          },
+          "nir": {
+            "role": "nir",
+            "aliases": [
+              "B08"
+            ]
+          },
+          "lue": {
+            "role": "blue",
+            "aliases": [
+              "B02"
+            ]
+          }
+        },
+        "combine": "mosaic"
+      }
+    },
+    {
+      "name": "a time series of two dates",
+      "spec": {
+        "sources": [
+          {
+            "url": "https://e84.test/a/B04.tif",
+            "bands": [
+              {
+                "name": "red",
+                "band": 1
+              }
+            ],
+            "period": "2023",
+            "nodata": 0,
+            "lazy": true
+          },
+          {
+            "url": "https://e84.test/a/B03.tif",
+            "bands": [
+              {
+                "name": "green",
+                "band": 1
+              }
+            ],
+            "period": "2023",
+            "lazy": true
+          },
+          {
+            "url": "https://e84.test/a/B02.tif",
+            "bands": [
+              {
+                "name": "blue",
+                "band": 1
+              }
+            ],
+            "period": "2023",
+            "lazy": true
+          },
+          {
+            "url": "https://e84.test/a/B08.tif",
+            "bands": [
+              {
+                "name": "nir",
+                "band": 1
+              }
+            ],
+            "period": "2023",
+            "lazy": true
+          },
+          {
+            "url": "https://e84.test/a/SCL.tif",
+            "bands": [
+              {
+                "name": "scl",
+                "band": 1
+              }
+            ],
+            "period": "2023",
+            "resampling": "nearest",
+            "lazy": true
+          },
+          {
+            "url": "https://e84.test/b/B04.tif",
+            "bands": [
+              {
+                "name": "red",
+                "band": 1
+              }
+            ],
+            "period": "2024",
+            "nodata": 0
+          },
+          {
+            "url": "https://e84.test/b/B03.tif",
+            "bands": [
+              {
+                "name": "green",
+                "band": 1
+              }
+            ],
+            "period": "2024"
+          },
+          {
+            "url": "https://e84.test/b/B02.tif",
+            "bands": [
+              {
+                "name": "lue",
+                "band": 1
+              }
+            ],
+            "period": "2024"
+          },
+          {
+            "url": "https://e84.test/b/B08.tif",
+            "bands": [
+              {
+                "name": "nir",
+                "band": 1
+              }
+            ],
+            "period": "2024",
+            "lazy": true
+          },
+          {
+            "url": "https://e84.test/b/SCL.tif",
+            "bands": [
+              {
+                "name": "scl",
+                "band": 1
+              }
+            ],
+            "period": "2024",
+            "resampling": "nearest",
+            "lazy": true
+          }
+        ],
+        "defaults": {
+          "access": "none"
+        },
+        "bandDescriptions": {
+          "red": {
+            "role": "red",
+            "aliases": [
+              "B04"
+            ],
+            "title": "Red",
+            "wavelength": 0.665,
+            "dataType": "uint16",
+            "scale": 0.0001,
+            "offset": -0.1
+          },
+          "green": {
+            "role": "green",
+            "aliases": [
+              "B03"
+            ]
+          },
+          "blue": {
+            "role": "blue",
+            "aliases": [
+              "B02"
+            ]
+          },
+          "nir": {
+            "role": "nir",
+            "aliases": [
+              "B08"
+            ]
+          },
+          "lue": {
+            "role": "blue",
+            "aliases": [
+              "B02"
+            ]
+          }
+        },
+        "combine": "time"
+      }
+    },
+    {
+      "name": "files that need signing",
+      "spec": {
+        "sources": [
+          {
+            "url": "https://sentinel2l2a01.blob.core.windows.net/sentinel2-l2/23/K/PU/2024/09/29/S2A_MSIL2A_20240929T130251_N0511_R095_T23KPU_20240929T174048.SAFE/GRANULE/L2A_T23KPU_A048426_20240929T130439/IMG_DATA/R10m/T23KPU_20240929T130251_AOT_10m.tif",
+            "bands": [
+              {
+                "name": "AOT",
+                "band": 1
+              }
+            ],
+            "lazy": true
+          },
+          {
+            "url": "https://sentinel2l2a01.blob.core.windows.net/sentinel2-l2/23/K/PU/2024/09/29/S2A_MSIL2A_20240929T130251_N0511_R095_T23KPU_20240929T174048.SAFE/GRANULE/L2A_T23KPU_A048426_20240929T130439/IMG_DATA/R60m/T23KPU_20240929T130251_B01_60m.tif",
+            "bands": [
+              {
+                "name": "B01",
+                "band": 1
+              }
+            ],
+            "lazy": true
+          },
+          {
+            "url": "https://sentinel2l2a01.blob.core.windows.net/sentinel2-l2/23/K/PU/2024/09/29/S2A_MSIL2A_20240929T130251_N0511_R095_T23KPU_20240929T174048.SAFE/GRANULE/L2A_T23KPU_A048426_20240929T130439/IMG_DATA/R10m/T23KPU_20240929T130251_B02_10m.tif",
+            "bands": [
+              {
+                "name": "B02",
+                "band": 1
+              }
+            ]
+          },
+          {
+            "url": "https://sentinel2l2a01.blob.core.windows.net/sentinel2-l2/23/K/PU/2024/09/29/S2A_MSIL2A_20240929T130251_N0511_R095_T23KPU_20240929T174048.SAFE/GRANULE/L2A_T23KPU_A048426_20240929T130439/IMG_DATA/R10m/T23KPU_20240929T130251_B03_10m.tif",
+            "bands": [
+              {
+                "name": "B03",
+                "band": 1
+              }
+            ]
+          },
+          {
+            "url": "https://sentinel2l2a01.blob.core.windows.net/sentinel2-l2/23/K/PU/2024/09/29/S2A_MSIL2A_20240929T130251_N0511_R095_T23KPU_20240929T174048.SAFE/GRANULE/L2A_T23KPU_A048426_20240929T130439/IMG_DATA/R10m/T23KPU_20240929T130251_B04_10m.tif",
+            "bands": [
+              {
+                "name": "B04",
+                "band": 1
+              }
+            ]
+          },
+          {
+            "url": "https://sentinel2l2a01.blob.core.windows.net/sentinel2-l2/23/K/PU/2024/09/29/S2A_MSIL2A_20240929T130251_N0511_R095_T23KPU_20240929T174048.SAFE/GRANULE/L2A_T23KPU_A048426_20240929T130439/IMG_DATA/R20m/T23KPU_20240929T130251_B05_20m.tif",
+            "bands": [
+              {
+                "name": "B05",
+                "band": 1
+              }
+            ],
+            "lazy": true
+          },
+          {
+            "url": "https://sentinel2l2a01.blob.core.windows.net/sentinel2-l2/23/K/PU/2024/09/29/S2A_MSIL2A_20240929T130251_N0511_R095_T23KPU_20240929T174048.SAFE/GRANULE/L2A_T23KPU_A048426_20240929T130439/IMG_DATA/R20m/T23KPU_20240929T130251_B06_20m.tif",
+            "bands": [
+              {
+                "name": "B06",
+                "band": 1
+              }
+            ],
+            "lazy": true
+          },
+          {
+            "url": "https://sentinel2l2a01.blob.core.windows.net/sentinel2-l2/23/K/PU/2024/09/29/S2A_MSIL2A_20240929T130251_N0511_R095_T23KPU_20240929T174048.SAFE/GRANULE/L2A_T23KPU_A048426_20240929T130439/IMG_DATA/R20m/T23KPU_20240929T130251_B07_20m.tif",
+            "bands": [
+              {
+                "name": "B07",
+                "band": 1
+              }
+            ],
+            "lazy": true
+          },
+          {
+            "url": "https://sentinel2l2a01.blob.core.windows.net/sentinel2-l2/23/K/PU/2024/09/29/S2A_MSIL2A_20240929T130251_N0511_R095_T23KPU_20240929T174048.SAFE/GRANULE/L2A_T23KPU_A048426_20240929T130439/IMG_DATA/R10m/T23KPU_20240929T130251_B08_10m.tif",
+            "bands": [
+              {
+                "name": "B08",
+                "band": 1
+              }
+            ],
+            "lazy": true
+          },
+          {
+            "url": "https://sentinel2l2a01.blob.core.windows.net/sentinel2-l2/23/K/PU/2024/09/29/S2A_MSIL2A_20240929T130251_N0511_R095_T23KPU_20240929T174048.SAFE/GRANULE/L2A_T23KPU_A048426_20240929T130439/IMG_DATA/R60m/T23KPU_20240929T130251_B09_60m.tif",
+            "bands": [
+              {
+                "name": "B09",
+                "band": 1
+              }
+            ],
+            "lazy": true
+          },
+          {
+            "url": "https://sentinel2l2a01.blob.core.windows.net/sentinel2-l2/23/K/PU/2024/09/29/S2A_MSIL2A_20240929T130251_N0511_R095_T23KPU_20240929T174048.SAFE/GRANULE/L2A_T23KPU_A048426_20240929T130439/IMG_DATA/R20m/T23KPU_20240929T130251_B11_20m.tif",
+            "bands": [
+              {
+                "name": "B11",
+                "band": 1
+              }
+            ],
+            "lazy": true
+          },
+          {
+            "url": "https://sentinel2l2a01.blob.core.windows.net/sentinel2-l2/23/K/PU/2024/09/29/S2A_MSIL2A_20240929T130251_N0511_R095_T23KPU_20240929T174048.SAFE/GRANULE/L2A_T23KPU_A048426_20240929T130439/IMG_DATA/R20m/T23KPU_20240929T130251_B12_20m.tif",
+            "bands": [
+              {
+                "name": "B12",
+                "band": 1
+              }
+            ],
+            "lazy": true
+          },
+          {
+            "url": "https://sentinel2l2a01.blob.core.windows.net/sentinel2-l2/23/K/PU/2024/09/29/S2A_MSIL2A_20240929T130251_N0511_R095_T23KPU_20240929T174048.SAFE/GRANULE/L2A_T23KPU_A048426_20240929T130439/IMG_DATA/R20m/T23KPU_20240929T130251_B8A_20m.tif",
+            "bands": [
+              {
+                "name": "B8A",
+                "band": 1
+              }
+            ],
+            "lazy": true
+          },
+          {
+            "url": "https://sentinel2l2a01.blob.core.windows.net/sentinel2-l2/23/K/PU/2024/09/29/S2A_MSIL2A_20240929T130251_N0511_R095_T23KPU_20240929T174048.SAFE/GRANULE/L2A_T23KPU_A048426_20240929T130439/IMG_DATA/R20m/T23KPU_20240929T130251_SCL_20m.tif",
+            "bands": [
+              {
+                "name": "SCL",
+                "band": 1
+              }
+            ],
+            "resampling": "nearest",
+            "lazy": true
+          },
+          {
+            "url": "https://sentinel2l2a01.blob.core.windows.net/sentinel2-l2/23/K/PU/2024/09/29/S2A_MSIL2A_20240929T130251_N0511_R095_T23KPU_20240929T174048.SAFE/GRANULE/L2A_T23KPU_A048426_20240929T130439/IMG_DATA/R10m/T23KPU_20240929T130251_WVP_10m.tif",
+            "bands": [
+              {
+                "name": "WVP",
+                "band": 1
+              }
+            ],
+            "lazy": true
+          },
+          {
+            "url": "https://sentinel2l2a01.blob.core.windows.net/sentinel2-l2/23/K/PU/2024/09/29/S2A_MSIL2A_20240929T130251_N0511_R095_T23KPU_20240929T174048.SAFE/GRANULE/L2A_T23KPU_A048426_20240929T130439/IMG_DATA/R10m/T23KPU_20240929T130251_TCI_10m.tif",
+            "bands": [
+              {
+                "name": "visual_B04",
+                "band": 1
+              },
+              {
+                "name": "visual_B03",
+                "band": 2
+              },
+              {
+                "name": "visual_B02",
+                "band": 3
+              }
+            ],
+            "lazy": true
+          }
+        ],
+        "defaults": {
+          "access": "none",
+          "sign": "planetary-computer"
+        },
+        "bandDescriptions": {
+          "AOT": {
+            "title": "Aerosol optical thickness (AOT)"
+          },
+          "B01": {
+            "role": "coastal",
+            "title": "Band 1 - Coastal aerosol - 60m",
+            "wavelength": 0.443
+          },
+          "B02": {
+            "role": "blue",
+            "title": "Band 2 - Blue - 10m",
+            "wavelength": 0.49
+          },
+          "B03": {
+            "role": "green",
+            "title": "Band 3 - Green - 10m",
+            "wavelength": 0.56
+          },
+          "B04": {
+            "role": "red",
+            "title": "Band 4 - Red - 10m",
+            "wavelength": 0.665
+          },
+          "B05": {
+            "title": "Band 5 - Vegetation red edge 1 - 20m",
+            "wavelength": 0.704
+          },
+          "B06": {
+            "title": "Band 6 - Vegetation red edge 2 - 20m",
+            "wavelength": 0.74
+          },
+          "B07": {
+            "title": "Band 7 - Vegetation red edge 3 - 20m",
+            "wavelength": 0.783
+          },
+          "B08": {
+            "role": "nir",
+            "title": "Band 8 - NIR - 10m",
+            "wavelength": 0.842
+          },
+          "B09": {
+            "title": "Band 9 - Water vapor - 60m",
+            "wavelength": 0.945
+          },
+          "B11": {
+            "role": "swir16",
+            "title": "Band 11 - SWIR (1.6) - 20m",
+            "wavelength": 1.61
+          },
+          "B12": {
+            "role": "swir22",
+            "title": "Band 12 - SWIR (2.2) - 20m",
+            "wavelength": 2.19
+          },
+          "B8A": {
+            "title": "Band 8A - Vegetation red edge 4 - 20m",
+            "wavelength": 0.865
+          },
+          "SCL": {
+            "title": "Scene classfication map (SCL)"
+          },
+          "WVP": {
+            "title": "Water vapour (WVP)"
+          },
+          "visual_B04": {
+            "title": "True color image (B04)",
+            "wavelength": 0.665
+          },
+          "visual_B03": {
+            "title": "True color image (B03)",
+            "wavelength": 0.56
+          },
+          "visual_B02": {
+            "title": "True color image (B02)",
+            "wavelength": 0.49
+          }
+        },
+        "combine": "bands"
+      }
+    },
+    {
+      "name": "tiles of a terrain model",
+      "spec": {
+        "sources": [
+          {
+            "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2019_2598-1198/swissalti3d_2019_2598-1198_0.5_2056_5728.tif",
+            "bands": [
+              {
+                "name": "_0_5_2056_5728_tif",
+                "band": 1
+              }
+            ]
+          },
+          {
+            "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2019_2598-1198/swissalti3d_2019_2598-1198_2_2056_5728.tif",
+            "bands": [
+              {
+                "name": "_2_2056_5728_tif",
+                "band": 1
+              }
+            ],
+            "lazy": true
+          },
+          {
+            "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2019_2599-1198/swissalti3d_2019_2599-1198_0.5_2056_5728.tif",
+            "bands": [
+              {
+                "name": "_0_5_2056_5728_tif",
+                "band": 1
+              }
+            ]
+          },
+          {
+            "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2019_2599-1198/swissalti3d_2019_2599-1198_2_2056_5728.tif",
+            "bands": [
+              {
+                "name": "_2_2056_5728_tif",
+                "band": 1
+              }
+            ],
+            "lazy": true
+          }
+        ],
+        "defaults": {
+          "access": "none"
+        },
+        "combine": "mosaic"
+      }
+    },
+    {
+      "name": "a no-data value that is not a number",
+      "spec": {
+        "sources": [
+          {
+            "url": "https://x.test/float.tif",
+            "bands": [
+              {
+                "name": "data",
+                "band": 1
+              }
+            ]
+          }
+        ],
+        "defaults": {
+          "access": "none",
+          "nodata": "nan"
+        },
+        "bandDescriptions": {
+          "data": {
+            "unit": "m",
+            "dataType": "float32"
+          }
+        },
+        "combine": "bands"
+      }
+    }
+  ]
+}

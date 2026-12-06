@@ -5,6 +5,17 @@
 The versions before 1.0.0 were for fine-tuning: the API changed from one 0.x version to the next, and each change
 is listed here. The published 0.0.x versions are the earlier, different API.
 
+### With stac-finder 1.0.0 (2026-12-06)
+
+- **`runtime.signers` is a read-only list** (`readonly UrlSigner[]`): stac-finder's `DEFAULT_SIGNERS` is frozen
+  now, and goes in as it is. A list of your own is accepted as before.
+- **The hand-off is pinned on both sides.** `test/fixtures/cog-specs.json` holds specs written by
+  `cogSources` of stac-finder 1.0.0 (the same file is in stac-finder's tests, which write it). This library's
+  tests check that each is a spec the model and the manifest schema accept, and open one of them. The library
+  still imports nothing of stac-finder.
+- **The STAC demo runs on stac-finder 1.0.0** (`vendor/stac-finder-1.0.0.tgz`): its calls use the new names; its
+  screens are the same.
+
 ### The 1.0 API (2026-12-06)
 
 The API is frozen from 1.0.0: no breaking change before 2.0.0. Every old name and its new place is in

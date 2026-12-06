@@ -118,7 +118,7 @@ export interface EngineOptions extends HttpAccessOptions {
     maxReadSize?: number;
     decodedBlocks?: number;
     statisticsSize?: number;
-    signers?: UrlSigner[];
+    signers?: readonly UrlSigner[];
     rewriteUrl?: (url: string) => string;
     base?: string;
     resolve?: (url: string) => ResolvedSource | Promise<ResolvedSource>;

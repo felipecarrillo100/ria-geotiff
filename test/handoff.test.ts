@@ -2,10 +2,13 @@
 // The list is made here by a few lines of the application's own (sourcesOf): the library knows no catalog, and
 // its tests use no catalog library. Whatever makes the list (by hand, stac-finder, another library) gives the
 // model the same thing.
+import {readFileSync} from "node:fs";
+import {dirname, join} from "node:path";
+import {fileURLToPath} from "node:url";
 import {afterEach, describe, expect, it} from "vitest";
 import {RasterDataType} from "@luciad/ria/model/tileset/RasterDataType.js";
 import {addReference, parseWellKnownText} from "@luciad/ria/reference/ReferenceProvider.js";
-import {GeoTiffTileSetModel, toManifest, validateManifest, type GeoTiffSource, type UrlSigner} from "../src/index.js";
+import {GeoTiffTileSetModel, toManifest, validateManifest, type GeoTiffSource, type SourcesSpec, type UrlSigner} from "../src/index.js";
 import {startRangeServer, tileData, tileHeights, type RecordedRequest} from "./helpers.js";
 
 addReference(parseWellKnownText(`PROJCS["WGS 84 / UTM zone 33N",GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563]],
@@ -182,5 +185,47 @@ describe("from STAC items to a model, through a plain list of sources", () => {
         const heights = await tileHeights(model, {level: 0, x: 0, y: 0});
         expect(heights.length).toBeGreaterThan(0);
         expect(model.getBands()[0]).toMatchObject({name: "elevation", unit: "m"});
+    });
+});
+
+// What a catalog library hands over, pinned: test/fixtures/cog-specs.json is written by the tests of stac-finder
+// (cogSources of stac-finder/cog) and committed in both repositories. This library does not import stac-finder; it
+// checks that what stac-finder writes is something its model accepts, so a change on either side shows here.
+describe("the specs stac-finder writes are specs this model accepts", () => {
+    const {specs} = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "fixtures/cog-specs.json"), "utf8")) as
+        { specs: { name: string; opens?: boolean; spec: SourcesSpec }[] };
+    const schema = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../schema/ria-geotiff-stack-1.schema.json"), "utf8")) as
+        { properties: Record<string, unknown>; $defs: Record<string, { properties?: Record<string, unknown> }> };
+
+    it("holds only fields the model and the manifest schema know", () => {
+        expect(specs.length).toBeGreaterThan(5);
+        for (const {name, spec} of specs) {
+            // A manifest is a spec in an envelope: the manifest's own check is the check of the fields.
+            const problems = validateManifest({type: "ria-geotiff/stack", version: 1, ...spec}).map((p) => `${name}: ${p.path} ${p.message}`);
+            expect(problems).toEqual([]);
+            const unknown = [
+                ...Object.keys(spec).filter((k) => !(k in schema.properties)).map((k) => `${name}: ${k}`),
+                ...spec.sources.flatMap((s) => Object.keys(s).filter((k) => !(k in (schema.$defs.source.properties ?? {}))).map((k) => `${name}: sources.${k}`)),
+                ...Object.keys(spec.defaults ?? {}).filter((k) => !(k in (schema.$defs.source.properties ?? {}))).map((k) => `${name}: defaults.${k}`),
+            ];
+            expect(unknown).toEqual([]);
+        }
+    });
+
+    it("opens: the bands shown first at once, the rest when a style reads it", async () => {
+        const s = await serve();
+        const {spec} = specs.find((x) => x.opens)!;
+        const model = await GeoTiffTileSetModel.create(spec, {pool: null, rewriteUrl: (url) => url.replace("https://fixtures.test", s.url)});
+        expect(files(s)).toEqual(["/s2-nir-10m.tif", "/s2-red-10m.tif"]);
+        expect(model.getBandNames()).toEqual(["red", "nir", "scl"]);
+        expect(model.describeBands().map((b) => [b.name, b.role, b.opened])).toEqual([["red", "red", true], ["nir", "nir", true], ["scl", undefined, false]]);
+        expect(model.getBands()[0]).toMatchObject({scale: 0.0001, offset: -0.1, title: "Red", dataType: "uint16"});
+        await model.setStyle(ndvi);
+        expect((await tileData(model, {level: 0, x: 0, y: 0})).data).toBeDefined();
+    });
+
+    it("reads a no-data value written as \"nan\"", () => {
+        const {spec} = specs.find((x) => JSON.stringify(x.spec).includes('"nan"'))!;
+        expect(spec.defaults?.nodata ?? spec.sources[0].nodata).toBe("nan");
     });
 });

@@ -396,7 +396,7 @@ export interface GeoTiffRuntime extends HttpAccessOptions {
      * Signers for URLs that need tokens (see {@link UrlSigner}). A source names one by its `id` (`sign: "..."`);
      * a source without `sign` is signed by the first whose `matches(url)` is true. Default: none.
      */
-    signers?: UrlSigner[];
+    signers?: readonly UrlSigner[];
     /**
      * Rewrites every source URL before it is opened, after signing, for example through a CORS proxy. It applies
      * to GeoTIFF URLs and to the `.prj` files next to them, not to the manifest URL.

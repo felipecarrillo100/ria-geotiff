@@ -7,7 +7,7 @@ import {fromText} from "ogc-cql2/parse";
 import {
     itemKey, mediaTypesFilter, StacClient, toCql2Text, type Bbox, type CollectionDetails, type CollectionMediaTypes, type CollectionSummary, type Cql2Json,
     type DateRange, type TimeExtent, type StacFinderRequest, type SearchPage, type SearchPlan, type ServerCollectionSearch, type StacItemJson, type StacSearchRequest,
-    StacFinderError, type Pick as PickRule, type StacFinderProblem,
+    StacFinderError, type PickOptions as PickRule, type StacFinderProblem,
 } from "stac-finder";
 import {gem15LinkBbox, relay} from "../endpoints.js";
 import {formatOf, mediaTypesOf} from "../formats.js";
@@ -459,7 +459,7 @@ class Explorer {
             // A catalog of somewhere else than the map shows (a national one, say): the map goes to its data,
             // instead of an empty list. The view's change then lists the collections there.
             if (!this.state.collections.length && this.state.collectionFilters.area === "view" && !client.collectionId) {
-                const boxes = (await client.listCollections())
+                const boxes = (await client.collectionsJson())
                     .map((c) => (c as { extent?: { spatial?: { bbox?: number[][] } } }).extent?.spatial?.bbox?.[0])
                     .map((b) => (b?.length === 6 ? [b[0], b[1], b[3], b[4]] : b?.length === 4 ? b : undefined) as Bbox | undefined)
                     .filter((b): b is Bbox => !!b && b[2] - b[0] < 359 && b[2] > b[0]);
@@ -498,7 +498,7 @@ class Explorer {
         const mine = ++this.filling;
         this.set({collectionsLoading: true});
         try {
-            const all = await client.listCollections();
+            const all = await client.collectionsJson();
             let serverStep: ServerCollectionSearch | null = null;
             const area = areaOf(f.area, this.state);
             const list = await client.collections({

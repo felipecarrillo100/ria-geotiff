@@ -127,7 +127,8 @@ New, optional: `defaults`, `bandDescriptions`, `combine`, and a preset id as `st
 
 ### stac-finder (optional)
 
-Only for applications that build their list with `cogSources` of stac-finder.
+Only for applications that build their list with `cogSources` of stac-finder. stac-finder's own changes from 0.1.0 to
+1.0.0 (its client, searches and errors) are in its `docs/migration-0.x.md`; these are the ones that touch `create`.
 
 | Before | Now |
 |---|---|

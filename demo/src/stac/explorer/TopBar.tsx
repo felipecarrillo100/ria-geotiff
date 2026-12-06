@@ -77,7 +77,7 @@ function Capabilities() {
                 <Tooltip key={label} title={tip}><Chip label={label} variant={on ? "filled" : "outlined"} color={on ? "primary" : "default"}
                     sx={on ? {bgcolor: "rgba(56,189,248,0.14)", color: "primary.light"} : {color: "text.disabled"}}/></Tooltip>
             ))}
-            {p.filterApplied === "ignored" && <Tooltip title="The server declares CQL2 but returned items that do not match: filters now run here"><Chip color="warning" label="CQL2 ignored"/></Tooltip>}
+            {p.filterApplied === "no" && <Tooltip title="The server declares CQL2 but returned items that do not match: filters now run here"><Chip color="warning" label="CQL2 ignored"/></Tooltip>}
             {p.maxLimit && <Tooltip title="The largest page the server accepted"><Chip color="warning" variant="outlined" label={`Pages ≤ ${p.maxLimit}`}/></Tooltip>}
         </Box>
     );
