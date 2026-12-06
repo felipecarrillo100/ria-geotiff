@@ -247,12 +247,8 @@ map.layerTree.addChild(new RasterTileSetLayer(terrain, {label: "Terrain"}));
 ```
 
 No LuciadRIA enum is needed. When you do not know the file, ask first: `infoFromURL` reads the header only and
-says its size, bands, data type and reference, and whether it can be terrain.
-
-```ts
-const info = await GeoTiffTileSetModel.infoFromURL(demUrl);
-const model = await GeoTiffTileSetModel.create({url: demUrl, terrain: info.canBeElevation && info.bands === 1});
-```
+says its size, bands, data type, unit and reference. A GeoTIFF does not say "these are heights", so whether to open
+it as terrain is the application's judgement: see [Imagery or terrain? A file you do not know](#imagery-or-terrain-a-file-you-do-not-know).
 
 ### Over time
 
@@ -899,6 +895,68 @@ map.layerTree.addChild(new RasterTileSetLayer(model, {label: file.name}));
 
 `limits` and `tileSize` in the options judge `view` with the limits of the model you will create
 (`infoFromFile(file, {limits: {readSize: 64}})`); by default, those of `create`.
+
+### Imagery or terrain? A file you do not know
+
+A user drops a file on the map. Whether it is a COG, whether it can be shown, and its projection, the info says
+for certain. Whether its values are heights it cannot say: no GeoTIFF tag means "elevation". It gives clues, and the
+application judges them. With clear clues it opens the file as terrain without a question; with none it asks once,
+or opens it as imagery and offers terrain.
+
+| Clue in the info | Weight | Why |
+|---|---|---|
+| `canBeElevation` | Rules out only | True for any plain numeric band, also 8-bit grey imagery, NDVI, temperature. False for RGB, palettes and colour models: those are never terrain |
+| `bands === 1` | Needed | A DEM has one band. Several bands are imagery (or a stack of indices) |
+| `fileBands[0].dataType` | Medium | `float32`, `int16`, `int32` are typical of DEMs; `uint8` almost never is |
+| `fileBands[0].unit` | Strong | GDAL writes it when the producer gave one: `m`, `metre`, `meter`, `ft`, `foot`, `US survey foot` |
+| `fileBands[0].name` | Strong when present | `elevation`, `height`, `altitude`, `dem`, `dtm`, `dsm` (often absent: `b1`) |
+| `fileBands[0].statistics` | Supporting | Values between about -500 and 9,000 fit heights in metres; values within -1..1 (an index) do not |
+| The file name | Supporting | `dem`, `dtm`, `dsm`, `elevation`, `alti` (`swissalti3d_…`, `Copernicus_DSM_…`) |
+
+The guidelines, in the order an application meets them:
+
+1. **Ask the info first**, before anything is read: `infoFromFile(file)` for a dropped or picked file,
+   `infoFromURL(url)` for a URL (a `blob:` URL works too).
+2. **Refuse what cannot be shown**: `view.status === "too-large"`. Say why with `view.problems[0]` (its `code` to
+   translate, its `message` for a log), and suggest converting it with `gdal_translate -of COG`.
+3. **Resolve the projection before anything else**: `projection.epsg`, else `projection.wkt`, else ask the user.
+   This is the application's part, whatever the data turns out to be.
+4. **Decide terrain from the clues, never from one alone.** Open as terrain without asking when the file has one
+   numeric band and a unit of length or a name that means height. Ask once ("terrain or image?") when it has one
+   numeric band and no such clue. Open as imagery otherwise. Remember the user's answer for that file name.
+5. **Warn, do not refuse, for `"zoomed-in-only"`**: the file opens and shows closer in than
+   `view.coarsestResolution`; say that converting it to a COG shows all of it at any scale.
+6. **One terrain at a time.** LuciadRIA shows one elevation layer: when a terrain layer is already on the map, ask
+   whether to replace it, or open the new file as imagery (a coloured relief).
+7. **Let the user change their mind**: an imagery model becomes terrain with `model.toTerrain()`, and terrain is
+   coloured with `terrain.toImagery(style)`, over the same files, without reading their headers again.
+
+```ts
+import {GeoTiffTileSetModel, type GeoTiffTileSetModelInfo} from "ria-geotiff";
+
+type Kind = "terrain" | "ask" | "imagery";
+
+/** Terrain when the clues are clear, a question when they are not, imagery otherwise. */
+function kindOf(info: GeoTiffTileSetModelInfo, fileName: string): Kind {
+    const band = info.fileBands[0];
+    if (!info.canBeElevation || info.bands !== 1 || band.dataType === "uint8") return "imagery";
+    const length = /^(m|metres?|meters?|ft|foot|feet|us survey foot)$/i.test(band.unit ?? "");
+    const named = /elevation|height|altitude|\bdem\b|\bdtm\b|\bdsm\b/i.test(band.name) || /dem|dtm|dsm|elevation|alti/i.test(fileName);
+    return length || named ? "terrain" : "ask";
+}
+
+const file = ...;                                                     // a File dropped on the map
+const askUser = async (question: string): Promise<boolean> => ...;   // the application's own dialog
+const info = await GeoTiffTileSetModel.infoFromFile(file);
+if (info.view.status === "too-large") throw new Error(info.view.problems[0].message);
+const kind = kindOf(info, file.name);
+const terrain = kind === "terrain" || (kind === "ask" && await askUser(`Open ${file.name} as terrain?`));
+const model = await GeoTiffTileSetModel.create({file, terrain});
+map.layerTree.addChild(new RasterTileSetLayer(model, {label: file.name}));
+```
+
+What 1.1.0 does not report: the file's vertical reference (`VerticalCSTypeGeoKey`, for example EGM96 heights),
+which only heights carry. `projection.geoKeys` holds the keys only when the file declares no EPSG code.
 
 ### Offer the styles that fit the bands
 
