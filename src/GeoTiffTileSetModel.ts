@@ -2834,9 +2834,9 @@ async function openInput(input: GeoTiffSource, options: CreateModelOptions, bloc
             }
             // A name alone is not enough: a list of sources (a manifest) may come from elsewhere, and must not be able
             // to send the application's signer, and its token, to a host the signer does not know.
-            if (named !== undefined && signer && !signer.matches(url)) {
+            if (named !== undefined && signer && !(signer.signs ? signer.signs(url) : signer.matches(url))) {
                 throw new RangeError(`The source ${withoutQuery(url)} is to be signed by "${named}", but that signer does not sign URLs of ${hostOf(url)}: `
-                    + "its matches(url) says no. Remove sign from the source, or pass a signer for that host");
+                    + `its ${signer.signs ? "signs" : "matches"}(url) says no. Remove sign from the source, or pass a signer for that host`);
             }
             if (signer) sign = Object.assign((u: string) => signer.sign(u), {signer});
         }

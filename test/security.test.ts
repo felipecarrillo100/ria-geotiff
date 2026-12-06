@@ -32,6 +32,21 @@ describe("a signer named by a source", () => {
         expect(signed).toEqual([`${mine.url}/rgb-3857-uint8.tif`]);
         expect(other.requests).toHaveLength(0);
     });
+
+    it("may sign, when named, more than it takes unprompted: signs(url) says what", async () => {
+        const mine = await serve(), other = await serve();
+        const signed: string[] = [];
+        // Takes no URL by itself (it cannot tell from the URL alone), and says which hosts it signs for when named.
+        const signer: UrlSigner = {id: "by-name", matches: () => false, signs: (url) => url.startsWith(mine.url),
+            sign: async (url) => { signed.push(url); return `${url}?token=T`; }};
+        await GeoTiffTileSetModel.create({url: `${mine.url}/rgb-3857-uint8.tif`, signers: [signer], pool: null});
+        expect(signed).toEqual([]);
+        await GeoTiffTileSetModel.create({sources: [{url: `${mine.url}/rgb-3857-uint8.tif`, sign: "by-name"}], signers: [signer], pool: null});
+        expect(signed).toEqual([`${mine.url}/rgb-3857-uint8.tif`]);
+        await expect(GeoTiffTileSetModel.create({sources: [{url: `${other.url}/rgb-3857-uint8.tif`, sign: "by-name"}], signers: [signer], pool: null}))
+            .rejects.toThrow(/its signs\(url\) says no/);
+        expect(other.requests).toHaveLength(0);
+    });
 });
 
 describe("an expression tree made by hand", () => {

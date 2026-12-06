@@ -11,8 +11,8 @@ From the external review of the library (`docs/api-review.md`). No name, option 
 
 - **A source that names a signer (`sign: "id"`) is signed only when that signer says the URL is its own**
   (`matches(url)`); otherwise the model is refused. Before, the name alone was enough, so a manifest could send the
-  application's signer, and its token, to any host. A signer written with `matches: () => false` and used by name
-  must now say which URLs it signs.
+  application's signer, and its token, to any host. A signer that takes no URL unprompted and is used by name
+  says which URLs it signs for in the new, optional **`UrlSigner.signs(url)`** (default: `matches`).
 - **An expression tree given ready-made to `compileExpression` is checked against the grammar** like text and
   arrays are: unknown operators, functions and kinds are refused before anything is generated. Names that every
   object has (`constructor`, `toString`) are no longer taken for functions or operators.

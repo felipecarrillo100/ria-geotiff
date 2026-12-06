@@ -26,19 +26,31 @@
 export interface UrlSigner {
     /**
      * A name for the signer. A source may ask for it by this name (`sign: "my-storage"`), which is how a manifest or
-     * a list of sources written as JSON says that a URL needs signing. The name does not widen what the signer
-     * signs: a source that names it with a URL its {@link UrlSigner.matches} refuses is rejected, so a list of
-     * sources from elsewhere cannot send the signer, and its token, to another host.
+     * a list of sources written as JSON says that a URL needs signing. The name does not let the signer be sent
+     * anywhere: a source that names it with a URL it does not sign ({@link UrlSigner.signs}, else
+     * {@link UrlSigner.matches}) is rejected, so a list of sources from elsewhere cannot send the signer, and its
+     * token, to another host.
      */
     id?: string;
     /**
-     * Whether this signer signs a URL: asked for a source that names no signer, and to confirm a source that names
-     * this one. Test the host, not a substring: `new URL(url).hostname.endsWith(".my-storage.example")`.
+     * Whether this signer takes a URL that names no signer: the first signer that says yes signs it. Also what
+     * confirms a source that names this signer, unless {@link UrlSigner.signs} is given. Test the host, not a
+     * substring: `new URL(url).hostname.endsWith(".my-storage.example")`.
      *
      * @param url The URL of a source.
      * @returns True when {@link UrlSigner.sign} should be used for it.
      */
     matches(url: string): boolean;
+    /**
+     * Whether this signer may sign a URL when a source names it (`sign: "my-storage"`). Give it when that is wider
+     * than {@link UrlSigner.matches}: a signer that cannot tell from the URL alone whether it is its own (every Azure
+     * storage account has the same kind of URL) takes none unprompted, and says here which hosts it signs for when
+     * asked by name. Default: {@link UrlSigner.matches}.
+     *
+     * @param url The URL of a source that names this signer.
+     * @returns True when the signer signs URLs like this one.
+     */
+    signs?(url: string): boolean;
     /**
      * Signs a URL, for example by appending a token. Called once when the source is opened, and again when a read
      * fails: the file is then reopened with the new URL and the read is retried once. It may be called for many
