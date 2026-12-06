@@ -476,8 +476,8 @@ The second argument of `create`. Everything in it is optional.
 | `resolve` | For a manifest: resolves each source URL yourself, to a URL or to the file itself |
 | `onRequest`, `onProgress`, `onReadError` | Listeners: every request; files opened so far while `create` runs; read errors while browsing |
 | `pool` | The geotiff.js decoder pool. Default: one pool shared by all models in browsers. `null` decodes on the main thread |
-| `cache` | Memory: `tiles` (decoded tiles, MiB, default 256), `bytes` (fetched bytes per source, MiB, default 16), `blocks` (decoded file blocks, a count, default 96) |
-| `limits` | Work: `concurrentReads` (default 24), `concurrentOpens` (files opened at the same time during `create`, default 8), `readSize` (the largest read, MiB, default 256), `statisticsSize` (default 512) |
+| `cache` | Memory: `tiles` (decoded tiles, MiB, default 256), `bytes` (fetched bytes per source, MiB, default 16), `blocks` (decoded file blocks, a count, default 96), `blockBytes` (decoded file blocks, MiB, default 128; since 1.1.0) |
+| `limits` | Work: `concurrentReads` (default 24), `concurrentOpens` (files opened at the same time during `create`, default 8), `readSize` (the largest read, MiB, default 256: the blocks it decodes and the array it returns), `memory` (what the reads in flight decode together, MiB, default 512; since 1.1.0), `statisticsSize` (default 512) |
 | `signal` | An `AbortSignal` that gives up creating the model |
 
 ```ts
@@ -762,7 +762,7 @@ sensitive. Invalid expressions throw `ExpressionError`, synchronously, from `par
   | Cache | Holds | Size |
   |---|---|---|
   | Fetched bytes | 64 KiB blocks of each file, as downloaded | `cache.bytes` (16 MiB) per source |
-  | Decoded blocks | File blocks decompressed by geotiff.js | `cache.blocks` (96) blocks for the model |
+  | Decoded blocks | File blocks decompressed by geotiff.js | `cache.blocks` (96) blocks and `cache.blockBytes` (128 MiB) for the model, whichever is reached first |
   | Decoded band tiles | Float32 band values of each rendered tile | `cache.tiles` (256 MiB) for the model |
 
   The sizes are the runtime's `cache`. Least recently used entries are dropped first. Switching between styles over cached bands costs no requests.
@@ -1272,7 +1272,9 @@ at all: they go to read error listeners.
 | `reference.mismatch` | `GeoTiffModelError` | The sources declare different references | `references`: `{identifier, inputs}[]`, the numbers of the sources (first is 1) in each reference, the largest group first | One model per reference |
 | `elevation.invalid-band` | `GeoTiffModelError` | Terrain from data that cannot hold heights (RGB, colour models) | `pixelFormat` | Use imagery, or another band |
 | `read.failed` | `GeoTiffReadError` | Data of an open file cannot be read while browsing | `url`, `image`, `recovery` | See `recovery`, below |
-| `read.too-large` | `GeoTiffModelError`, as the `cause` of a `GeoTiffReadError` | One read would decode more than `limits.readSize` | | Convert the file to a COG, or raise `limits.readSize` ([FAQ](#can-i-open-a-geotiff-that-is-not-a-cog)) |
+| `read.too-large` | `GeoTiffModelError`, as the `cause` of a `GeoTiffReadError` | One read would decode more than `limits.readSize` (the blocks it touches, whole, and the array it returns) | | Convert the file to a COG, or raise `limits.readSize` ([FAQ](#can-i-open-a-geotiff-that-is-not-a-cog)) |
+| `view.zoomed-in-only` | A problem (`warning`) in `view.problems` of the info | The file has no overview coarse enough: zoomed out further than `resolution`, its tiles are no data | `resolution` (file units per pixel) | It opens; to see all of it at any scale, convert it to a COG ([recipe](#before-opening-a-file-what-it-is-and-whether-it-can-be-shown)) |
+| `view.too-large` | A problem (`error`) in `view.problems` of the info | Even at full resolution one tile's read is over `limits.readSize` (strips of thousands of rows) | `bytes`, `limit` | Convert it to a COG; nothing of it can be shown as it is |
 | `style.invalid` | `StyleError` | A style does not fit the bands, or is malformed | `path` | |
 | `expression.invalid` | `ExpressionError` | An expression is not in the grammar | `position` | |
 | `colormap.invalid` | `ColorMapError` | A colour map is malformed | `path` | |
@@ -1474,7 +1476,8 @@ Code written against 0.1.0 or 0.0.x: see [migration-0.x.md](migration-0.x.md).
 | `… is to be signed by "x", but that signer does not sign URLs of …` | The source names a signer whose `signs(url)` (else `matches(url)`) refuses its URL | Remove `sign` from the source, or make the signer cover that host if it is yours |
 | `StyleError: … unknown band "b1"` on a file you expected to have `b1` | The file has GDAL band descriptions, which become the band names | `getBandNames()`, or name the bands: `bands: ["red", "green", "blue"]` |
 | An expression fails with `unknown band "nir@2024-07"` | In an expression `-` subtracts | Write the period as `periodId("2024-07")` gives it: `nir@2024_07` |
-| A zoomed-out view of a large file is slow, or shows no data | The file is not a COG: no overviews inside it | `probeCog(url)` says why; convert it (`gdal_translate -of COG`), see [the FAQ](#can-i-open-a-geotiff-that-is-not-a-cog) |
+| A zoomed-out view of a large file is slow, or shows no data | The file is not a COG: no overviews inside it | `infoFromURL` / `infoFromFile` say it before opening (`view`, `cog.reasons`); convert it (`gdal_translate -of COG`), see [the FAQ](#can-i-open-a-geotiff-that-is-not-a-cog) |
+| A large file that is not a COG makes the browser tab run out of memory | Too many large reads at once, or limits set too high for the device | Ask the info first and refuse `"too-large"`; keep `limits.readSize` and `limits.memory` at their defaults or lower them for small devices ([8. Performance and limits](#8-performance-and-limits)) |
 | Colours change after `computeStatistics(bounds)`, or never adapt to the view | Statistics describe one region: the whole extent until you call it | Call it again for the new view, or without bounds for the whole extent |
 | Class codes are blended at edges (values like 4.5) | A class raster the library could not tell is one: no colour table in the file, no class table or `values`/`bits` mask in the style (or `resampling: "bilinear"` on the source) | `resampling: "nearest"` on the source |
 | Terrain heights look 3.3 times too high | The DEM is in feet | `scale: 0.3048` on the source |

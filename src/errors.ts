@@ -53,7 +53,8 @@ export type GeoTiffModelErrorCause =
 export interface RiaGeoTiffProblem {
     /**
      * What kind of problem it is, as a stable identifier: `"style.invalid"`, `"expression.invalid"`,
-     * `"colormap.invalid"`, `"manifest.invalid"`. For applications that show their own, translated texts; `message`
+     * `"colormap.invalid"`, `"manifest.invalid"`, and in the info of a file `"view.zoomed-in-only"` and
+     * `"view.too-large"` (since 1.1.0). For applications that show their own, translated texts; `message`
      * is the English text for developers and logs. A code keeps its meaning within a major version.
      */
     code: string;

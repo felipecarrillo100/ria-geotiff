@@ -1656,8 +1656,15 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      * is not checked against LuciadRIA's known references. `bands` counts the file's samples, so band names are
      * `b1`…`bN` unless the file has GDAL band descriptions (see {@link GeoTiffSource.bands}).
      *
+     * Since 1.1.0 it also reports, for the application to decide on: `projection` (the EPSG code the file declares,
+     * the `.prj` text as it is, or the GeoKeys of a projection without a code; nothing is resolved), `view` (whether
+     * it can be shown and from which zoom, judged with `options.limits`), `cog`, `fileSize`, `rangeRequests`,
+     * `extent`, `compression`, `colour` and `fileBands`. A `blob:` URL is read with range requests too; for a `File`
+     * see {@link infoFromFile}.
+     *
      * @param url URL of the GeoTIFF
-     * @param options HTTP options for the requests. Default none.
+     * @param options HTTP options for the requests (default none), and the `limits` and `tileSize` the verdict is
+     *   judged with (default those of `create`)
      * @returns a promise for the information, including `tileMatrix`: one entry per image, full resolution first
      * @throws {@link GeoTiffModelError} with code `"file.load-failed"` when the file cannot be read
      *
@@ -1666,6 +1673,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      * const url = ...;                         // URL of a GeoTIFF, provided by the application
      * const info = await GeoTiffTileSetModel.infoFromURL(url);
      * console.log(`${info.width} x ${info.height}, ${info.bands} band(s), ${info.crsName}, COG: ${info.isCog}`);
+     * if (info.view.status === "too-large") throw new Error(info.view.problems[0].message);
      * const model = await GeoTiffTileSetModel.create({url, ...(info.canBeElevation && info.bands === 1 ? {terrain: true} : {})});
      * ```
      */
