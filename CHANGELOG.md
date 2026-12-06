@@ -1,9 +1,76 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 1.0.0 (unreleased)
 
-The versions before 1.0.0 are for fine-tuning: the API may still change from one 0.x version to the next, and each
-change is listed here. The published 0.0.x versions are the earlier, different API.
+The versions before 1.0.0 were for fine-tuning: the API changed from one 0.x version to the next, and each change
+is listed here. The published 0.0.x versions are the earlier, different API.
+
+### The 1.0 API (2026-12-06)
+
+The API is frozen from 1.0.0: no breaking change before 2.0.0. Every old name and its new place is in
+[`docs/migration-0.x.md`](docs/migration-0.x.md). Old option names are not aliased: each is refused with a
+`RangeError` that names the new one.
+
+- **`GeoTiffTileSetModel.create(options)` is `create(spec, runtime?)`.** The spec says what the data is, in plain
+  JSON: exactly one of `url`, `file`, `sources`, `manifest` (enforced by the types), plus `bands` for one file,
+  `defaults`, `bandDescriptions`, `combine`, `period`, `style`, `terrain`, `reference`, `tileSize`. The runtime
+  says how to run it: `credentials`, `requestHeaders`, `requestParameters`, `access`, `signers`, `rewriteUrl`,
+  `resolveReference`, `resolve`, `onRequest`, `onProgress`, `onReadError`, `pool`, `cache`, `limits`, `signal`.
+- **Terrain is `terrain: true`**, or `terrain: {height, tileSize, noDataHeight}`.
+  `dataType: RasterDataType.ELEVATION` and `elevation` are gone; no LuciadRIA enum import is needed.
+- **Tuning is grouped.** `cacheSize` → `cache.tiles`, `byteCacheSize` → `cache.bytes`, `decodedBlocks` →
+  `cache.blocks`, `maxConcurrentReads` → `limits.concurrentReads`, `maxReadSize` → `limits.readSize`,
+  `statisticsSize` → `limits.statisticsSize`. New: `limits.concurrentOpens` (was a fixed 8) and `signal`, an
+  `AbortSignal` that gives up creating a model.
+- **`reference` in the spec is an identifier** (`"EPSG:32633"`), no longer a LuciadRIA object.
+- **A list of sources is always plain JSON.** On a source, `sign` is a signer id only (a signing function goes
+  in `runtime.signers`, as `{id, matches, sign, signs?}`) and `access` is `"none"` only (a function that decides
+  per request goes in `runtime.access`). A source may still carry its own `credentials`, `requestHeaders` and
+  `requestParameters`.
+- **Said once.** New `defaults` (`nodata`, `resampling`, `scale`, `offset`, `crsName`, `sign`, `access`, `lazy`
+  for every source that does not say otherwise) and `bandDescriptions` (what a band name means: role, aliases,
+  title, unit, wavelength, dataType, scale, offset, statistics).
+- **`combine: "bands" | "mosaic" | "time"`**, optional, states what the sources are to each other. A list that is
+  something else is refused, with what was found.
+- **Unknown fields are refused by name**, in the spec, its sources and the runtime, before any request.
+- **The model.** `asElevation()` → `toTerrain(options?)`; the imagery twin of a terrain model is
+  `toImagery(style)` (`withStyle` stays for imagery); `isElevation` → `isTerrain`; `getElevation()` →
+  `getTerrain()`; `getSource()` → `model.spec`, the spec of the model as it is now (`toManifest(model, details)`
+  is that spec plus the manifest envelope). `setStyle` and `setPeriod` resolve to `"applied"` or `"superseded"`.
+  `create` returns the type `GeoTiffTerrainModel` for a spec with `terrain` and `GeoTiffImageryModel` otherwise:
+  both are the one class, and the types make the members that do not apply uncallable at compile time.
+  `infoFromURL` is unchanged.
+- **Short forms of a style.** `setStyle`, `withStyle`, `toImagery` and the spec's `style` accept a preset id
+  (`"ndvi"`, `"true-color"`); a pseudocolor `colorMap` accepts a ramp name (`colorMap: "rdylgn"`).
+- **Classes are not blended.** A file with a colour table, a band a style draws with a class table, and a band a
+  mask tests by `values` or `bits` are read with nearest neighbour without being told. `resampling` on the source
+  overrides.
+- **A colour image names its own bands** `red`, `green`, `blue` (and `alpha` when the file declares it). GDAL
+  band descriptions still win; otherwise `b1`..`bN`.
+- **Errors have one shape.** Every error is a `RiaGeoTiffError` with `code`, `params`, `problems` and the
+  standard `cause` (the error underneath). `GeoTiffModelError.cause` as a text is gone, and so is
+  `originalError`: test `error.code` (`"file.load-failed"`, `"reference.unknown"`, `"file.bounds-missing"`,
+  `"elevation.invalid-band"`, `"read.failed"`, `"read.too-large"`, `"reference.mismatch"`). A manifest that
+  cannot be fetched or parsed is a `ManifestError` with code `"manifest.fetch-failed"` (params `status`),
+  `"manifest.not-json"`, `"manifest.too-large"` or `"manifest.invalid"`. Wrong arguments stay `RangeError`.
+- **Entry points.** `ria-geotiff` (frozen); `ria-geotiff/presets` and `ria-geotiff/ramps` (frozen, may grow);
+  new `ria-geotiff/toolkit` (documented, may change in a minor release), which now holds the expression parser
+  and compiler, the colour-map builders, the statistics helpers, `compileStyle`, `legendOf` and
+  `DEFAULT_ELEVATION_TILE_SIZE`. Deep imports `ria-geotiff/lib/*` are no longer exported.
+- **Manifests** (`ria-geotiff/stack`, version 1) are a spec in JSON with an envelope. New fields: `defaults`,
+  `bandDescriptions`, `combine`, `terrain`, and a preset id as `style`. No longer part of the format, each
+  refused with a message that says what to write instead: `dataType`, `elevation`, `cacheSize`, `byteCacheSize`,
+  `decodedBlocks`, `statisticsSize`, `credentials`.
+- **LuciadRIA.** The peer range stays `>=2024.1`: tested with LuciadRIA 2026.1; type-checked against 2024.1.0,
+  2025.0.0 and 2026.0.0. `HttpAccessOptions` is the library's own type with LuciadRIA's three names.
+- **stac-finder (optional).** `cogSources(items, options)` returns `{spec, from, bands, periods, reference,
+  elevation, notes, skipped}`; `spec` goes straight into `create`. Its option `access` is `"none"` (default) or
+  `"application"`.
+- **Stability policy** in the README: what is frozen, how additions arrive, that `code` and `params` of errors
+  are the contract, and that a deprecated member keeps working for the rest of the major version and warns once
+  on the console.
+- **Documents.** The README, the developer guide (with "Choose your recipe" and "Coming from
+  `WMTSTileSetModel`") and the manifest specification describe the new API; `docs/migration-0.x.md` is new.
 
 ### After the API review: what comes from outside is not trusted (2026-12-06)
 
