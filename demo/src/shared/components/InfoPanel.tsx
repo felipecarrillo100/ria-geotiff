@@ -35,7 +35,7 @@ export function InfoPanel({entry}: { entry: Entry }) {
     return (
         <Stack spacing={1.25}>
             <Typography variant="body2">
-                {model.isElevation ? "Terrain" : "Imagery"} · {model.reference.identifier} · {files.size} file{files.size === 1 ? "" : "s"} open · {model.getBandNames().length} band{model.getBandNames().length === 1 ? "" : "s"}
+                {model.isTerrain ? "Terrain" : "Imagery"} · {model.reference.identifier} · {files.size} file{files.size === 1 ? "" : "s"} open · {model.getBandNames().length} band{model.getBandNames().length === 1 ? "" : "s"}
                 {model.getPeriods().length > 1 ? ` · ${model.getPeriods().length} periods` : ""}
             </Typography>
             {entry.attribution && <Typography variant="caption" color="text.secondary">{entry.attribution}</Typography>}

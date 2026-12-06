@@ -3,30 +3,30 @@
   "version": 1,
   "title": "swissALTI3D, the same tiles coloured",
   "description": "The same two files as imagery: heights through a colour ramp. Opened beside the terrain, nothing is read twice in one model; here it is a model of its own.",
-  "attribution": "© swisstopo, swissALTI3D.",
+  "attribution": "\u00a9 swisstopo, swissALTI3D.",
   "sources": [
     {
       "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2019_2598-1198/swissalti3d_2019_2598-1198_2_2056_5728.tif",
       "bands": [
-        {
-          "name": "elevation",
-          "unit": "m"
-        }
-      ],
-      "crsName": "EPSG:2056"
+        "elevation"
+      ]
     },
     {
       "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2019_2599-1198/swissalti3d_2019_2599-1198_2_2056_5728.tif",
       "bands": [
-        {
-          "name": "elevation",
-          "unit": "m"
-        }
+        "elevation"
       ],
-      "crsName": "EPSG:2056",
       "lazy": true
     }
   ],
+  "defaults": {
+    "crsName": "EPSG:2056"
+  },
+  "bandDescriptions": {
+    "elevation": {
+      "unit": "m"
+    }
+  },
   "style": {
     "render": {
       "type": "pseudocolor",

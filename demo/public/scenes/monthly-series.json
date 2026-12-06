@@ -10,9 +10,7 @@
       "bands": [
         {
           "name": "value",
-          "band": 1,
-          "title": "Monthly value",
-          "unit": "units"
+          "band": 1
         }
       ],
       "period": "01-Jan",
@@ -23,9 +21,7 @@
       "bands": [
         {
           "name": "value",
-          "band": 2,
-          "title": "Monthly value",
-          "unit": "units"
+          "band": 2
         }
       ],
       "period": "02-Feb",
@@ -36,9 +32,7 @@
       "bands": [
         {
           "name": "value",
-          "band": 3,
-          "title": "Monthly value",
-          "unit": "units"
+          "band": 3
         }
       ],
       "period": "03-Mar",
@@ -49,9 +43,7 @@
       "bands": [
         {
           "name": "value",
-          "band": 4,
-          "title": "Monthly value",
-          "unit": "units"
+          "band": 4
         }
       ],
       "period": "04-Apr",
@@ -62,9 +54,7 @@
       "bands": [
         {
           "name": "value",
-          "band": 5,
-          "title": "Monthly value",
-          "unit": "units"
+          "band": 5
         }
       ],
       "period": "05-May",
@@ -75,9 +65,7 @@
       "bands": [
         {
           "name": "value",
-          "band": 6,
-          "title": "Monthly value",
-          "unit": "units"
+          "band": 6
         }
       ],
       "period": "06-Jun",
@@ -88,9 +76,7 @@
       "bands": [
         {
           "name": "value",
-          "band": 7,
-          "title": "Monthly value",
-          "unit": "units"
+          "band": 7
         }
       ],
       "period": "07-Jul",
@@ -101,9 +87,7 @@
       "bands": [
         {
           "name": "value",
-          "band": 8,
-          "title": "Monthly value",
-          "unit": "units"
+          "band": 8
         }
       ],
       "period": "08-Aug",
@@ -114,9 +98,7 @@
       "bands": [
         {
           "name": "value",
-          "band": 9,
-          "title": "Monthly value",
-          "unit": "units"
+          "band": 9
         }
       ],
       "period": "09-Sep",
@@ -127,9 +109,7 @@
       "bands": [
         {
           "name": "value",
-          "band": 10,
-          "title": "Monthly value",
-          "unit": "units"
+          "band": 10
         }
       ],
       "period": "10-Oct",
@@ -140,9 +120,7 @@
       "bands": [
         {
           "name": "value",
-          "band": 11,
-          "title": "Monthly value",
-          "unit": "units"
+          "band": 11
         }
       ],
       "period": "11-Nov",
@@ -153,14 +131,18 @@
       "bands": [
         {
           "name": "value",
-          "band": 12,
-          "title": "Monthly value",
-          "unit": "units"
+          "band": 12
         }
       ],
       "period": "12-Dec"
     }
   ],
+  "bandDescriptions": {
+    "value": {
+      "title": "Monthly value",
+      "unit": "units"
+    }
+  },
   "style": {
     "render": {
       "type": "pseudocolor",

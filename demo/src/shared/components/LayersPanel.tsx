@@ -16,7 +16,7 @@ export function LayersPanel({workspace}: { workspace: Workspace }) {
                         onChange={(_, checked) => { e.layer.visible = checked; workspace.changed(); }}/>
                     <ListItemText primary={<Stack sx={{alignItems: "center"}} direction="row" spacing={0.75}>
                         <Typography variant="body2" noWrap>{e.label}</Typography>
-                        {e.model.isElevation && <Tooltip title="Terrain: LuciadRIA shows one elevation layer at a time"><TerrainIcon fontSize="inherit" color="secondary"/></Tooltip>}
+                        {e.model.isTerrain && <Tooltip title="Terrain: LuciadRIA shows one elevation layer at a time"><TerrainIcon fontSize="inherit" color="secondary"/></Tooltip>}
                         {e.model.getPeriods().length > 1 && <Chip label={e.model.period} variant="outlined" sx={{height: 22, fontSize: 12.5}}/>}
                     </Stack>} secondary={e.note} slotProps={{secondary: {noWrap: true, sx: {fontSize: 12.5}}}}/>
                     <Box sx={{flexShrink: 0}}>

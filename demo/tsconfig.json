@@ -2,7 +2,7 @@
   "extends": "../tsconfig.json",
   "compilerOptions": {
     "noEmit": true, "rootDir": "..", "types": ["vite/client", "node"], "jsx": "react-jsx", "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "paths": {"ria-geotiff": ["../src/index.ts"], "ria-geotiff/ramps": ["../src/rs/ramps.ts"], "ria-geotiff/presets": ["../src/rs/presets.ts"]},
+    "paths": {"ria-geotiff": ["../src/index.ts"], "ria-geotiff/ramps": ["../src/rs/ramps.ts"], "ria-geotiff/presets": ["../src/rs/presets.ts"], "ria-geotiff/toolkit": ["../src/toolkit.ts"]},
     "module": "ESNext", "target": "ES2022", "moduleResolution": "Bundler"
   },
   "include": ["src", "vite.config.ts", "../src"]

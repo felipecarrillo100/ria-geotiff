@@ -37,7 +37,7 @@ export function CompareControl({workspace, entry, onLine}: { workspace: Workspac
     }, [choice, entry.id]);
     useEffect(() => setChoice("none"), [entry.id]);
 
-    if (model.isElevation || (!periods.length && !trueColour)) return null;
+    if (model.isTerrain || (!periods.length && !trueColour)) return null;
     return (
         <Stack sx={{alignItems: "center"}} direction="row" spacing={1}>
             <CompareIcon fontSize="small" color={choice === "none" ? "disabled" : "primary"}/>

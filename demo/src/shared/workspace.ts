@@ -3,7 +3,7 @@
 // and neither does this.
 import type {RasterTileSetLayer} from "@luciad/ria/view/tileset/RasterTileSetLayer.js";
 import {useSyncExternalStore} from "react";
-import {GeoTiffTileSetModel, RiaGeoTiffError, type CreateModelOptions, type RiaGeoTiffRequest} from "ria-geotiff";
+import {GeoTiffTileSetModel, RiaGeoTiffError, type GeoTiffRuntime, type GeoTiffSpec, type RiaGeoTiffRequest} from "ria-geotiff";
 import type {MapView} from "./MapView.js";
 import {referenceWkt} from "./references.js";
 
@@ -84,7 +84,8 @@ export class Workspace {
      * `GeoTiffTileSetModel.create`; the demo adds the request log and the definitions of the references its sample
      * data uses. Problems are kept for display, never thrown.
      */
-    async open(label: string, options: CreateModelOptions, about: { note?: string; attribution?: string; view?: [number, number, number, number] } = {}): Promise<Entry | null> {
+    async open(label: string, spec: GeoTiffSpec, about: { note?: string; attribution?: string; view?: [number, number, number, number] } = {},
+        runtime: GeoTiffRuntime = {}): Promise<Entry | null> {
         this.busy = `Opening ${label}…`;
         this.problem = null;
         this.changed();
@@ -95,7 +96,8 @@ export class Workspace {
                 this.busy = `Opening ${label}… ${opened.toLocaleString()} of ${total.toLocaleString()} files`;
                 this.changed();
             };
-            const model = await GeoTiffTileSetModel.create({resolveReference: referenceWkt, onRequest: this.onRequest, onProgress, ...options});
+            // The spec says what the data is; the runtime, how this demo runs it.
+            const model = await GeoTiffTileSetModel.create(spec, {resolveReference: referenceWkt, onRequest: this.onRequest, onProgress, ...runtime});
             const entry = this.add(model, label, about);
             void this.view.fit(about.view ?? model);
             return entry;
@@ -112,7 +114,7 @@ export class Workspace {
     add(model: GeoTiffTileSetModel, label: string, about: Partial<Pick<Entry, "note" | "attribution" | "twinOf">> = {}): Entry {
         const entry: Entry = {id: `m${this.next++}`, label, model, layer: this.view.addModel(model, label), ...about};
         // A terrain model replaces the world's terrain: LuciadRIA shows one elevation layer.
-        if (model.isElevation) this.view.worldTerrainVisible = false;
+        if (model.isTerrain) this.view.worldTerrainVisible = false;
         else model.addStyleChangeListener(this.changed);
         this.entries = [...this.entries, entry];
         if (!entry.twinOf) this.currentId = entry.id;

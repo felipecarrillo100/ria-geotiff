@@ -2,7 +2,6 @@ import {
     Alert, Autocomplete, Box, Button, Checkbox, Chip, Collapse, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Stack, TextField,
     ToggleButton, ToggleButtonGroup, Typography,
 } from "@mui/material";
-import {RasterDataType} from "@luciad/ria/model/tileset/RasterDataType.js";
 import {useEffect, useMemo, useState} from "react";
 import {DEFAULT_SIGNERS, elevationHint, type StacItemJson} from "stac-finder";
 import {cogSources, type CogSources} from "stac-finder/cog";
@@ -84,7 +83,7 @@ function HandoffDialog({request}: { request: HandoffRequest }) {
         }
     }, [items, combine, assets, collection]);
     const h = built.sources;
-    const eager = h ? h.sources.filter((x) => !x.lazy).length : 0;
+    const eager = h ? h.spec.sources.filter((x) => !x.lazy).length : 0;
     // The selection against what the search found (when these items come from the results shown).
     const matched = s.pages.at(-1)?.matched?.value;
     const fromResults = items.length > 1 && items.every((i) => i.collection === s.collection?.id);
@@ -93,7 +92,7 @@ function HandoffDialog({request}: { request: HandoffRequest }) {
     const found = matched !== undefined ? matched.toLocaleString() : s.hasMore ? `${s.items.length.toLocaleString()} or more` : s.items.length.toLocaleString();
     // Terrain is one band of heights.
     const terrainNeedsOne = terrain && !!h && h.bands.length > 1;
-    const lazy = h?.sources.filter((x) => x.lazy).length ?? 0;
+    const lazy = h?.spec.sources.filter((x) => x.lazy).length ?? 0;
 
     const open = async () => {
         if (!h || !handoff.workspace) return;
@@ -104,13 +103,12 @@ function HandoffDialog({request}: { request: HandoffRequest }) {
         // The dialog makes way: the map says how far the opening is, and the Layers tab is where to look next.
         handoff.close();
         explorer.setStep("layer");
-        await handoff.workspace.open(label, {
-            sources: h.sources,
-            signers: DEFAULT_SIGNERS,        // the Planetary Computer's: sources that need signing name their signer
-            rewriteUrl: relay,
-            ...(terrain ? {dataType: RasterDataType.ELEVATION} : {}),
-        }, {note: `${items.length} item${items.length === 1 ? "" : "s"} of ${s.client ? new URL(s.client.url).hostname : "a catalog"}`,
-            attribution: collection?.license ? `License: ${collection.license}` : undefined});
+        // The spec is stac-finder's, as it is; whether it is terrain is this dialog's to say. How it is run (signing the
+        // Planetary Computer's URLs, the demo's relay) is the runtime.
+        await handoff.workspace.open(label, {...h.spec, ...(terrain ? {terrain: true} : {})},
+            {note: `${items.length} item${items.length === 1 ? "" : "s"} of ${s.client ? new URL(s.client.url).hostname : "a catalog"}`,
+                attribution: collection?.license ? `License: ${collection.license}` : undefined},
+            {signers: DEFAULT_SIGNERS, rewriteUrl: relay});
         setOpening(false);
     };
 
@@ -155,7 +153,7 @@ function HandoffDialog({request}: { request: HandoffRequest }) {
                         <Box>
                             <Typography variant="subtitle2">The list of sources</Typography>
                             <Typography variant="caption" color="text.secondary" component="div">
-                                {h.sources.length} file{h.sources.length === 1 ? "" : "s"} ({h.sources.length - lazy} opened at once, {lazy} when a style first needs them) · {h.bands.length} band{h.bands.length === 1 ? "" : "s"}
+                                {h.spec.sources.length} file{h.spec.sources.length === 1 ? "" : "s"} ({h.spec.sources.length - lazy} opened at once, {lazy} when a style first needs them) · {h.bands.length} band{h.bands.length === 1 ? "" : "s"}
                                 {h.periods?.length ? ` · ${h.periods.length} periods` : ""}{h.reference ? ` · ${h.reference}` : ""}
                             </Typography>
                             {h.skipped.length > 0 && <Alert severity="info" sx={{py: 0, mt: 0.5}}>
@@ -168,7 +166,7 @@ function HandoffDialog({request}: { request: HandoffRequest }) {
                             <Button size="small" sx={{mt: 0.5}} onClick={() => setShowJson(!showJson)}>{showJson ? "Hide" : "Show"} it as JSON</Button>
                             <Collapse in={showJson}>
                                 <Box component="pre" sx={{m: 0, p: 1, borderRadius: 1, bgcolor: "background.default", fontFamily: mono, fontSize: 12.5, overflow: "auto", maxHeight: 260}}>
-                                    {JSON.stringify(h.sources.slice(0, 6), null, 2)}{h.sources.length > 6 ? `\n… and ${h.sources.length - 6} more` : ""}
+                                    {JSON.stringify(h.spec.sources.slice(0, 6), null, 2)}{h.spec.sources.length > 6 ? `\n… and ${h.spec.sources.length - 6} more` : ""}
                                 </Box>
                             </Collapse>
                         </Box>

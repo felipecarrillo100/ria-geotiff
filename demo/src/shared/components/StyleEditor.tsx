@@ -3,7 +3,8 @@ import {
     ToggleButtonGroup, Tooltip, Typography, FormControlLabel,
 } from "@mui/material";
 import {useEffect, useState} from "react";
-import {cssGradient, isColorTable, reverseRamp, type BandStyle, type ColorMapSpec, type GeoTiffTileSetModel, type RampJSON, type StretchSpec} from "ria-geotiff";
+import type {BandStyle, ColorMapSpec, GeoTiffTileSetModel, RampJSON, StretchSpec} from "ria-geotiff";
+import {cssGradient, isColorTable, reverseRamp} from "ria-geotiff/toolkit";
 import {presetsFor, presetStyle} from "ria-geotiff/presets";
 import {ramp, RAMP_GROUPS, type RampName} from "ria-geotiff/ramps";
 import {mono} from "../theme.js";
@@ -29,8 +30,9 @@ type Stretch = Exclude<StretchSpec, [number, number]>;
 const DEFAULT_STRETCH: Stretch = {type: "percentile", low: 2, high: 98};
 const sameRamp = (a: RampJSON, b: RampJSON) => JSON.stringify(a.stops) === JSON.stringify(b.stops);
 
-function rampNameOf(colorMap: ColorMapSpec | undefined): { ramp: RampName | "own"; reverse: boolean } {
+function rampNameOf(colorMap: RampName | ColorMapSpec | undefined): { ramp: RampName | "own"; reverse: boolean } {
     if (!colorMap) return {ramp: "greys", reverse: false};
+    if (typeof colorMap === "string") return {ramp: colorMap, reverse: false};
     if (isColorTable(colorMap)) return {ramp: "own", reverse: false};
     for (const name of Object.values(RAMP_GROUPS).flat()) {
         if (sameRamp(colorMap, ramp(name))) return {ramp: name, reverse: false};
@@ -137,7 +139,7 @@ export function StyleEditor({workspace, entry}: { workspace: Workspace; entry: E
     );
     const stretch = form.stretch;
 
-    if (model.isElevation) {
+    if (model.isTerrain) {
         return <Alert severity="info">Terrain has no style: its heights are the data. Open the same file as imagery to colour it.
             <br/>Outside this layer the ground is flat: LuciadRIA shows one terrain layer at a time, so the world's terrain is off while this one is on.</Alert>;
     }

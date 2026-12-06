@@ -84,7 +84,7 @@ function Panel({workspace, openTab, children}: { workspace: Workspace; openTab: 
                     <Stack spacing={2}>
                         <StyleEditor workspace={workspace} entry={entry}/>
                         <CompareControl workspace={workspace} entry={entry} onLine={setLine}/>
-                        {!entry.model.isElevation && <>
+                        {!entry.model.isTerrain && <>
                             <Section title="Legend"><LegendView model={entry.model}/></Section>
                             <Section title="Statistics"><Histogram model={entry.model}/></Section>
                         </>}
@@ -131,7 +131,7 @@ export function LayerPanel({workspace, empty}: { workspace: Workspace; empty: Re
                         <Stack spacing={2}>
                             <StyleEditor workspace={workspace} entry={entry}/>
                             <CompareControl workspace={workspace} entry={entry} onLine={setLine}/>
-                            {!entry.model.isElevation && <>
+                            {!entry.model.isTerrain && <>
                                 <Section title="Legend"><LegendView model={entry.model}/></Section>
                                 <Section title="Statistics"><Histogram model={entry.model}/></Section>
                             </>}

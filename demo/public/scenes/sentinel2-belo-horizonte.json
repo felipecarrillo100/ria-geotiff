@@ -2,7 +2,7 @@
   "type": "ria-geotiff/stack",
   "version": 1,
   "title": "Sentinel-2, Belo Horizonte",
-  "description": "One cloud-free scene of 4 September 2024: thirteen bands in separate COGs of 100–250 MB each. True colour opens three of them; the others are lazy and open when a style first reads them.",
+  "description": "One cloud-free scene of 4 September 2024: thirteen bands in separate COGs of 100\u2013250 MB each. True colour opens three of them; the others are lazy and open when a style first reads them.",
   "attribution": "Contains modified Copernicus Sentinel data 2024, via Earth Search (Element 84) on AWS.",
   "sources": [
     {
@@ -18,9 +18,7 @@
           "offset": -0.1
         }
       ],
-      "nodata": 0,
-      "crsName": "EPSG:32723",
-      "access": "none"
+      "nodata": 0
     },
     {
       "url": "https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com/sentinel-2-c1-l2a/23/K/PT/2024/9/S2B_T23KPT_20240904T130443_L2A/B03.tif",
@@ -35,9 +33,7 @@
           "offset": -0.1
         }
       ],
-      "nodata": 0,
-      "crsName": "EPSG:32723",
-      "access": "none"
+      "nodata": 0
     },
     {
       "url": "https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com/sentinel-2-c1-l2a/23/K/PT/2024/9/S2B_T23KPT_20240904T130443_L2A/B02.tif",
@@ -52,9 +48,7 @@
           "offset": -0.1
         }
       ],
-      "nodata": 0,
-      "crsName": "EPSG:32723",
-      "access": "none"
+      "nodata": 0
     },
     {
       "url": "https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com/sentinel-2-c1-l2a/23/K/PT/2024/9/S2B_T23KPT_20240904T130443_L2A/B08.tif",
@@ -70,8 +64,6 @@
         }
       ],
       "nodata": 0,
-      "crsName": "EPSG:32723",
-      "access": "none",
       "lazy": true
     },
     {
@@ -88,8 +80,6 @@
         }
       ],
       "nodata": 0,
-      "crsName": "EPSG:32723",
-      "access": "none",
       "lazy": true
     },
     {
@@ -106,8 +96,6 @@
         }
       ],
       "nodata": 0,
-      "crsName": "EPSG:32723",
-      "access": "none",
       "lazy": true
     },
     {
@@ -124,8 +112,6 @@
         }
       ],
       "nodata": 0,
-      "crsName": "EPSG:32723",
-      "access": "none",
       "lazy": true
     },
     {
@@ -142,8 +128,6 @@
         }
       ],
       "nodata": 0,
-      "crsName": "EPSG:32723",
-      "access": "none",
       "lazy": true
     },
     {
@@ -152,7 +136,7 @@
         {
           "name": "B11",
           "role": "swir16",
-          "title": "Short-wave infrared 1.6 µm, 20 m",
+          "title": "Short-wave infrared 1.6 \u00b5m, 20 m",
           "wavelength": 1.61,
           "dataType": "uint16",
           "scale": 0.0001,
@@ -160,8 +144,6 @@
         }
       ],
       "nodata": 0,
-      "crsName": "EPSG:32723",
-      "access": "none",
       "lazy": true
     },
     {
@@ -170,7 +152,7 @@
         {
           "name": "B12",
           "role": "swir22",
-          "title": "Short-wave infrared 2.2 µm, 20 m",
+          "title": "Short-wave infrared 2.2 \u00b5m, 20 m",
           "wavelength": 2.19,
           "dataType": "uint16",
           "scale": 0.0001,
@@ -178,8 +160,6 @@
         }
       ],
       "nodata": 0,
-      "crsName": "EPSG:32723",
-      "access": "none",
       "lazy": true
     },
     {
@@ -196,8 +176,6 @@
         }
       ],
       "nodata": 0,
-      "crsName": "EPSG:32723",
-      "access": "none",
       "lazy": true
     },
     {
@@ -214,8 +192,6 @@
         }
       ],
       "nodata": 0,
-      "crsName": "EPSG:32723",
-      "access": "none",
       "lazy": true
     },
     {
@@ -228,11 +204,13 @@
         }
       ],
       "resampling": "nearest",
-      "crsName": "EPSG:32723",
-      "access": "none",
       "lazy": true
     }
   ],
+  "defaults": {
+    "crsName": "EPSG:32723",
+    "access": "none"
+  },
   "style": {
     "render": {
       "type": "rgb",

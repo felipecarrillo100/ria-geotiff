@@ -48,6 +48,7 @@ export default defineConfig({
         alias: [
             {find: /^ria-geotiff\/ramps$/, replacement: resolve(repo, "src/rs/ramps.ts")},
             {find: /^ria-geotiff\/presets$/, replacement: resolve(repo, "src/rs/presets.ts")},
+            {find: /^ria-geotiff\/toolkit$/, replacement: resolve(repo, "src/toolkit.ts")},
             {find: /^ria-geotiff$/, replacement: resolve(repo, "src/index.ts")},
         ],
         // One LuciadRIA for the demo and the library: two copies would conflict (license, singletons).

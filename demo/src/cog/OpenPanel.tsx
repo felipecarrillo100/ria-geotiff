@@ -1,8 +1,7 @@
 import FolderOpenIcon from "@mui/icons-material/FolderOpen";
 import {Alert, Box, Button, Checkbox, Chip, FormControlLabel, List, ListItemButton, ListItemText, Stack, TextField, Typography} from "@mui/material";
-import {RasterDataType} from "@luciad/ria/model/tileset/RasterDataType.js";
 import {useEffect, useRef, useState} from "react";
-import {identifySource, type CreateModelOptions, type GeoTiffSource, type StackManifest} from "ria-geotiff";
+import {identifySource, type GeoTiffSource, type GeoTiffSpec, type StackManifest} from "ria-geotiff";
 import {mono} from "../shared/theme.js";
 import type {Workspace} from "../shared/workspace.js";
 
@@ -36,7 +35,7 @@ export function OpenPanel({workspace}: { workspace: Workspace }) {
         })().catch((e) => console.warn("No gallery", e));
     }, []);
 
-    const dataType = terrain ? {dataType: RasterDataType.ELEVATION} : {};
+    const dataType = terrain ? {terrain: true} : {};
     const bandList = () => names.split(/[,\s]+/).map((n) => n.trim()).filter(Boolean);
 
     /** One URL or one file: ask what it is first, so that one box opens anything. */
@@ -65,7 +64,7 @@ export function OpenPanel({workspace}: { workspace: Workspace }) {
         const given = bandList();
         const perFile = given.length === urls.length && urls.length > 1;
         const sources: GeoTiffSource[] = urls.map((url, i) => ({url, ...(perFile ? {bands: [given[i]]} : given.length ? {bands: given} : {})}));
-        await workspace.open(`${urls.length} files`, {sources, ...dataType} satisfies CreateModelOptions,
+        await workspace.open(`${urls.length} files`, {sources, ...dataType} satisfies GeoTiffSpec,
             {note: perFile ? `One band per file: ${given.join(", ")}` : "The same bands in every file: a mosaic"});
     };
 
