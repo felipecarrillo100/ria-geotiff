@@ -30,7 +30,7 @@ await page.evaluate(async (manifest) => {
     M.prototype.getTileData = function (tile, ok, fail, signal) { const e = {id: `${tile.level}/${tile.x}/${tile.y}`, t: performance.now()}; window.__asked.push(e); return original.call(this, tile, (t, d) => { e.result = "ok"; ok(t, d); }, (t, err) => { e.result = "error"; fail(t, err); }, signal); };
     window.__invalidated = 0;
     window.__errors = [];
-    const model = window.__model = await M.create({manifest, resolveReference: referenceWkt, onReadError: (e) => window.__errors.push({recovery: e.recovery, image: e.image, at: Math.round(performance.now())})});
+    const model = window.__model = await M.create({manifest}, {resolveReference: referenceWkt, onReadError: (e) => window.__errors.push({recovery: e.recovery, image: e.image, at: Math.round(performance.now())})});
     const invalidate = model.invalidate.bind(model);
     model.invalidate = () => { window.__invalidated++; invalidate(); };
     window.__name = model.getBandNames()[0];

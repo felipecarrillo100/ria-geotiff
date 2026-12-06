@@ -67,7 +67,7 @@ try {
             signal?.addEventListener("abort", () => done("aborted"));
             return original.call(this, tile, (t, d) => { done("ok"); ok(t, d); }, (t, err) => { done("error"); fail(t, err); }, signal);
         };
-        const model = await M.create({sources: tiles.map((t) => ({url: t.url})), dataType: "tileset/elevation", resolveReference: referenceWkt});
+        const model = await M.create({sources: tiles.map((t) => ({url: t.url})), terrain: true}, {resolveReference: referenceWkt});
         const view = window.workspace.view, map = view.map;
         view.addModel(model, "swissALTI3D 15×15");
         view.worldTerrainVisible = false;

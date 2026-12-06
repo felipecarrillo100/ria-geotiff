@@ -80,7 +80,7 @@ try {
         };
         window.__pending = () => asked.filter((e) => !e.result).length;
         window.__tiles = () => { const by = {}; for (const e of asked) { const k = `L${e.level} ${e.result ?? "pending"}`; by[k] = (by[k] ?? 0) + 1; } return {asked: asked.length, by}; };
-        const model = window.__model = await M.create({sources: urls.map((u) => ({url: u})), dataType: "tileset/elevation", resolveReference: referenceWkt});
+        const model = window.__model = await M.create({sources: urls.map((u) => ({url: u})), terrain: true}, {resolveReference: referenceWkt});
         const view = window.workspace.view, map = view.map;
         view.addModel(model, "swissALTI3D, first 500");
         view.worldTerrainVisible = false;

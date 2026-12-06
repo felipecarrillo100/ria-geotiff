@@ -35,7 +35,7 @@ writeFileSync(new URL(`./${name}`, import.meta.url).pathname, JSON.stringify({
     title: `swissALTI3D, a complete ${W} × ${H} km grid as terrain`,
     description: `${tiles.length} tiles of 1 km × 1 km (2 m pixels), LV95 squares ${X0}–${X0 + W - 1} by ${Y0}–${Y0 + H - 1}, near Sarnen. The newest tile of each square.`,
     attribution: "© swisstopo, swissALTI3D.",
-    dataType: "elevation",
+    terrain: true,
     sources: tiles.map((t) => ({url: t.url, bands: [{name: "elevation", unit: "m"}], crsName: "EPSG:2056"})),
 }, null, 1));
 console.log(`${name}: ${tiles.length} tiles`);

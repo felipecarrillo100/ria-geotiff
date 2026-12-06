@@ -33,7 +33,7 @@ const r = await page.evaluate(async ([manifest, LIMIT]) => {
     const onRequest = (q) => { reqs.n++; reqs.ms += q.ms; if (q.status === undefined || q.status >= 400) reqs.failed++; const m = /bytes=(\d+)-(\d+)/.exec(q.range ?? ""); if (m) reqs.bytes += Number(m[2]) - Number(m[1]) + 1; };
     const mem = () => (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null);
     const m0 = mem(), t0 = performance.now();
-    const model = await M.create({manifest, resolveReference: referenceWkt, onRequest, ...(LIMIT ? {maxConcurrentReads: LIMIT} : {})});
+    const model = await M.create({manifest}, {resolveReference: referenceWkt, onRequest, ...(LIMIT ? {limits: {concurrentReads: LIMIT}} : {})});
     const opened = {seconds: (performance.now() - t0) / 1000, requests: reqs.n, megabytes: reqs.bytes / 1048576, failed: reqs.failed, heapBefore: m0, heapAfter: mem(), levels: model.levelCount};
     const view = window.workspace.view;
     view.addModel(model, "grid");
