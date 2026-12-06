@@ -13,7 +13,7 @@ is listed here. The published 0.0.x versions are the earlier, different API.
   `cogSources` of stac-finder 1.0.0 (the same file is in stac-finder's tests, which write it). This library's
   tests check that each is a spec the model and the manifest schema accept, and open one of them. The library
   still imports nothing of stac-finder.
-- **The STAC demo runs on stac-finder 1.0.0** (`vendor/stac-finder-1.0.0.tgz`): its calls use the new names; its
+- **The STAC demo runs on stac-finder 1.0.0** (from npm, `^1.0.0`): its calls use the new names; its
   screens are the same.
 
 ### The 1.0 API (2026-12-06)

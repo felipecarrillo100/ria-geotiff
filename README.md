@@ -293,7 +293,7 @@ if any of its code ends up in `lib/`.
 
 **The library depends on no catalog library.** `npm run check:no-stac` (part of `verify`) fails if `src/`, `lib/`
 or `test/` imports one. `stac-finder` is a `devDependency` for one thing only: the STAC demo (`demo/stac.html`). It
-is installed from `vendor/` until it is on npm. The code in this README, the
+comes from npm (`stac-finder` ^1.0.0). The code in this README, the
 developer guide and the manifest specification is type-checked by `test/docs.test.ts`.
 
 ## License

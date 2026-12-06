@@ -43,7 +43,7 @@ No catalog is involved: data comes from URLs, files and manifests.
 The purpose of this demo is discovery: give it the URL of your STAC server, find data there, and put what you
 select on the map. [`stac-finder`](https://github.com/felipecarrillo100/stac-finder) finds the data and describes
 the selected items as a list of sources; ria-geotiff opens the list. The library does not depend on stac-finder
-(it is a dev dependency of this demo, installed from `vendor/`): any other way of building the list would do, and
+(it is a dev dependency of this demo, installed from npm): any other way of building the list would do, and
 the demo shows the list as the plain JSON it is.
 
 - **Connect**: the start screen asks for the URL of a STAC API, a static catalog or a collection. A few public
