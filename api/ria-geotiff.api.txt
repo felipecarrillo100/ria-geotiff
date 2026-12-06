@@ -213,6 +213,7 @@ signal?
 signers?
 
 ### CacheLimits
+blockBytes?
 blocks?
 bytes?
 tiles?
@@ -220,6 +221,7 @@ tiles?
 ### WorkLimits
 concurrentOpens?
 concurrentReads?
+memory?
 readSize?
 statisticsSize?
 

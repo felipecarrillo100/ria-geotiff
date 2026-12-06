@@ -1,28 +1,54 @@
 /**
- * Lets a fixed number of reads run at a time; the others wait their turn, in order. A tile of a large mosaic
- * touches every file under it: without a limit that is thousands of requests at once, which browsers refuse.
+ * Lets a fixed number of reads run at a time, and no more bytes than a budget; the others wait their turn, in
+ * order. A tile of a large mosaic touches every file under it: without a limit that is thousands of requests at
+ * once, which browsers refuse. A read of a file without overviews can hold hundreds of MiB: without a budget, many
+ * of them at once exhaust the tab's memory. A read of a COG holds a few MiB, so the budget never makes one wait.
  *
  * @internal
  */
 export class ReadQueue {
     private active = 0;
-    private readonly waiting: (() => void)[] = [];
+    private reserved = 0;
+    private readonly waiting: { weight: number; go: () => void }[] = [];
 
-    /** @param limit how many jobs run at once (at least 1) */
-    constructor(readonly limit: number) {}
+    /**
+     * @param limit how many jobs run at once (at least 1)
+     * @param budget how many bytes the running jobs may hold together; one job alone always runs
+     */
+    constructor(readonly limit: number, readonly budget = Infinity) {}
 
-    /** Runs `job` when a place is free, and gives the place back when it ends, however it ends. */
-    async run<T>(job: () => Promise<T>): Promise<T> {
-        if (this.active >= this.limit) await new Promise<void>((resolve) => this.waiting.push(resolve));
-        else this.active++;
+    /** The bytes the running jobs hold now (for tests). */
+    get held(): number {
+        return this.reserved;
+    }
+
+    /**
+     * Runs `job` when a place is free and its `weight` (the bytes it will hold) fits the budget, and gives both back
+     * when it ends, however it ends. Jobs start in the order they arrived: a large one is not passed by small ones.
+     */
+    async run<T>(job: () => Promise<T>, weight = 0): Promise<T> {
+        if (this.waiting.length || !this.fits(weight)) await new Promise<void>((go) => this.waiting.push({weight, go}));
+        else this.admit(weight);
         try {
             return await job();
         } finally {
-            // The place goes straight to the next in line, or becomes free.
-            const next = this.waiting.shift();
-            if (next) next();
-            else this.active--;
+            this.active--;
+            this.reserved -= weight;
+            while (this.waiting.length && this.fits(this.waiting[0].weight)) {
+                const next = this.waiting.shift()!;
+                this.admit(next.weight);
+                next.go();
+            }
         }
+    }
+
+    private fits(weight: number): boolean {
+        return this.active < this.limit && (this.active === 0 || this.reserved + weight <= this.budget);
+    }
+
+    private admit(weight: number): void {
+        this.active++;
+        this.reserved += weight;
     }
 }
 

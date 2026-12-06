@@ -84,18 +84,25 @@ describe("a COG of any size reads small blocks", () => {
         expect(await allTiles(model, 2)).toBe(model.getTileRowCount(2)! * model.getTileColumnCount(2)!);
         expect(measure.peakInFlight).toBeLessThanOrEqual(24 * 4 * 256 * 1024);
     });
+
+    it("a COG's reads never wait for the budget: all of a level run at once, as before", async () => {
+        server = await startRangeServer();
+        const model = await GeoTiffTileSetModel.create({url: `${server.url}/big-cog.tif`}, {pool: null, limits: {readSize: 4}});
+        expect(await allTiles(model, 3)).toBe(64);
+        // More than one read was in flight at a time (the default budget, 512 MiB, holds hundreds of them).
+        expect(measure.peakInFlight).toBeGreaterThan(256 * 1024);
+    });
 });
 
-// Today's behaviour of a plain file, measured. These tests describe the gaps; the steps that close them change
-// what they expect.
-describe("a large file without overviews, today", () => {
-    it("gap 1: the limit is per read, so the reads in flight together decode more than it", async () => {
+describe("a large file without overviews", () => {
+    it("the reads in flight together stay within limits.memory", async () => {
         server = await startRangeServer();
-        const model = await GeoTiffTileSetModel.create({url: `${server.url}/big-no-overviews.tif`}, {pool: null, limits: {readSize: 40}});
         // Level 1: 2 x 2 tiles, each read from the full-resolution image: 2048 x 2048 Float32, 16 MiB of blocks and
-        // 16 MiB returned, 32 MiB a read: each is under the limit, the four together are not.
+        // 16 MiB returned, 32 MiB a read. Without a budget the four run at once (64 MiB of blocks were measured
+        // before 1.1.0); with 40 MiB, one at a time.
+        const model = await GeoTiffTileSetModel.create({url: `${server.url}/big-no-overviews.tif`}, {pool: null, limits: {readSize: 40, memory: 40}});
         expect(await allTiles(model, 1)).toBe(4);
-        expect(measure.peakInFlight).toBeGreaterThan(40 * MiB);
+        expect(measure.peakInFlight).toBeLessThanOrEqual(16 * MiB);
     });
 
     it("a tile whose strips are over the limit is not decoded, however small its window", async () => {
@@ -134,5 +141,46 @@ describe("the projection a file holds, today", () => {
         expect(JSON.stringify(info)).not.toContain("7.123");
         const none = await GeoTiffTileSetModel.infoFromURL(`${server.url}/no-crs.tif`);
         expect(none.crsName).toBeNull();
+    });
+});
+
+describe("the read queue and the block cache", () => {
+    it("admits reads by count and by bytes, in arrival order, and always one alone", async () => {
+        const {ReadQueue} = await import("../src/readQueue.js");
+        const queue = new ReadQueue(4, 100);
+        const order: string[] = [];
+        let release!: () => void;
+        const gate = new Promise<void>((r) => { release = r; });
+        const job = (name: string) => async () => { order.push(`start ${name}`); await gate; order.push(`end ${name}`); };
+        const runs = [queue.run(job("a"), 60), queue.run(job("b"), 60), queue.run(job("c"), 10), queue.run(job("huge"), 500)];
+        await new Promise((r) => setTimeout(r, 0));
+        // b does not fit beside a; c waits behind b (no passing), huge waits too.
+        expect(order).toEqual(["start a"]);
+        expect(queue.held).toBe(60);
+        release();
+        await Promise.all(runs);
+        expect(order.filter((o) => o.startsWith("start"))).toEqual(["start a", "start b", "start c", "start huge"]);
+        expect(queue.held).toBe(0);
+    });
+
+    it("evicts decoded blocks by bytes as well as by count", async () => {
+        const {DecodedBlockCache} = await import("../src/blockCache.js");
+        const cache = new DecodedBlockCache(96, 3000);
+        const image = {} as never;
+        cache.attach(image);
+        const tiles = (image as unknown as { tiles: unknown[] }).tiles;
+        for (let i = 0; i < 5; i++) tiles[i] = Promise.resolve({data: new ArrayBuffer(1000)});
+        await new Promise((r) => setTimeout(r, 0));
+        expect(cache.size).toBe(3);
+        expect(cache.heldBytes).toBe(3000);
+        expect(tiles[0]).toBeUndefined();
+        expect(tiles[4]).toBeDefined();
+    });
+
+    it("refuses a budget or a cache size that is not a positive number", async () => {
+        server = await startRangeServer();
+        const url = `${server.url}/big-cog.tif`;
+        await expect(GeoTiffTileSetModel.create({url}, {pool: null, limits: {memory: 0}})).rejects.toThrow(/limits\.memory/);
+        await expect(GeoTiffTileSetModel.create({url}, {pool: null, cache: {blockBytes: -1}})).rejects.toThrow(/cache\.blockBytes/);
     });
 });

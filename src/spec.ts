@@ -345,6 +345,13 @@ export interface CacheLimits {
      * Neighbouring tiles reuse a decoded block instead of decoding it again.
      */
     blocks?: number;
+    /**
+     * The largest amount of decoded file blocks kept, in MiB. Default 128. The blocks of a COG are small, so
+     * `blocks` decides; the strips of a file that is not a COG can be tens of MiB each, so this does.
+     *
+     * @since 1.1.0
+     */
+    blockBytes?: number;
 }
 
 /**
@@ -367,8 +374,20 @@ export interface WorkLimits {
      * The largest amount of data one read may decode, in MiB. Default 256. A file without overviews is read at full
      * resolution even zoomed out; a read over the limit is not made: its area is shown as no data and reported as a
      * {@link GeoTiffReadError}, and it appears when zoomed in. `Infinity` turns the guard off.
+     *
+     * What a read decodes counts the blocks it touches, whole (a strip spans the full image width), and the array
+     * it returns; since 1.1.0 (before, only the window's pixels were counted).
      */
     readSize?: number;
+    /**
+     * The most the reads running at the same time may decode together, in MiB. Default 512. A read waits its turn
+     * while the others hold the rest; one read alone always runs (up to `readSize`). A read of a COG decodes a few
+     * MiB, so it never waits; reads of a file without overviews, zoomed out, run one or two at a time instead of
+     * `concurrentReads` at once. Shared by a model and its twins.
+     *
+     * @since 1.1.0
+     */
+    memory?: number;
     /**
      * The number of sample points along the longer side of the area used for statistics. Default 512. Larger values
      * give more precise stretches and cost more reads.

@@ -26,8 +26,8 @@ export const SOURCE_KEYS = ["url", "file", "bands", "period", "scale", "offset",
 export const DEFAULT_KEYS: (keyof SourceDefaults)[] = ["nodata", "resampling", "scale", "offset", "crsName", "sign", "access", "lazy"];
 const RUNTIME_KEYS = ["credentials", "requestHeaders", "requestParameters", "access", "signers", "rewriteUrl", "resolveReference", "resolve",
     "onRequest", "onProgress", "onReadError", "pool", "cache", "limits", "signal"];
-const CACHE_KEYS = ["tiles", "bytes", "blocks"];
-const LIMIT_KEYS = ["concurrentReads", "concurrentOpens", "readSize", "statisticsSize"];
+const CACHE_KEYS = ["tiles", "bytes", "blocks", "blockBytes"];
+const LIMIT_KEYS = ["concurrentReads", "concurrentOpens", "readSize", "memory", "statisticsSize"];
 
 /** Where the options of earlier versions went: named in the message, so that the fix is one edit. */
 const MOVED: Record<string, string> = {
@@ -195,9 +195,11 @@ export async function resolveSpec(spec: GeoTiffSpec, runtime: GeoTiffRuntime = {
         ...(cache?.tiles !== undefined ? {cacheSize: cache.tiles} : {}),
         ...(cache?.bytes !== undefined ? {byteCacheSize: cache.bytes} : {}),
         ...(cache?.blocks !== undefined ? {decodedBlocks: cache.blocks} : {}),
+        ...(cache?.blockBytes !== undefined ? {decodedBlockBytes: cache.blockBytes} : {}),
         ...(limits?.concurrentReads !== undefined ? {maxConcurrentReads: limits.concurrentReads} : {}),
         ...(limits?.concurrentOpens !== undefined ? {maxConcurrentOpens: limits.concurrentOpens} : {}),
         ...(limits?.readSize !== undefined ? {maxReadSize: limits.readSize} : {}),
+        ...(limits?.memory !== undefined ? {maxMemory: limits.memory} : {}),
         ...(limits?.statisticsSize !== undefined ? {statisticsSize: limits.statisticsSize} : {}),
         ...(base !== undefined ? {base} : {}),
     };

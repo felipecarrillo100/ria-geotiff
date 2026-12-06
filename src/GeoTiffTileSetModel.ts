@@ -117,7 +117,9 @@ export interface EngineOptions extends HttpAccessOptions {
     onProgress?: (progress: { opened: number; total: number }) => void;
     maxConcurrentReads?: number;
     maxReadSize?: number;
+    maxMemory?: number;
     decodedBlocks?: number;
+    decodedBlockBytes?: number;
     statisticsSize?: number;
     signers?: readonly UrlSigner[];
     rewriteUrl?: (url: string) => string;
@@ -605,6 +607,12 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         if (options.maxReadSize !== undefined && !(options.maxReadSize > 0)) {
             throw new RangeError(`maxReadSize must be a positive number of MiB, got ${options.maxReadSize}`);
         }
+        if (options.maxMemory !== undefined && !(options.maxMemory > 0)) {
+            throw new RangeError(`limits.memory must be a positive number of MiB, got ${options.maxMemory}`);
+        }
+        if (options.decodedBlockBytes !== undefined && !(options.decodedBlockBytes > 0)) {
+            throw new RangeError(`cache.blockBytes must be a positive number of MiB, got ${options.decodedBlockBytes}`);
+        }
         if (options.maxConcurrentReads !== undefined && !(Number.isInteger(options.maxConcurrentReads) && options.maxConcurrentReads >= 1)) {
             throw new RangeError(`maxConcurrentReads must be a whole number of at least 1, got ${options.maxConcurrentReads}`);
         }
@@ -618,7 +626,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         if (options.referenceId !== undefined && !options.reference) {
             options = {...options, reference: await referenceFor(options.referenceId, options.resolveReference)};
         }
-        const blocks = new DecodedBlockCache(options.decodedBlocks ?? 96);
+        const blocks = new DecodedBlockCache(options.decodedBlocks ?? 96, (options.decodedBlockBytes ?? DEFAULT_BLOCK_CACHE_MIB) * 1048576);
         const http: HttpState = {credentials: options.credentials, requestHeaders: options.requestHeaders, requestParameters: options.requestParameters};
         // Each file is one small request (its header), eight at a time: a mosaic of hundreds of tiles takes a while.
         let filesOpen = 0;
@@ -696,7 +704,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         }
         const period = options.period ?? periods[periods.length - 1] ?? null;
         const shared: Shared = {entries: new Map(), bytes: 0, inflight: new Map(), listeners: new Set(), reported: new Set(),
-            reads: new ReadQueue(options.maxConcurrentReads ?? DEFAULT_CONCURRENT_READS), http, models: 0};
+            reads: new ReadQueue(options.maxConcurrentReads ?? DEFAULT_CONCURRENT_READS, (options.maxMemory ?? DEFAULT_MEMORY_MIB) * 1048576), http, models: 0};
         if (options.onReadError) shared.listeners.add(options.onReadError);
         const base = {reference, files, bands, deferred, extent, finest, all, options, shared, source, period};
         if (elevationRequested) {
@@ -1749,9 +1757,10 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         if (x1 > x0 && y1 > y0) {
             const samples = sources.map((s) => s.parts[0].sample);
             // Over the limit (big strips): the general path refuses the read and reports it.
-            if (readCost(file.images[k], [x0, y0, x1, y1], samples.length).total > this._maxReadBytes) return null;
+            const cost = readCost(file.images[k], [x0, y0, x1, y1], samples.length).total;
+            if (cost > this._maxReadBytes) return null;
             const raster = await this._shared.reads.run(() => file.images[k].readRasters({window: [x0, y0, x1, y1], samples, interleave: true,
-                pool: this.pool() ?? undefined})) as unknown as Uint8Array;
+                pool: this.pool() ?? undefined}), cost) as unknown as Uint8Array;
             // Channel tables from the style itself: 0..255 through stretch and gamma.
             const ramp = new Float32Array(256);
             for (let v = 0; v < 256; v++) ramp[v] = v;
@@ -1893,7 +1902,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
             const maskImage = file.masks[k];
             [rasters, mask] = await Promise.all([
                 this.readWithRetry(file, k, window, samples, signal),
-                maskImage ? this._shared.reads.run(() => maskImage.readRasters({window, pool: this.pool() ?? undefined}))
+                maskImage ? this._shared.reads.run(() => maskImage.readRasters({window, pool: this.pool() ?? undefined}), readCost(maskImage, window, 1).total)
                     .then((m) => (Array.isArray(m) ? m[0] : m) as unknown as NumericArray) : Promise.resolve(null),
             ]);
         } catch (error) {
@@ -2028,7 +2037,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
     }
 
     private async readWithRetry(file: OpenFile, k: number, window: number[], samples: number[], signal: AbortSignal | null): Promise<NumericArray[]> {
-        this.checkReadSize(file, k, window, samples.length);
+        const cost = this.checkReadSize(file, k, window, samples.length);
         const read = async () => {
             const image = file.images[k];
             const options = {window, pool: this.pool() ?? undefined, signal: signal ?? undefined};
@@ -2045,7 +2054,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         const attempt = async () => {
             const tiff = file.tiff, before = requestsNotThrough(tiff);
             try {
-                const values = await this._shared.reads.run(read);
+                const values = await this._shared.reads.run(read, cost);
                 // The file reads again: an outage that was reported is over, and the next one is reported anew.
                 if (file.outages?.size) {
                     file.outages.forEach((key) => this._shared.reported.delete(key));
@@ -2540,6 +2549,9 @@ function describeImage(images: GeoTIFFImage[], tiff: GeoTIFF): GeoTiffTileSetMod
 /** Default of {@link GeoTiffSpec}, in MiB. */
 const DEFAULT_MAX_READ_MIB = 256;
 const DEFAULT_CONCURRENT_READS = 24;
+/** Defaults of `limits.memory` and `cache.blockBytes`, in MiB. */
+const DEFAULT_MEMORY_MIB = 512;
+const DEFAULT_BLOCK_CACHE_MIB = 128;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
