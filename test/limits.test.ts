@@ -91,19 +91,37 @@ describe("a COG of any size reads small blocks", () => {
 describe("a large file without overviews, today", () => {
     it("gap 1: the limit is per read, so the reads in flight together decode more than it", async () => {
         server = await startRangeServer();
-        const model = await GeoTiffTileSetModel.create({url: `${server.url}/big-no-overviews.tif`}, {pool: null, limits: {readSize: 16}});
-        // Level 1: 2 x 2 tiles, each read from the full-resolution image: 2048 x 2048 Float32 = 16 MiB each.
+        const model = await GeoTiffTileSetModel.create({url: `${server.url}/big-no-overviews.tif`}, {pool: null, limits: {readSize: 40}});
+        // Level 1: 2 x 2 tiles, each read from the full-resolution image: 2048 x 2048 Float32, 16 MiB of blocks and
+        // 16 MiB returned, 32 MiB a read: each is under the limit, the four together are not.
         expect(await allTiles(model, 1)).toBe(4);
-        expect(measure.peakInFlight).toBeGreaterThan(16 * MiB);
-        console.log(`no overviews, level 1: ${(measure.peakInFlight / MiB).toFixed(0)} MiB in flight with readSize 16 MiB`);
+        expect(measure.peakInFlight).toBeGreaterThan(40 * MiB);
     });
 
-    it("gap 2: the check counts the window, not the strips geotiff.js decodes", async () => {
+    it("a tile whose strips are over the limit is not decoded, however small its window", async () => {
         server = await startRangeServer();
-        const model = await GeoTiffTileSetModel.create({url: `${server.url}/big-strips.tif`}, {pool: null, limits: {readSize: 4}});
+        const errors: string[] = [];
+        const model = await GeoTiffTileSetModel.create({url: `${server.url}/big-strips.tif`},
+            {pool: null, limits: {readSize: 4}, onReadError: (e) => errors.push(e.cause instanceof Error ? (e.cause as Error & { code?: string }).code ?? "" : "")});
         const finest = model.levelCount - 1;
         await tileData(model, {level: finest, x: 0, y: 0});
-        // The tile's window is 256 x 256 bytes (64 KiB), under the 4 MiB limit; its strip is 4096 x 2048 = 8 MiB.
+        // The window is 256 x 256 bytes (64 KiB); the strip it touches is 4096 x 2048 = 8 MiB: refused, not read.
+        expect(measure.blocksPerRead).toEqual([]);
+        expect(errors).toContain("read.too-large");
+    });
+
+    it("the same in the 8-bit path that skips styling (a file without no-data)", async () => {
+        server = await startRangeServer();
+        const model = await GeoTiffTileSetModel.create({sources: [{url: `${server.url}/big-strips.tif`, nodata: null}]}, {pool: null, limits: {readSize: 4}});
+        await tileData(model, {level: model.levelCount - 1, x: 0, y: 0});
+        expect(measure.blocksPerRead).toEqual([]);
+    });
+
+    it("strips within the limit are read as before", async () => {
+        server = await startRangeServer();
+        const model = await GeoTiffTileSetModel.create({url: `${server.url}/big-strips.tif`}, {pool: null, limits: {readSize: 16}});
+        const tile = await tileData(model, {level: model.levelCount - 1, x: 0, y: 0});
+        expect(tile.data).toBeDefined();
         expect(Math.max(...measure.blocksPerRead)).toBe(8 * MiB);
     });
 });

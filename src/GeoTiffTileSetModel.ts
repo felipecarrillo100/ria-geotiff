@@ -13,6 +13,7 @@ import {fromArrayBuffer, fromBlob, type GeoTIFF, type GeoTIFFImage, type Pool} f
 
 import {DecodedBlockCache} from "./blockCache.js";
 import {isTransientReadError, markTransient, ReadQueue} from "./readQueue.js";
+import {readCost} from "./readCost.js";
 import {
     chooseImage, DEFAULT_ELEVATION_TILE_SIZE, elevationTileStructure, interpolate, samplePositions, sampleWindow,
 } from "./elevation.js";
@@ -1747,8 +1748,10 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         const out = new Uint8ClampedArray(n * n * 4);
         if (x1 > x0 && y1 > y0) {
             const samples = sources.map((s) => s.parts[0].sample);
-            const raster = await file.images[k].readRasters({window: [x0, y0, x1, y1], samples, interleave: true,
-                pool: this.pool() ?? undefined}) as unknown as Uint8Array;
+            // Over the limit (big strips): the general path refuses the read and reports it.
+            if (readCost(file.images[k], [x0, y0, x1, y1], samples.length).total > this._maxReadBytes) return null;
+            const raster = await this._shared.reads.run(() => file.images[k].readRasters({window: [x0, y0, x1, y1], samples, interleave: true,
+                pool: this.pool() ?? undefined})) as unknown as Uint8Array;
             // Channel tables from the style itself: 0..255 through stretch and gamma.
             const ramp = new Float32Array(256);
             for (let v = 0; v < 256; v++) ramp[v] = v;
@@ -2004,18 +2007,22 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
     }
 
     /**
-     * Throws a `"read.too-large"` error when reading `window` of image `k` would decode more than `limits.readSize`: its
-     * pixels times `bands` (3 for colour models read as RGB) times the bytes per sample, plus a mask image's byte.
+     * Throws a `"read.too-large"` error when reading `window` of image `k` would hold more than `limits.readSize`:
+     * the blocks geotiff.js decodes for it (whole tiles or strips) and the array it returns ({@link readCost}).
+     *
+     * @returns the cost of the read, in bytes
      */
-    private checkReadSize(file: OpenFile, k: number, window: number[], bands: number): void {
+    private checkReadSize(file: OpenFile, k: number, window: number[], bands: number): number {
         const image = file.images[k];
-        const pixels = (window[2] - window[0]) * (window[3] - window[1]);
-        const bytes = pixels * ((file.colourModel ? 3 : bands) * Math.ceil(bitsPerSampleOf(image) / 8) + (file.masks[k] ? 1 : 0));
-        if (bytes <= this._maxReadBytes) return;
+        const cost = readCost(image, window, file.colourModel ? 3 : bands, !!file.masks[k]);
+        if (cost.total <= this._maxReadBytes) return cost.total;
         const mib = (n: number) => `${Math.round(n / 1048576).toLocaleString("en-US")} MiB`;
+        // Big blocks (strips) or a coarse view of a file without overviews: the advice is the same.
+        const why = cost.blocks > 4 * cost.output ? `its blocks are large (${image.getTileWidth()} × ${image.getTileHeight()} pixels)`
+            : "the file has no overview this coarse";
         throw new GeoTiffModelError(
-            `reading ${window[2] - window[0]} × ${window[3] - window[1]} pixels of image ${k} would decode ${mib(bytes)}, over maxReadSize`
-            + ` (${mib(this._maxReadBytes)}): the file has no overview this coarse. Zoom in, convert it to a COG`
+            `reading ${window[2] - window[0]} × ${window[3] - window[1]} pixels of image ${k} would decode ${mib(cost.total)}, over maxReadSize`
+            + ` (${mib(this._maxReadBytes)}): ${why}. Zoom in, convert it to a COG`
             + " (gdal_translate -of COG), or raise maxReadSize",
             "READ_TOO_LARGE");
     }

@@ -227,7 +227,8 @@ describe("maxReadSize: no read decodes more than the limit", () => {
         const info = plain.getModelInfo();
         expect(info.zoomedOutBytes).toBe(info.width * info.height * info.bytesPerPixel);
         // A limit of a fraction of the image: the whole-file read of level 0 is refused, a deepest-level tile is not.
-        const limit = info.zoomedOutBytes / 4 / 1048576;
+        // (Half: a read costs the blocks it decodes too, and one 64 x 64 block of this 128 x 96 file is a quarter.)
+        const limit = info.zoomedOutBytes / 2 / 1048576;
         const model = await GeoTiffTileSetModel.create({file: file(), ...options}, {pool: null, onReadError: (e) => received.push(e), limits: {readSize: limit}});
         const zoomedOut = await tileData(model, {level: 0, x: 0, y: 0});
         expect(received[0]).toMatchObject({code: "read.failed", recovery: "nodata", image: 0});
