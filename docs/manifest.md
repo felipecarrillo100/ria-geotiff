@@ -59,7 +59,7 @@ errors too, each reported by name, so typos are reported rather than ignored.
 | `period` | string | Optional. The period shown first, for a time series; default the last one. |
 | `terrain` | `true`, or an object | Optional. Opens terrain instead of imagery (then no `style`). The object says how the heights are made: `height` (a band or an expression), `tileSize`, `noDataHeight`. |
 | `reference` | string | Optional. The identifier of the coordinate reference of every source (`"EPSG:32633"`, `"CRS:1"` for pixel coordinates), overriding what the files declare; default the files' own. |
-| `style` | style, or string | Optional. The style shown first: a style, or the id of a ready-made one (`"true-color"`, `"ndvi"`). Default an automatic one (true colour when red, green and blue exist). |
+| `style` | style, or string | Optional. The style shown first: a style, or the id of a ready-made one (`"true-color"`, `"ndvi"`). Default an automatic one (true colour when red, green and blue exist). Its `mask` may hold polygon rules, `{"geometry": <GeoJSON>}` (since 1.3.0). |
 | `styles` | object | Optional. Further named styles, for a style picker. |
 | `tileSize` | integer | Optional. Imagery tile size in pixels, from 16 to 4096. Default 256. |
 

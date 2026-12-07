@@ -10,7 +10,7 @@ them as **imagery** styled with band math in the browser, or uses them as **terr
   listeners, cache sizes and limits.
 - **Bands described once**: a name, and optionally a role (`red`, `nir`), aliases, a title, unit, scale and offset,
   statistics. A style written by meaning, `(nir - red) / (nir + red)`, works whatever the bands are called.
-- **Styles** as JSON: composites, indices from expressions, colour ramps, class tables, masks, statistics-based
+- **Styles** as JSON: composites, indices from expressions, colour ramps, class tables, masks (by value or by GeoJSON polygon), statistics-based
   stretches. A ready-made style is one word (`style: "ndvi"`), and so is a ready-made ramp (`colorMap: "rdylgn"`).
   Restyling costs no requests.
 - **Terrain** (`terrain: true`) in the tile layout LuciadFusion uses for its elevation.
@@ -105,7 +105,8 @@ await model.setStyle("ndvi");                                                   
   class table, a band a mask tests by `values` or `bits`. `resampling` on the source overrides.
 - Renders: `rgb`, `pseudocolor` (`band` or `expression` through a ramp or class table), `custom` (your own paint).
 - Stretches: `[min, max]`, `{type: "percentile", low, high}` (default 2–98), `{type: "stddev", n}`, `{type: "minmax"}`.
-- Masks: `{band, values}`, `{band, bits}`, `{band, range}`, `{expression}`, with `invert`.
+- Masks: `{band, values}`, `{band, bits}`, `{band, range}`, `{expression}`, and `{geometry}` (a GeoJSON polygon:
+  only the area shown, or with `invert` cut out), each with `invert`.
 - Expressions are parsed by a fixed grammar: only its operators, functions and band names exist, so user-typed
   expressions are safe. The parsed tree is compiled to a loop (or interpreted, under a strict Content Security
   Policy); a tree built by hand is held to the same grammar before it is used.
