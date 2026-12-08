@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.2 (2026-12-07)
+
+- **`identifySource` no longer misreads a manifest the second time behind a server that compresses partial
+  answers.** Such a server (the npm `serve`) counts the range in uncompressed bytes, against HTTP; once the browser
+  had the file in its cache, it answered the probe cut at the compressed size, and on another origin the page cannot
+  see that (`Content-Range` is not exposed). The probes of `identifySource` and `probeCog` are no longer answered
+  from the browser cache (`cache: "no-store"`), JSON from a partial answer that does not parse is read once more
+  with a plain GET (which also covers a proxy or CDN in between), and a GeoTIFF header shorter than the answer
+  says is reported as cut instead of misread. Found by MapEvolution.
+
 ## 1.1.1 (2026-12-06)
 
 - **Overviews the COG probe did not reach are no longer reported as missing.** When a file's directories are spread

@@ -325,7 +325,7 @@ export function urlReader(url: string, options: ProbeCogOptions): { reader: Read
         }
         let response: Response;
         try {
-            response = await accessFetch(target, access, {headers: {Range: `bytes=${offset}-${offset + length - 1}`}, signal}, fetch,
+            response = await accessFetch(target, access, {headers: {Range: `bytes=${offset}-${offset + length - 1}`}, cache: "no-store", signal}, fetch,
                 {onRequest: options.onRequest, kind: "source", url});
         } catch (e) {
             if (signal?.aborted) throw signal.reason;
@@ -343,6 +343,15 @@ export function urlReader(url: string, options: ProbeCogOptions): { reader: Read
         // A server that ignores Range answers 200 with the whole file: keep only the bytes asked for.
         const skip = response.status === 206 ? 0 : offset;
         const bytes = await readRange(response, skip, length, signal);
+        // A partial answer shorter than asked, before the end of the file it says it has: cut short on the way (a
+        // server that compresses partial answers, with a cache in between). Said, not misread. Without a readable
+        // Content-Range (another origin that does not expose it) the end of the file cannot be told from a cut.
+        const total = Number(/\/(\d+)\s*$/.exec(response.headers.get("Content-Range") ?? "")?.[1]);
+        if (response.status === 206 && Number.isFinite(total) && bytes.length < Math.min(length, total - offset)) {
+            failure = fail(`the server answered ${bytes.length} of the ${Math.min(length, total - offset)} bytes asked for at ${offset}; `
+                + "a server that compresses partial answers (206) can cut them short", 0);
+            throw failure;
+        }
         return bytes;
     };
     return {reader, failed: (e) => failure !== undefined && e === failure};
