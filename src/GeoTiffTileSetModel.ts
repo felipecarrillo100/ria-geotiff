@@ -26,7 +26,7 @@ import {areaExtent, columnOf, gridOfMainImage, gridOfOverview, rowOf, type Raste
 import {PixelMeaningEnum} from "./interfaces.js";
 import {encodeLuciadElevationPng} from "./luciadElevationPng.js";
 import {defaultPool, mapLimited, openURL, readImages, requestsNotThrough, resolveReference, transferOf} from "./shared.js";
-import {colorMapOf, colourSampleNames, gdalBandDescription, gdalScaleOffset, geoKeysOf, isMaskImage, photometricOf} from "./tiff.js";
+import {colorMapOf, colourSampleNames, gdalBandDescription, gdalScaleOffset, geoKeysOf, isMaskImage, loadColorMap, photometricOf} from "./tiff.js";
 import {
     analyzePixelFormat, bitsPerSampleOf, canRepresentElevation, detectSamplingMode, isConvertedToRGB,
     referenceIdentifierFromGeoKeys, sampleFormatOf, sampleTypeName, type NumericArray,
@@ -2786,6 +2786,8 @@ async function openInput(input: EngineSource, options: EngineOptions, blocks: De
     images.forEach((image) => blocks.attach(image));
     const main = images[0];
     const colourModel = isConvertedToRGB(photometricOf(main)) && bitsPerSampleOf(main) === 8;
+    // The palette, loaded once: the resampling default and the default style read it.
+    await loadColorMap(main);
     return {
         index: 0, access, input, url, tiff, images, grids, masks, blocks, sign: input.file !== undefined ? undefined : sign,
         nodata: input.nodata !== undefined ? input.nodata : main.getGDALNoData() ?? null,

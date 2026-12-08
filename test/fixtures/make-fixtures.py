@@ -117,3 +117,22 @@ run("gdal_translate", "-q", "-of", "GTiff", "-co", "TILED=YES", "-co", "BLOCKXSI
 run("gdal_translate", "-q", "-of", "GTiff", "-co", "TILED=YES", "-co", "BLOCKXSIZE=64", "-co", "BLOCKYSIZE=64", "-co", "COMPRESS=NONE",
     "elevation-3857-float32.tif", "not-cog-ifd-at-end.tif")
 run("gdaladdo", "-q", "-r", "average", "not-cog-ifd-at-end.tif", "2", "4")
+
+# 9. A palette file: the SCL classes with a colour table (class c: red 20 * c, green 255 - 20 * c, blue 7 * c; the
+#    rest of the 256 entries black), as a COG and as a plain GeoTIFF in strips, placed in EPSG:3857 (64 x 64 pixels of
+#    20 m). Made from s2-scl-20m.tif through a VRT (no Python bindings needed for this step).
+import re
+def palette_vrt(target):
+    run("gdal_translate", "-q", "-of", "VRT", "-a_srs", "EPSG:3857", "-a_ullr", "1000000", "6000000", "1001280", "5998720",
+        "s2-scl-20m.tif", target)
+    path = os.path.join(HERE, target)
+    text = open(path).read()
+    entries = "".join(f'<Entry c1="{min(255, 20 * c)}" c2="{max(0, 255 - 20 * c)}" c3="{min(255, 7 * c)}" c4="255"/>' if c < 12
+                      else '<Entry c1="0" c2="0" c3="0" c4="255"/>' for c in range(256))
+    text = re.sub(r"<ColorInterp>\w+</ColorInterp>", "", text)
+    text = re.sub(r"(<VRTRasterBand[^>]*>)", r"\1<ColorInterp>Palette</ColorInterp><ColorTable>" + entries + "</ColorTable>", text, count=1)
+    open(path, "w").write(text)
+palette_vrt("palette.vrt")
+run("gdal_translate", "-q", "-of", "COG", "-co", "BLOCKSIZE=64", "-co", "COMPRESS=DEFLATE", "-co", "OVERVIEW_RESAMPLING=NEAREST", "palette.vrt", "palette-uint8.tif")
+run("gdal_translate", "-q", "-of", "GTiff", "-co", "TILED=NO", "-co", "COMPRESS=DEFLATE", "palette.vrt", "palette-uint8-strips.tif")
+os.remove(os.path.join(HERE, "palette.vrt"))

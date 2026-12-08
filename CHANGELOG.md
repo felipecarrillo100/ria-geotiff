@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0 (2026-12-08)
+
+### Fixed
+
+- **Palette files open.** A GeoTIFF with a colour table (a class per pixel, the `ColorMap` tag) could not be
+  opened since 1.0.0 (`Field 'ColorMap' (320) is deferred`): geotiff.js 3 loads that tag on demand, and it was read
+  synchronously. It is now loaded when the file opens; the default style is the file's table, as documented.
+
 ## 1.1.2 (2026-12-07)
 
 - **`identifySource` no longer misreads a manifest the second time behind a server that compresses partial
