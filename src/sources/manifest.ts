@@ -7,7 +7,9 @@
  * Specification: docs/manifest.md. JSON Schema: schema/ria-geotiff-stack-1.schema.json.
  */
 import type {EngineOptions, EngineSource, GeoTiffTileSetModel} from "../GeoTiffTileSetModel.js";
-import {modelInputs, modelSources} from "../GeoTiffTileSetModel.js";
+import {modelDefaults, modelInputs, modelSources} from "../GeoTiffTileSetModel.js";
+import {DEFAULT_ELEVATION_TILE_SIZE} from "../elevation.js";
+import {presetStyle, STYLE_PRESETS} from "../rs/presets.js";
 import type {HttpAccessOptions} from "../fileutils.js";
 import {accessFetch, readText, withoutQuery, type AccessHook, type RiaGeoTiffRequest, type RiaGeoTiffRequestListener} from "../http.js";
 import {RiaGeoTiffError, type RiaGeoTiffProblem} from "../errors.js";
@@ -306,6 +308,21 @@ export function resolveUrl(url: string, base: string | undefined): string {
 }
 
 /**
+ * What {@link toManifest} adds to a manifest, and how it writes it.
+ *
+ * @category Manifests
+ * @since 1.2.0
+ */
+export interface ManifestDetails extends Pick<StackManifest, "title" | "description" | "attribution" | "styles"> {
+    /**
+     * Leaves out what opening the manifest finds again (the file's bands and metadata, the default style and
+     * terrain options, the last period): a shorter manifest that opens the same model. Default `false`: everything
+     * is written. Never written into the manifest.
+     */
+    compact?: boolean;
+}
+
+/**
  * The manifest of a model whose sources were opened from URLs: {@link GeoTiffTileSetModel.spec} with a manifest's
  * envelope (`type`, `version`, and the `title`, `description`, `attribution` and named `styles` given here).
  *
@@ -318,8 +335,17 @@ export function resolveUrl(url: string, base: string | undefined): string {
  * `computeStatistics`. URLs are written unsigned, as the sources were opened: the sources of a model opened from a
  * manifest have absolute URLs.
  *
+ * **Compact** (`{compact: true}`, since 1.2.0): what opening the manifest finds again is left out, and the model
+ * opens the same: the bands a file names (no `bands` given), the scale, offset and resampling a file's metadata
+ * gives, the default style (or a ready-made style's id instead of the style), the default terrain options
+ * (`terrain: true`), and the period when it is the last. What the application gave is always written. A plain COG
+ * becomes `{type, version, sources: [{url}]}`. A compact manifest relies on the files and on this library's defaults
+ * as they are when it is opened: use it to save a layer in an application; use the full manifest to share or archive
+ * one, or when the files may change (a file whose band descriptions change gives other band names).
+ *
  * @param model the model to describe
- * @param details `title`, `description`, `attribution` and named `styles` to add to the manifest. Default none.
+ * @param details `title`, `description`, `attribution` and named `styles` to add to the manifest, and `compact`.
+ *   Default none.
  * @returns the manifest, ready for `JSON.stringify`
  * @throws `RangeError` when a source was not opened from a URL, or the style uses functions (a `custom` render or a
  *   function colour map)
@@ -333,12 +359,14 @@ export function resolveUrl(url: string, base: string | undefined): string {
  * const model = await GeoTiffTileSetModel.create({url});
  * map.layerTree.addChild(new RasterTileSetLayer(model, {label: "COG"}));
  * const json = JSON.stringify(toManifest(model, {title: "My view"}), null, 2);
+ * const saved = JSON.stringify(toManifest(model, {compact: true}));   // {"type":…,"version":1,"sources":[{"url":…}]}
  * ```
  *
  * @category Manifests
  */
-export function toManifest(model: GeoTiffTileSetModel, details: Pick<StackManifest, "title" | "description" | "attribution" | "styles"> = {}): StackManifest {
-    return {type: MANIFEST_TYPE, version: 1, ...details, ...describe(model, true)} as StackManifest;
+export function toManifest(model: GeoTiffTileSetModel, details: ManifestDetails = {}): StackManifest {
+    const {compact, ...envelope} = details;
+    return {type: MANIFEST_TYPE, version: 1, ...envelope, ...describe(model, true, compact === true)} as StackManifest;
 }
 
 /**
@@ -388,7 +416,7 @@ function saidOnce(sources: ManifestSource[]): { sources: ManifestSource[]; defau
         ...(Object.keys(catalog).length ? {bandDescriptions: catalog} : {})};
 }
 
-function describe(model: GeoTiffTileSetModel, strict: boolean): Omit<StackManifest, "type" | "version"> {
+function describe(model: GeoTiffTileSetModel, strict: boolean, compact = false): Omit<StackManifest, "type" | "version"> {
     const opened = modelInputs(model);
     const byInput = new Map<number, { bands: { sample: number; description: BandDescription }[]; scale: number; offset: number; resampling: string }>();
     const declared = (input: number, name: string): BandDescription | undefined =>
@@ -407,8 +435,10 @@ function describe(model: GeoTiffTileSetModel, strict: boolean): Omit<StackManife
         });
     }
     // Names alone where that says it all; `band` only where the list does not follow the file's order.
+    let reordered = false;
     const written = (list: { sample: number; description: BandDescription }[]): (string | BandDescription)[] => {
         const sorted = [...list].sort((x, y) => x.sample - y.sample);
+        if (sorted.some((x, i) => x !== list[i])) reordered = true;
         const inOrder = sorted.every((x, i) => x.sample === i);
         return sorted.map((x) => {
             const d = {...x.description, ...(inOrder ? {} : {band: x.sample + 1})};
@@ -436,10 +466,15 @@ function describe(model: GeoTiffTileSetModel, strict: boolean): Omit<StackManife
         // The source's scale and offset as given; else what the file's own metadata gave its first band, unless the
         // bands state their own (which would then be taken for the other bands' too).
         const own = e.bands.some((b) => b.description.scale !== undefined || b.description.offset !== undefined);
-        bySource.set(input, {...(url ? {url} : {}), ...(!strict && input.file !== undefined ? {file: input.file} : {}), bands: written(e.bands),
-            ...(input.scale !== undefined ? {scale: input.scale} : e.scale !== 1 && !own ? {scale: e.scale} : {}),
-            ...(input.offset !== undefined ? {offset: input.offset} : e.offset !== 0 && !own ? {offset: e.offset} : {}),
-            ...(resampling !== "bilinear" ? {resampling: resampling as "nearest"} : {}),
+        const bands = written(e.bands);
+        // Compact: what the file says is not repeated: bands the file named (none given, each a bare name), and the
+        // scale, offset and resampling its metadata gives (given ones are written).
+        const fileNamed = compact && input.bands === undefined && bands.every((b) => typeof b === "string");
+        const fromFile = !compact;
+        bySource.set(input, {...(url ? {url} : {}), ...(!strict && input.file !== undefined ? {file: input.file} : {}), ...(fileNamed ? {} : {bands}),
+            ...(input.scale !== undefined ? {scale: input.scale} : fromFile && e.scale !== 1 && !own ? {scale: e.scale} : {}),
+            ...(input.offset !== undefined ? {offset: input.offset} : fromFile && e.offset !== 0 && !own ? {offset: e.offset} : {}),
+            ...(resampling !== "bilinear" && (fromFile || input.resampling !== undefined) ? {resampling: resampling as "nearest"} : {}),
             ...(signer ? {sign: signer} : {}), ...said(input)} as unknown as ManifestSource);
     }
     // Sources that are not open yet are written as they were given: opening the manifest opens them when needed.
@@ -455,19 +490,45 @@ function describe(model: GeoTiffTileSetModel, strict: boolean): Omit<StackManife
     const sources: ManifestSource[] = all.filter((input) => bySource.has(input)).map((input) => bySource.get(input)!);
     const options: EngineOptions = opened[0]?.options ?? {};
     const reference = options.referenceId ?? options.reference?.identifier;
+    const defaults = modelDefaults(model);
+    const periods = model.getPeriods();
+    // Compact: the period is not written when it is the one opening picks (the last).
+    const lastShown = compact && model.period === periods[periods.length - 1];
     const common = {...saidOnce(sources),
         ...(options.combine ? {combine: options.combine} : {}),
-        ...(model.period !== null ? {period: model.period} : {}),
+        ...(model.period !== null && !lastShown ? {period: model.period} : {}),
         ...(reference ? {reference} : {}),
         ...(options.tileSize !== undefined ? {tileSize: options.tileSize} : {})};
     const elevation = model.getTerrain();
     if (elevation) {
         const terrain: TerrainOptions = {height: elevation.height, tileSize: elevation.tileSize,
             ...(elevation.noDataHeight !== undefined ? {noDataHeight: elevation.noDataHeight} : {})};
-        return {...common, terrain};
+        if (!compact) return {...common, terrain};
+        // Compact: only the options that are not the defaults; none left: `terrain: true`.
+        const differs: TerrainOptions = {
+            ...(elevation.height === defaults.heightFor?.(model.period) ? {} : {height: elevation.height}),
+            ...(elevation.tileSize === DEFAULT_ELEVATION_TILE_SIZE ? {} : {tileSize: elevation.tileSize}),
+            ...(elevation.noDataHeight !== undefined ? {noDataHeight: elevation.noDataHeight} : {})};
+        return {...common, terrain: Object.keys(differs).length ? differs : true};
     }
     const style = model.getStyle()!;
     const functions = style.render.type === "custom" || (style.render.type === "pseudocolor" && typeof style.render.colorMap === "function");
     if (functions && strict) throw new RangeError("The style uses functions: it cannot be written to a manifest");
-    return {...common, style: functions ? style : JSON.parse(JSON.stringify(style)) as BandStyle};
+    if (functions) return {...common, style};
+    const plain = JSON.parse(JSON.stringify(style)) as BandStyle;
+    if (compact) {
+        // Compact: no style when it is the default (as opening finds it again); a ready-made style's id.
+        // The default follows the order of the bands: only when the manifest lists them in the model's order.
+        if (!reordered && defaults.styleFor && sameJson(plain, defaults.styleFor(model.period))) return common;
+        const preset = STYLE_PRESETS.find((p) => sameJson(plain, presetStyle(p.id)));
+        if (preset) return {...common, style: preset.id};
+    }
+    return {...common, style: plain};
+}
+
+/** The same JSON, whatever the order of object keys. */
+function sameJson(a: unknown, b: unknown): boolean {
+    const canonical = (v: unknown): unknown => Array.isArray(v) ? v.map(canonical)
+        : v !== null && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canonical((v as Record<string, unknown>)[k])])) : v;
+    return JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
 }

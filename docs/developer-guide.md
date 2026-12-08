@@ -826,6 +826,32 @@ for terrain `terrain`. It does not write anything of the runtime, a source's own
 and `requestParameters`, or the `computeStatistics` region. It throws an `Error` for sources opened from a `File`
 or `ArrayBuffer`, and for styles with functions; `model.spec` keeps those as they are.
 
+**Compact manifests** (since 1.2.0). `toManifest(model, {compact: true})` leaves out what opening the manifest finds
+again, and the model opens the same (pixels included):
+
+- the bands of a source opened without `bands` (the file names them), each a bare name;
+- the scale, offset and resampling a file's metadata gives;
+- the style when it is the default of the period shown (for a palette file, its colour table), or a ready-made
+  style's id (`"ndvi"`) instead of the style;
+- the terrain options that are the defaults (`terrain: true` when all are);
+- the period when it is the last.
+
+What the application gave is always written (band names and descriptions, `nodata`, `scale`, `offset`,
+`resampling`, `reference`, `tileSize`, `combine`, `lazy`). A plain COG becomes:
+
+```json
+{"type": "ria-geotiff/stack", "version": 1, "sources": [{"url": "https://example.com/image.tif"}]}
+```
+
+| Use | When |
+|---|---|
+| `toManifest(model, {compact: true})` | To save a layer in your application and reopen it there |
+| `toManifest(model)` | To share or archive a model, or when the files may change |
+
+A compact manifest relies on the files and on this library's defaults as they are when it is opened: a file whose
+GDAL band descriptions change gives other band names (the full manifest names bands by their position), and a
+default style is the one of the version that opens it.
+
 ---
 
 ## 5. Recipes
@@ -1086,6 +1112,7 @@ are still among the fetched bytes in memory. Throttle it (for example to one cal
 import {toManifest} from "ria-geotiff";
 
 const json = JSON.stringify(toManifest(model, {title: "My analysis"}));   // sources, bands, style
+// Or only what the files and the defaults do not say (see 4.9): {compact: true}
 const again = await GeoTiffTileSetModel.create({manifest: JSON.parse(json)});
 map.layerTree.addChild(new RasterTileSetLayer(again, {label: "My analysis"}));
 ```

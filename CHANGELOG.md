@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.2.0 (2026-12-08)
+
+Additions only: code written for 1.1 works unchanged.
+
+- **Compact manifests: `toManifest(model, {compact: true})`** (`ManifestDetails`) leaves out what opening the
+  manifest finds again: the bands a file names, a file's scale, offset and resampling, the default style (or a
+  ready-made style's id), the default terrain options (`terrain: true`), the last period. What the application
+  gave is always written, and the model opens the same, pixels included. A plain COG is `{type, version,
+  sources: [{url}]}`; a palette file's manifest goes from 8 KB to 103 bytes. The full manifest stays the default,
+  unchanged. Asked for by MapEvolution.
+
+### Fixed
+
+- **Palette files open.** A GeoTIFF with a colour table (a class per pixel, the `ColorMap` tag) could not be
+  opened since 1.0.0 (`Field 'ColorMap' (320) is deferred`): geotiff.js 3 loads that tag on demand, and it was read
+  synchronously. It is now loaded when the file opens; the default style is the file's table, as documented.
+
 ## 1.1.2 (2026-12-07)
 
 - **`identifySource` no longer misreads a manifest the second time behind a server that compresses partial

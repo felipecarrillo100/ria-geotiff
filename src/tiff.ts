@@ -5,7 +5,8 @@ import type {GeoTIFF, GeoTIFFImage} from "geotiff";
  *
  * Works with geotiff.js 2.x (plain `fileDirectory` object, `geoKeys` property) and 3.x (`ImageFileDirectory`
  * with `getValue()`, `getGeoKeys()`), so upgrading geotiff.js later only needs a dependency bump.
- * Only "eager" tags are read: image structure, georeferencing, GDAL_NODATA and GDAL_METADATA.
+ * Only "eager" tags are read synchronously: image structure, georeferencing, GDAL_NODATA and GDAL_METADATA; the
+ * palette is loaded asynchronously ({@link loadColorMap}).
  */
 export function tag<T = unknown>(image: GeoTIFFImage, name: string): T | undefined {
     const fd = image.fileDirectory as unknown as { getValue?: (name: string) => unknown } & Record<string, unknown>;
@@ -63,9 +64,28 @@ export function colourSampleNames(image: GeoTIFFImage, count: number): string[] 
     return names;
 }
 
-/** Palette (`ColorMap` tag) of palette images: 3 * 2^bits entries, all reds, then greens, then blues. */
+const colorMaps = new WeakMap<GeoTIFFImage, ArrayLike<number> | null>();
+
+/**
+ * Reads the palette (`ColorMap` tag) of a palette image: 3 * 2^bits entries, all reds, then greens, then blues; null
+ * for other images. geotiff.js 3 loads this tag on demand (it is not an eager tag), so it is read here,
+ * asynchronously, once per image; {@link colorMapOf} then gives it.
+ */
+export async function loadColorMap(image: GeoTIFFImage): Promise<ArrayLike<number> | null> {
+    if (colorMaps.has(image)) return colorMaps.get(image)!;
+    let map: ArrayLike<number> | null = null;
+    if (photometricOf(image) === 3) {
+        const fd = image.fileDirectory as unknown as { loadValue?: (name: string) => Promise<unknown> } & Record<string, unknown>;
+        const value = typeof fd.loadValue === "function" ? await fd.loadValue("ColorMap") : fd.ColorMap;
+        map = (value ?? null) as ArrayLike<number> | null;
+    }
+    colorMaps.set(image, map);
+    return map;
+}
+
+/** The palette of a palette image, as read by {@link loadColorMap} (null when not read, or not a palette image). */
 export function colorMapOf(image: GeoTIFFImage): ArrayLike<number> | null {
-    return photometricOf(image) === 3 ? (tag<ArrayLike<number>>(image, "ColorMap") ?? null) : null;
+    return colorMaps.get(image) ?? null;
 }
 
 async function gdalMetadata(image: GeoTIFFImage, band: number): Promise<Record<string, unknown>> {
