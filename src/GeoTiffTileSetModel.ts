@@ -446,6 +446,20 @@ interface ModelInit {
     period: string | null;
     /** The style as given (with the names its author used); null for terrain. */
     spec: BandStyle | null;
+    /**
+     * What opening the model's sources would give by default, for compact manifests: the default style (imagery,
+     * also when a style was given) and the default height (terrain), per period, from the files and bands opened at
+     * creation (lazy sources opened later do not count, as when the sources are opened again). Shared by twins.
+     */
+    defaults: ModelDefaults;
+}
+
+/** See {@link ModelInit.defaults}. @internal */
+export interface ModelDefaults {
+    /** The default style of a period, as opening the model on that period finds it (imagery). */
+    styleFor?: (period: string | null) => BandStyle;
+    /** The default height of a period: its one band (terrain). */
+    heightFor?: (period: string | null) => string | undefined;
 }
 
 /** A lattice of sample positions: x west to east, y north to south. */
@@ -774,15 +788,24 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         if (options.onReadError) shared.listeners.add(options.onReadError);
         const base = {reference, files, bands, deferred, extent, finest, all, options, shared, source, period};
         if (elevationRequested) {
-            return new GeoTiffTileSetModel({...base, spec: null, mode: elevationMode(bands, options.elevation ?? {}, entries, period)});
+            // The height when none is given: the one band of the period (as elevationMode finds it).
+            const heightFor = (p: string | null) => {
+                const shown = [...new Set(entries.filter((e) => e.period === undefined || e.period === p).map((e) => e.name))];
+                return shown.length === 1 ? shown[0] : undefined;
+            };
+            return new GeoTiffTileSetModel({...base, spec: null, mode: elevationMode(bands, options.elevation ?? {}, entries, period), defaults: {heightFor}});
         }
         const names = [...new Set(entries.map((e) => e.name))];
         // The default style shows what is open: lazy sources stay closed until a style asks for their bands.
-        const opened = usableNames(entriesOf(bands, null), period);
-        const spec = options.style === undefined
-            ? defaultStyle(files, bands, opened.length ? opened : usableNames(entries, period))
+        // As at creation: the arrays grow when lazy sources open.
+        const openedFiles = [...files], openedBands = [...bands];
+        const styleFor = (p: string | null) => {
+            const opened = usableNames(entriesOf(openedBands, null), p);
+            return defaultStyle(openedFiles, openedBands, opened.length ? opened : usableNames(entries, p));
+        };
+        const spec = options.style === undefined ? styleFor(period)
             : typeof options.style === "function" ? options.style(names) : options.style;
-        const model = new GeoTiffTileSetModel({...base, spec, mode: {kind: "image", style: compileFor(spec, entries, period, keysOf(bands, deferred))}});
+        const model = new GeoTiffTileSetModel({...base, defaults: {styleFor}, spec, mode: {kind: "image", style: compileFor(spec, entries, period, keysOf(bands, deferred))}});
         // A style given to create may read bands of lazy sources: they are opened now.
         await model.openBands(model._style!.requiredBands);
         model.noteClasses(model._style!);
@@ -2903,6 +2926,17 @@ function checkCombine(combine: "bands" | "mosaic" | "time", sources: { period?: 
 export function modelSources(model: GeoTiffTileSetModel): { all: EngineSource[]; pending: EngineSource[] } {
     const m = model as unknown as { _init: ModelInit };
     return {all: m._init.all, pending: (m._init.deferred?.pending ?? []).map((p) => p.input)};
+}
+
+/**
+ * What a model would have had by default at creation (see {@link ModelInit.defaults}), for compact manifests.
+ *
+ * @internal
+ *
+ * @category Model
+ */
+export function modelDefaults(model: GeoTiffTileSetModel): ModelDefaults {
+    return (model as unknown as { _init: ModelInit })._init.defaults;
 }
 
 /**

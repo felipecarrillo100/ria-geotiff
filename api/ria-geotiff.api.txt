@@ -51,6 +51,7 @@ type IdentifySourceOptions
 type InfoFromFileOptions
 type Legend
 const MANIFEST_TYPE
+type ManifestDetails
 class ManifestError
 type ManifestSource
 type ManifestSpec

@@ -2,6 +2,15 @@
 
 ## 1.2.0 (2026-12-08)
 
+Additions only: code written for 1.1 works unchanged.
+
+- **Compact manifests: `toManifest(model, {compact: true})`** (`ManifestDetails`) leaves out what opening the
+  manifest finds again: the bands a file names, a file's scale, offset and resampling, the default style (or a
+  ready-made style's id), the default terrain options (`terrain: true`), the last period. What the application
+  gave is always written, and the model opens the same, pixels included. A plain COG is `{type, version,
+  sources: [{url}]}`; a palette file's manifest goes from 8 KB to 103 bytes. The full manifest stays the default,
+  unchanged. Asked for by MapEvolution.
+
 ### Fixed
 
 - **Palette files open.** A GeoTIFF with a colour table (a class per pixel, the `ColorMap` tag) could not be

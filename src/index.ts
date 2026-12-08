@@ -40,4 +40,4 @@ export {probeCog} from "./sources/cog.js";
 export type {CogProbe, ProbeCogOptions} from "./sources/cog.js";
 export {autoStyle} from "./sources/autoStyle.js";
 export {MANIFEST_TYPE, ManifestError, readManifest, toManifest, validateManifest} from "./sources/manifest.js";
-export type {StackManifest, ManifestSource} from "./sources/manifest.js";
+export type {ManifestDetails, StackManifest, ManifestSource} from "./sources/manifest.js";

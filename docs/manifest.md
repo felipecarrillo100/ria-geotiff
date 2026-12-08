@@ -215,14 +215,17 @@ A time series, two years of one band, opening on the first:
 - `model.spec`: the spec of the model as it is now. For a model opened from a manifest it also holds the
   manifest's `title`, `description`, `attribution` and `styles`.
 - `readManifest(source, httpOptions?)`, `validateManifest(json)` (problems with a code and a JSON path).
-- `toManifest(model, {title, description, attribution, styles})`: the manifest of a model opened from URLs (to
+- `toManifest(model, {title, description, attribution, styles, compact})`: the manifest of a model opened from URLs (to
   save a session). It is `model.spec` plus the envelope: every source in its order, opened or not, with its bands
   as described, `period`, `nodata`, `crsName`, `lazy`, `access: "none"` and `sign` (a signer's id); what the
   sources share said once in `defaults` and `bandDescriptions`; `combine` when it was stated; `tileSize`, the
   period shown, `reference` (when the model was opened with one), the style in use and, for terrain, `terrain`.
   Never written: anything of the runtime (credentials, headers, parameters, signers, `rewriteUrl`, `resolve`,
   `access`, cache sizes, limits, listeners). It throws an `Error` for sources opened from a `File` or
-  `ArrayBuffer`, and for styles with functions.
+  `ArrayBuffer`, and for styles with functions. With `compact: true` (since 1.2.0) it leaves out what opening
+  the manifest finds again (the bands a file names, a file's scale, offset and resampling, the default style or a
+  ready-made style's id, the default terrain options as `terrain: true`, the last period): a manifest may say only
+  what the files and the defaults do not.
 - Errors: a manifest that cannot be fetched or parsed rejects with a `ManifestError` whose `code` is
   `"manifest.fetch-failed"` (`params.status`), `"manifest.not-json"`, `"manifest.too-large"` (over 32 MiB) or
   `"manifest.invalid"` (`problems` lists each one with its JSON path).
