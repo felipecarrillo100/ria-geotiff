@@ -131,7 +131,9 @@ const CORS = "the server does not allow this page to read it (CORS), or it is un
  * CORS-safelisted header, so no preflight). A server that ignores Range and answers 200 works too: only what is
  * needed is read and the rest of the body is cancelled. A JSON document longer than the probe costs a second plain
  * GET (or, after a 200, the rest of the same body), up to {@link IDENTIFY_MAX_JSON_BYTES}. A `Blob` or `File` is read
- * the same way, without requests.
+ * the same way, without requests. The probe is never answered from the browser cache (`cache: "no-store"`), and JSON
+ * from a partial answer that does not parse is read once more with a plain GET: a server that compresses partial
+ * answers, with a cache in between, can cut them short where the page cannot see it.
  *
  * - TIFF magic (`II*\0`, `MM\0*`, BigTIFF `II+\0`, `MM\0+`): `"geotiff"`, with `cog`, the analysis of
  *   {@link probeCog} made from the same bytes. When the directories continue beyond the first bytes (large files
@@ -208,7 +210,7 @@ export async function identifySource(source: string | URL | Blob, options: Ident
     }
     let response: Response;
     try {
-        response = await accessFetch(await target(), access, {headers: {Range: `bytes=0-${IDENTIFY_PROBE_BYTES - 1}`}, signal}, fetch,
+        response = await accessFetch(await target(), access, {headers: {Range: `bytes=0-${IDENTIFY_PROBE_BYTES - 1}`}, cache: "no-store", signal}, fetch,
             {onRequest: options.onRequest, kind: "source", url});
     } catch (e) {
         if (signal?.aborted) throw signal.reason;
@@ -224,47 +226,70 @@ export async function identifySource(source: string | URL | Blob, options: Ident
         // The COG analysis from the bytes read; directories beyond them cost one more range request.
         const more = urlReader(url, options);
         const head = first.bytes.subarray(0, IDENTIFY_PROBE_BYTES);
+        // Shorter than asked before the end of the file the answer gives: cut on the way; read again (said if cut again).
+        const size = Number(/\/(\d+)\s*$/.exec(response.headers.get("Content-Range") ?? "")?.[1]);
+        const cut = partial && Number.isFinite(size) && head.length < Math.min(IDENTIFY_PROBE_BYTES, size);
         let cog: CogProbe;
         try {
-            cog = await analyzeCog(async (offset, length) => (offset === 0 ? head.subarray(0, length) : more.reader(offset, length)));
+            cog = await analyzeCog(async (offset, length) => (offset === 0 && !cut ? head.subarray(0, length) : more.reader(offset, length)));
         } catch (e) {
             if (!more.failed(e)) throw e;
             cog = e as CogProbe;
         }
         return {kind: "geotiff", url, bigTiff: tiff, cog};
     }
+    // The whole document with a plain GET, up to the limit; or why it could not be read.
+    const whole = async (): Promise<Uint8Array | IdentifiedUnknown> => {
+        try {
+            const full = await accessFetch(await target(), access, {cache: "no-store", signal}, fetch, {onRequest: options.onRequest, kind: "source", url});
+            if (!full.ok) return statusFailure(url, full);
+            const fullReader = full.body?.getReader();
+            const rest = await readUpTo(full, fullReader, IDENTIFY_MAX_JSON_BYTES + 1, signal);
+            // Larger than the limit: the rest is not wanted.
+            if (!rest.done) await fullReader?.cancel().catch(() => undefined);
+            return rest.bytes;
+        } catch (e) {
+            if (signal?.aborted) throw signal.reason;
+            return {kind: "unknown", url, reason: requestFailure(e)};
+        }
+    };
+    const tooLarge = (): IdentifiedUnknown => ({kind: "unknown", url, reason: `a JSON document larger than ${IDENTIFY_MAX_JSON_BYTES / 1048576} MiB`});
     let bytes = first.bytes;
+    let total = NaN;
     if (looksLikeJson(bytes)) {
-        const total = Number(/\/(\d+)\s*$/.exec(response.headers.get("Content-Range") ?? "")?.[1]);
+        total = Number(/\/(\d+)\s*$/.exec(response.headers.get("Content-Range") ?? "")?.[1]);
         const complete = partial ? (Number.isFinite(total) ? bytes.length >= total : bytes.length < IDENTIFY_PROBE_BYTES) : first.done;
         if (!complete) {
             if (partial) {
                 // A larger document than the probe: read it with a plain GET.
-                try {
-                    const full = await accessFetch(await target(), access, {signal}, fetch, {onRequest: options.onRequest, kind: "source", url});
-                    if (!full.ok) return statusFailure(url, full);
-                    const fullReader = full.body?.getReader();
-                    const rest = await readUpTo(full, fullReader, IDENTIFY_MAX_JSON_BYTES + 1, signal);
-                    // Larger than the limit: the rest is not wanted.
-                    if (!rest.done) await fullReader?.cancel().catch(() => undefined);
-                    bytes = rest.bytes;
-                } catch (e) {
-                    if (signal?.aborted) throw signal.reason;
-                    return {kind: "unknown", url, reason: requestFailure(e)};
-                }
+                const read = await whole();
+                if (!(read instanceof Uint8Array)) return read;
+                bytes = read;
             } else {
                 const rest = await readUpTo(response, reader, IDENTIFY_MAX_JSON_BYTES + 1 - bytes.length, signal);
                 if (!rest.done) await reader?.cancel().catch(() => undefined);
                 bytes = concat([bytes, rest.bytes]);
             }
-            if (bytes.length > IDENTIFY_MAX_JSON_BYTES) {
-                return {kind: "unknown", url, reason: `a JSON document larger than ${IDENTIFY_MAX_JSON_BYTES / 1048576} MiB`};
-            }
+            if (bytes.length > IDENTIFY_MAX_JSON_BYTES) return tooLarge();
         }
     } else if (!first.done) {
         await reader?.cancel().catch(() => undefined);
     }
-    return classify(bytes, {url}, response.headers.get("Content-Type"));
+    const {found, unparsable} = classifyChecked(bytes, {url}, response.headers.get("Content-Type"));
+    // A partial answer that seemed complete (its total not readable: another origin that does not expose
+    // Content-Range) may have been cut short: a server that compresses 206 answers, with a cache between, gives
+    // fewer bytes than the document has. Read once more, whole.
+    if (unparsable && partial && !Number.isFinite(total) && bytes === first.bytes) {
+        const read = await whole();
+        if (!(read instanceof Uint8Array)) return read;
+        if (read.length > IDENTIFY_MAX_JSON_BYTES) return tooLarge();
+        const again = classifyChecked(read, {url}, response.headers.get("Content-Type"));
+        if (again.unparsable && again.found.kind === "unknown") {
+            return {...again.found, reason: `${again.found.reason}; a server that compresses partial answers (206) can cut them short`};
+        }
+        return again.found;
+    }
+    return found;
 }
 
 async function identifyBlob(file: Blob, signal: AbortSignal | undefined): Promise<IdentifiedSource> {
@@ -350,6 +375,16 @@ async function statusFailure(url: string, response: Response): Promise<Identifie
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 function classify(bytes: Uint8Array, where: { url?: string; file?: Blob }, contentType: string | null): IdentifiedSource {
+    return classifyChecked(bytes, where, contentType).found;
+}
+
+/** {@link classify}, and whether the bytes looked like JSON but did not parse. */
+function classifyChecked(bytes: Uint8Array, where: { url?: string; file?: Blob }, contentType: string | null): { found: IdentifiedSource; unparsable: boolean } {
+    const found = classifyBytes(bytes, where, contentType);
+    return {found, unparsable: found.kind === "unknown" && looksLikeJson(bytes) && found.reason.startsWith("JSON that cannot be parsed")};
+}
+
+function classifyBytes(bytes: Uint8Array, where: { url?: string; file?: Blob }, contentType: string | null): IdentifiedSource {
     const unknown = (reason: string, document?: unknown): IdentifiedUnknown => ({kind: "unknown", ...where, reason, ...(document !== undefined ? {document} : {})});
     if (bytes.length === 0 || !firstChar(bytes)) return unknown("the response is empty");
     const text = new TextDecoder().decode(bytes);

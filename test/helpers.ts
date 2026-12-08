@@ -120,7 +120,13 @@ export interface ServedDocument {
  * servers without range support do.
  */
 export async function startRangeServer(files: Record<string, string | ((origin: string) => string) | ServedDocument> = {},
-    options: { ignoreRange?: boolean } = {}): Promise<{ url: string; requests: RecordedRequest[]; close: () => Promise<void> }> {
+    options: {
+        ignoreRange?: boolean;
+        /** Range answers stop at this byte of the file, as a cache in front of a server that compresses 206 answers
+         *  cuts them; without `Content-Range` (another origin that does not expose it) unless `keepContentRange`. */
+        cutRanges?: number;
+        keepContentRange?: boolean;
+    } = {}): Promise<{ url: string; requests: RecordedRequest[]; close: () => Promise<void> }> {
     const requests: RecordedRequest[] = [];
     let origin = "";
     const server: Server = createServer((req, res) => {
@@ -156,12 +162,14 @@ export async function startRangeServer(files: Record<string, string | ((origin: 
         } else if (match) {
             const start = Number(match[1]);
             const end = Math.min(match[2] ? Number(match[2]) : body.length - 1, body.length - 1);
+            const sent = options.cutRanges !== undefined ? Math.min(end, options.cutRanges - 1) : end;
+            const range = options.cutRanges === undefined || options.keepContentRange ? {"Content-Range": `bytes ${start}-${end}/${body.length}`} : {};
             res.writeHead(206, {
-                "Content-Range": `bytes ${start}-${end}/${body.length}`,
-                "Content-Length": end - start + 1,
+                ...range,
+                "Content-Length": Math.max(0, sent - start + 1),
                 "Accept-Ranges": "bytes", ...type,
             });
-            res.end(body.subarray(start, end + 1));
+            res.end(body.subarray(start, Math.max(start, sent + 1)));
         } else {
             res.writeHead(200, {"Content-Length": body.length, ...(options.ignoreRange ? {} : {"Accept-Ranges": "bytes"}), ...type});
             res.end(body);

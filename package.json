@@ -1,6 +1,6 @@
 {
   "name": "ria-geotiff",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "LuciadRIA RasterTileSetModel that streams Cloud Optimized GeoTIFFs (COG): imagery, single and multiband data, and elevation (terrain)",
   "type": "module",
   "main": "./lib/index.js",

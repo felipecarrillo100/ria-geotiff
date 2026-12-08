@@ -1548,6 +1548,7 @@ Code written against 0.1.0 or 0.0.x: see [migration-0.x.md](migration-0.x.md).
 | `The spec has no property "…". It may have: …` | A typo, or a field of the runtime written in the spec | Correct the name; runtime fields go in the second argument of `create` |
 | `combine is "time", but … sources have no period` (and the like) | The list is not what `combine` says | Give each source its `period`, or correct `combine` ([4.2](#42-sources)) |
 | Nothing loads from another domain; `Failed to fetch` | No CORS headers on the server | Use a proxy (`rewriteUrl`), or host the files with CORS |
+| `identifySource` says "JSON that cannot be parsed" for a manifest that opens elsewhere, or `probeCog` says "the server answered N of the M bytes asked for" | The server compresses partial answers (206) while counting the range in uncompressed bytes, against HTTP (the npm `serve` does); a cache then cuts them short. Since 1.1.2 the probes avoid the browser cache and read a cut JSON document again | Serve without compressing partial answers (`serve -u`; nginx, Apache and S3 do not compress them) |
 | `… redirects to … credentials … withheld` | A protected URL redirects to another host | Give the final URL, or decide with the runtime's `access` function |
 | Terrain is flat | Another elevation layer is shown | Only one is shown; switch the other off |
 | Washed-out or white image | Stretch from statistics of a much larger area | `computeStatistics(bounds)` for the area of interest |

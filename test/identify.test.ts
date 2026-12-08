@@ -1,7 +1,7 @@
 import {readFileSync} from "node:fs";
 import {join} from "node:path";
-import {afterEach, describe, expect, it} from "vitest";
-import {identifySource, IDENTIFY_PROBE_BYTES, type IdentifiedSource} from "../src/index.js";
+import {afterEach, describe, expect, it, vi} from "vitest";
+import {identifySource, IDENTIFY_PROBE_BYTES, probeCog, type IdentifiedSource} from "../src/index.js";
 import {FIXTURES, startRangeServer} from "./helpers.js";
 
 type Server = Awaited<ReturnType<typeof startRangeServer>>;
@@ -132,5 +132,58 @@ describe("identifySource: JSON that is not a manifest is handed to the applicati
         expect(expectKind(await identifySource(`${s.url}/broken.json`), "unknown").reason).toMatch(/cannot be parsed/);
         expect(expectKind(await identifySource(`${s.url}/empty`), "unknown").reason).toMatch(/empty/);
         expect(expectKind(await identifySource(`${s.url}/text`), "unknown").reason).toMatch(/neither a TIFF nor JSON/);
+    });
+});
+
+// MapEvolution's report (1.1.1): behind `serve`, which compresses 206 answers, Chrome's cache answered the probe with
+// the document cut at its compressed size, and on another origin Content-Range is not readable.
+describe("identifySource and probeCog: partial answers cut short on the way", () => {
+    const manifest = readFileSync(join(FIXTURES, "manifest-s2.json"), "utf8");
+
+    it("never lets the browser cache answer or keep the probes", async () => {
+        const s = await serve();
+        const spy = vi.spyOn(globalThis, "fetch");
+        try {
+            await identifySource(`${s.url}/big-cog.tif`);
+            await probeCog(`${s.url}/big-cog.tif`);
+            expect(spy.mock.calls.length).toBeGreaterThanOrEqual(2);
+            for (const [, init] of spy.mock.calls) expect(init?.cache).toBe("no-store");
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
+    it("reads a manifest once more, whole, when the probe's JSON was cut where the page cannot see it", async () => {
+        const s = await serve({"/m.json": manifest}, {cutRanges: 100});
+        const found = expectKind(await identifySource(`${s.url}/m.json`), "manifest");
+        expect(found.manifest.title).toBe("Red and NIR sample");
+        expect(s.requests.map((r) => r.range)).toEqual([`bytes=0-${IDENTIFY_PROBE_BYTES - 1}`, undefined]);
+    });
+
+    it("says what may have happened when the whole document does not parse either", async () => {
+        const s = await serve({"/broken.json": "{\"type\": \"ria-geotiff/stack\", "}, {cutRanges: 10});
+        const found = expectKind(await identifySource(`${s.url}/broken.json`), "unknown");
+        expect(found.reason).toMatch(/cannot be parsed.*compresses partial answers/);
+        expect(s.requests).toHaveLength(2);
+    });
+
+    it("keeps one request for broken JSON when the answer shows it is complete", async () => {
+        const s = await serve({"/broken.json": "{\"type\": "});
+        const found = expectKind(await identifySource(`${s.url}/broken.json`), "unknown");
+        expect(found.reason).toMatch(/cannot be parsed/);
+        expect(found.reason).not.toMatch(/compresses/);
+        expect(s.requests).toHaveLength(1);
+    });
+
+    it("says a GeoTIFF header was cut instead of misreading it, when the answer shows the file's size", async () => {
+        const s = await serve({}, {cutRanges: 1000, keepContentRange: true});
+        const probe = await probeCog(`${s.url}/big-cog.tif`);
+        expect(probe.isCog).toBe(false);
+        expect(probe.reasons[0]).toMatch(/answered 1000 of the 65536 bytes asked for at 0.*compresses partial answers/);
+        const found = expectKind(await identifySource(`${s.url}/big-cog.tif`), "geotiff");
+        expect(found.cog.reasons[0]).toMatch(/compresses partial answers/);
+        // Uncut, the same file is a COG.
+        const whole = await serve();
+        expect((await probeCog(`${whole.url}/big-cog.tif`)).isCog).toBe(true);
     });
 });
