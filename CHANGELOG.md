@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.2 (unreleased)
+## 1.1.2 (2026-12-07)
 
 - **`identifySource` no longer misreads a manifest the second time behind a server that compresses partial
   answers.** Such a server (the npm `serve`) counts the range in uncompressed bytes, against HTTP; once the browser
