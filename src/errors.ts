@@ -54,7 +54,9 @@ export interface RiaGeoTiffProblem {
     /**
      * What kind of problem it is, as a stable identifier: `"style.invalid"`, `"expression.invalid"`,
      * `"colormap.invalid"`, `"manifest.invalid"`, and in the info of a file `"view.zoomed-in-only"` and
-     * `"view.too-large"` (since 1.1.0). For applications that show their own, translated texts; `message`
+     * `"view.too-large"` (since 1.1.0), for a polygon mask rule `"geojson.invalid"`, `"geojson.antimeridian"`,
+     * `"geojson.position-not-transformable"`, `"geojson.crs-unknown"` and `"geojson.crs-conflict"` (as MapEvolution
+     * names them), and `"style.unsupported"` for a polygon rule given to `compileStyle` (since 1.3.0). For applications that show their own, translated texts; `message`
      * is the English text for developers and logs. A code keeps its meaning within a major version.
      */
     code: string;

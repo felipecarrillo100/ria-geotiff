@@ -24,6 +24,7 @@ export type {HttpAccessOptions} from "./fileutils.js";
 export type {UrlSigner} from "./signers.js";
 export type {AccessHook, AccessKind, RiaGeoTiffRequest, RiaGeoTiffRequestListener} from "./http.js";
 export type {BandStyle, ChannelSpec, CustomRender, MaskRule, PseudocolorRender, RenderSpec, RgbRender} from "./rs/style.js";
+export type {GeoJsonArea, GeoJsonAreaCollection, GeoJsonAreaFeature, GeoJsonCrs, GeoJsonMultiPolygon, GeoJsonPolygon, GeoJsonPosition} from "./geometry/geojson.js";
 export {StyleError, DEFAULT_STRETCH} from "./rs/style.js";
 export type {ColorFunction, Legend} from "./rs/render.js";
 export type {BandStatistics, ResolvedStretch, StretchSpec} from "./rs/stats.js";

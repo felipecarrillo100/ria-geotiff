@@ -25,6 +25,13 @@ type FileBand
 type FileProjection
 type FileSpec
 type FileView
+type GeoJsonArea
+type GeoJsonAreaCollection
+type GeoJsonAreaFeature
+type GeoJsonCrs
+type GeoJsonMultiPolygon
+type GeoJsonPolygon
+type GeoJsonPosition
 type GeoTiffImageryModel
 class GeoTiffModelError
 class GeoTiffReadError
@@ -382,6 +389,7 @@ type
 band?
 bits?
 expression?
+geometry?
 invert?
 range?
 values?

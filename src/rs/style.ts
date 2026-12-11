@@ -24,6 +24,7 @@ import type {RampName} from "./ramps.js";
 import type {ColorFunction} from "./render.js";
 import type {ExpressionArray} from "./expression.js";
 import type {StretchSpec} from "./stats.js";
+import type {GeoJsonArea} from "../geometry/geojson.js";
 
 /**
  * One value per pixel: a band name (`"nir"`, `"b4"`), or an object with a band or an expression and an optional
@@ -222,7 +223,7 @@ export type RenderSpec = RgbRender | PseudocolorRender | CustomRender;
  * @category Styles
  */
 export interface MaskRule {
-    /** The band tested by `values`, `bits` and `range`. Required unless `expression` is set. */
+    /** The band tested by `values`, `bits` and `range`. Required unless `expression` or `geometry` is set. */
     band?: string;
     /** Pixels where `band` equals one of these values are hidden. */
     values?: number[];
@@ -238,6 +239,16 @@ export interface MaskRule {
      * or 0, so `"cloud_prob > 40"` hides cloudy pixels.
      */
     expression?: string | ExpressionArray;
+    /**
+     * A GeoJSON area (Polygon, MultiPolygon, or a Feature or FeatureCollection of those; CRS84 unless a legacy
+     * `crs` member names another reference): pixels outside it are hidden; with `invert`, those inside. A pixel is
+     * in or out by its centre; holes cut out, the parts of a MultiPolygon and the features of a collection add up
+     * (overlapping parts do not cut each other). A rule with `geometry` has none of `band`, `values`, `bits`, `range`
+     * and `expression`. Applied by the model (`compileStyle` alone refuses it); see "Polygon masks" in the developer guide.
+     *
+     * @since 1.3.0
+     */
+    geometry?: GeoJsonArea;
     /**
      * Hide the pixels that do not match instead of those that do. Default false. Pixels where the rule has no data
      * are hidden in both cases: NaN in its `band`, in a band its `expression` reads, or as the expression's result
@@ -285,11 +296,16 @@ export class StyleError extends RiaGeoTiffError {
      * @param path - Where, for example `render.red`, `render.colorMap.stops[2].color`, `mask[0].band` or `""` for the
      *   style itself.
      * @param from - The error this one reports, when there is one: an {@link ExpressionError} gives its position.
+     * @param problem - A more precise code than `style.invalid` (and its params): for a polygon mask rule
+     *   `geojson.invalid`, `geojson.antimeridian`, `geojson.position-not-transformable`, `geojson.crs-unknown`
+     *   (params `identifier`), `geojson.crs-conflict`; `style.unsupported` for a polygon rule given to
+     *   `compileStyle`. Since 1.3.0.
      */
-    constructor(message: string, readonly path: string, from?: unknown) {
+    constructor(message: string, readonly path: string, from?: unknown, problem?: { code: string; params?: Record<string, unknown> }) {
         const position = (from as { position?: unknown } | undefined)?.position;
-        super(path ? `${path}: ${message}` : message, [{code: "style.invalid", path, severity: "error", message}],
-            {code: "style.invalid", params: {path, ...(typeof position === "number" ? {position} : {})}});
+        const code = problem?.code ?? "style.invalid";
+        const params = {path, ...(typeof position === "number" ? {position} : {}), ...problem?.params};
+        super(path ? `${path}: ${message}` : message, [{code, path, severity: "error", message, ...(problem?.params ? {params: problem.params} : {})}], {code, params});
         this.name = "StyleError";
         if (typeof position === "number") this.position = position;
     }

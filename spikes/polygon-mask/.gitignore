@@ -1,0 +1,3 @@
+# Downloaded public data (Natural Earth) and raw run outputs: re-created by the scripts
+data/
+results/*.json

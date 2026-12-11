@@ -36,7 +36,10 @@ import {compileExpression, expressionBands, toExpressionNode, type BandArrays} f
 import {bandKey, checkBandEntries, describedBands, findBand, mapExpressionBands, mapStyleBands, PERIOD, usableNames,
     type BandDescription, type BandEntry, type BandOverview, type ResolvedBand} from "./bands.js";
 import {renderSources} from "./rs/style.js";
-import {compileStyle, legendOf, type CompiledStyle, type Legend} from "./rs/render.js";
+import {compileStyleForModel, legendOf, type CompiledStyle, type Legend, type ModelStyle, type PositionMask} from "./rs/render.js";
+import {hideByArea} from "./geometry/flags.js";
+import {ringsOfArea, sameRings, type AreaRings} from "./geometry/geojson.js";
+import {prepareArea, type PreparedArea} from "./geometry/prepare.js";
 import {computeStatistics, statisticsFromSummary, type BandStatistics, type ResolvedStretch} from "./rs/stats.js";
 import {StyleError, type BandStyle} from "./rs/style.js";
 import {autoStyle} from "./sources/autoStyle.js";
@@ -390,7 +393,7 @@ interface ElevationMode {
     options: ElevationOptions;
 }
 
-interface ImageMode { kind: "image"; style: CompiledStyle }
+interface ImageMode { kind: "image"; style: ModelStyle }
 
 /** State shared by a model and its twins: decoded tiles, reads in flight, read error listeners. */
 interface Shared {
@@ -404,7 +407,15 @@ interface Shared {
     http: HttpState;
     /** Models (a model and its twins) not disposed yet. */
     models: number;
+    /** The areas of polygon mask rules prepared for these models, by content (the last few). */
+    areas: Map<string, PreparedEntry>;
 }
+
+/** A polygon mask rule's area, validated and prepared for the model. */
+interface PreparedEntry { rings: AreaRings; prepared: PreparedArea }
+
+/** Prepared areas kept, by content. */
+const AREAS_KEPT = 8;
 
 /** A source that is not open yet: the keys and descriptions of its bands. */
 interface PendingSource { input: EngineSource; names: string[]; bands: BandDescription[] }
@@ -535,7 +546,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
     private readonly _httpOptions: EngineOptions;
     private readonly _perf = {tiles: 0, cacheHits: 0, reads: 0, readMs: 0, renderMs: 0};
     private readonly _styleListeners = new Set<() => void>();
-    private _style: CompiledStyle | null;
+    private _style: ModelStyle | null;
     private _styleToken = 0;
     private _statistics = new Map<string, BandStatistics | null>();
     private _statisticsSample: { lattice: Lattice; bands: BandArrays; bounds: [number, number, number, number] } | null = null;
@@ -616,8 +627,8 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      *   not know the reference (`params.identifier`), `"reference.mismatch"` when the sources declare different
      *   references (`params.references`), `"elevation.invalid-band"` when terrain is asked of data that cannot hold
      *   heights (`params.pixelFormat`)
-     * @throws {@link StyleError} (rejection) when the style (or `terrain.height`) is invalid for the bands; `path`
-     *   names the property
+     * @throws {@link StyleError} (rejection) when the style (or `terrain.height`) is invalid for the bands, or a
+     *   polygon mask rule's GeoJSON is (codes `geojson.*`, since 1.3.0); `path` names the property
      * @throws {@link ManifestError} (rejection) when a manifest cannot be fetched (`"manifest.fetch-failed"`), is not
      *   JSON (`"manifest.not-json"`) or is invalid (`"manifest.invalid"`, with its `problems`)
      * @throws `RangeError` (rejection) for a spec or a runtime that cannot be right: not exactly one source, an
@@ -784,7 +795,8 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         }
         const period = options.period ?? periods[periods.length - 1] ?? null;
         const shared: Shared = {entries: new Map(), bytes: 0, inflight: new Map(), listeners: new Set(), reported: new Set(),
-            reads: new ReadQueue(options.maxConcurrentReads ?? DEFAULT_CONCURRENT_READS, (options.maxMemory ?? DEFAULT_MEMORY_MIB) * 1048576), http, models: 0};
+            reads: new ReadQueue(options.maxConcurrentReads ?? DEFAULT_CONCURRENT_READS, (options.maxMemory ?? DEFAULT_MEMORY_MIB) * 1048576), http, models: 0,
+            areas: new Map()};
         if (options.onReadError) shared.listeners.add(options.onReadError);
         const base = {reference, files, bands, deferred, extent, finest, all, options, shared, source, period};
         if (elevationRequested) {
@@ -805,7 +817,8 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         };
         const spec = options.style === undefined ? styleFor(period)
             : typeof options.style === "function" ? options.style(names) : options.style;
-        const model = new GeoTiffTileSetModel({...base, defaults: {styleFor}, spec, mode: {kind: "image", style: compileFor(spec, entries, period, keysOf(bands, deferred))}});
+        const style = await compileModelStyle(base, spec, entries, period, keysOf(bands, deferred));
+        const model = new GeoTiffTileSetModel({...base, defaults: {styleFor}, spec, mode: {kind: "image", style}});
         // A style given to create may read bands of lazy sources: they are opened now.
         await model.openBands(model._style!.requiredBands);
         model.noteClasses(model._style!);
@@ -916,9 +929,17 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         return keysOf(this._init.bands, this._init.deferred);
     }
 
-    /** Compiles a style written with names, aliases and roles for the model's current period. */
-    private compile(style: BandStyle): CompiledStyle {
-        return compileFor(style, this.entries(), this._period, this.keys());
+    /**
+     * Compiles a style written with names, aliases and roles for a period: every mask rule, polygon rules prepared
+     * for this model; then opens the bands it reads. The one step before a style is used (`setStyle`, `withStyle`,
+     * `setPeriod`; `create` compiles the same way). `stillWanted` stops a preparation that a newer call made
+     * useless (it then throws {@link SUPERSEDED}).
+     */
+    private async compile(style: BandStyle, period: string | null, stillWanted?: () => boolean): Promise<ModelStyle> {
+        const compiled = await compileModelStyle(this._init, style, this.entries(), period, this.keys(), stillWanted);
+        await this.openBands(compiled.requiredBands);
+        this.noteClasses(compiled);
+        return compiled;
     }
 
     /**
@@ -927,7 +948,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      * to resample. Between two classes there is no class: blending would draw one that is not in the data. What was
      * read of such a band before is read again.
      */
-    private noteClasses(compiled: CompiledStyle): void {
+    private noteClasses(compiled: ModelStyle): void {
         const {render, mask} = compiled.style;
         const keys = new Set<string>();
         if (render.type === "pseudocolor" && render.band && typeof render.colorMap === "object" && isColorTable(render.colorMap)) keys.add(render.band);
@@ -999,10 +1020,9 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
             this.invalidate();
             return "applied";
         }
-        const compiled = compileFor(this._spec!, this.entries(), period, this.keys());
         const token = ++this._styleToken;
-        await this.openBands(compiled.requiredBands);
-        this.noteClasses(compiled);
+        const compiled = await superseded(this.compile(this._spec!, period, () => token === this._styleToken));
+        if (compiled === SUPERSEDED) return "superseded";
         await this.ensureStatistics(compiled);
         if (token !== this._styleToken) return "superseded";
         this._period = period;
@@ -1169,8 +1189,8 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      *
      * @param style the new style
      * @returns a promise that resolves when the style is applied (or superseded by a later call)
-     * @throws {@link StyleError} (rejection) when the style is invalid for the bands; `path` names the property, and
-     *   the current style stays in use
+     * @throws {@link StyleError} (rejection) when the style is invalid for the bands, or a polygon mask rule's
+     *   GeoJSON is (codes `geojson.*`, since 1.3.0); `path` names the property, and the current style stays in use
      * @throws {@link GeoTiffModelError} (rejection) when an asset the style needs cannot be opened (code `"file.load-failed"`)
      *   or uses another reference (`"reference.mismatch"`); the current style stays in use, and a later call retries
      * @throws `RangeError` (rejection) for an elevation model (make an imagery twin with {@link withStyle})
@@ -1186,10 +1206,9 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
     async setStyle(style: BandStyle | string): Promise<"applied" | "superseded"> {
         if (this._elevation) throw new RangeError("A terrain model has no style: make an imagery twin with toImagery(style)");
         if (typeof style === "string") style = presetStyle(style);
-        const compiled = this.compile(style);
         const token = ++this._styleToken;
-        await this.openBands(compiled.requiredBands);
-        this.noteClasses(compiled);
+        const compiled = await superseded(this.compile(style, this._period, () => token === this._styleToken));
+        if (compiled === SUPERSEDED) return "superseded";
         await this.ensureStatistics(compiled);
         if (token !== this._styleToken) return "superseded";
         this._style = compiled;
@@ -1214,7 +1233,8 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      *
      * @param style the style of the new model
      * @returns a promise for the imagery twin
-     * @throws {@link StyleError} (rejection) when the style is invalid for the bands
+     * @throws {@link StyleError} (rejection) when the style is invalid for the bands, or a polygon mask rule's
+     *   GeoJSON is (codes `geojson.*`)
      *
      * @example
      * ```ts
@@ -1228,9 +1248,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      */
     async withStyle(style: BandStyle | string): Promise<GeoTiffImageryModel> {
         if (typeof style === "string") style = presetStyle(style);
-        const compiled = this.compile(style);
-        await this.openBands(compiled.requiredBands);
-        this.noteClasses(compiled);
+        const compiled = await this.compile(style, this._period);
         const twin = new GeoTiffTileSetModel({...this._init, mode: {kind: "image", style: compiled}, period: this._period, spec: style,
             options: {...this._init.options, dataType: RasterDataType.IMAGE}});
         // Same statistics region (and the statistics already known for it), so twins draw the same stretches.
@@ -1847,8 +1865,21 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         const style = this._style!;
         // Never draw with a fallback stretch: a region change (computeStatistics) can race a restyle.
         if (!this.statisticsReady(style)) await this.ensureStatistics(style);
+        // Polygon mask rules first (they need positions only): a tile they hide entirely is not read.
+        let hidden: Uint8Array | null = null;
+        if (style.hideAt) {
+            const b = this.getTileBounds(tile);
+            const lattice = latticeOf(b.x, b.y, b.x + b.width, b.y + b.height, n, n);
+            hidden = new Uint8Array(n * n);
+            style.hideAt(lattice.xs, lattice.ys, hidden);
+            let all = true;
+            for (let i = 0; i < hidden.length && all; i++) all = hidden[i] === 1;
+            if (all) {
+                return {data: new ArrayBuffer(n * n * 4), pixelFormat: PixelFormat.RGBA_8888, width: n, height: n};
+            }
+        }
         const fast = await this.fastRgbTile(tile, style).catch(() => null);
-        if (fast) return fast;
+        if (fast) return hidden ? withHidden(fast, hidden) : fast;
         const key = `i${n}:${tile.level}/${tile.x}/${tile.y}`;
         const bands = await this.tileBands(style.requiredBands, key, (names) => {
             const b = this.getTileBounds(tile);
@@ -1856,6 +1887,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         }, signal);
         const start = now();
         const rgba = style.render(bands, n * n, this.getStatistics());
+        if (hidden) for (let i = 0; i < hidden.length; i++) if (hidden[i]) rgba.fill(0, 4 * i, 4 * i + 4);
         this._perf.renderMs += now() - start;
         return {data: rgba.buffer as ArrayBuffer, pixelFormat: PixelFormat.RGBA_8888, width: n, height: n};
     }
@@ -1867,7 +1899,8 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      */
     private async fastRgbTile(tile: TileCoordinate, style: CompiledStyle): Promise<TileData | null> {
         const render = style.style.render;
-        if (render.type !== "rgb" || style.style.mask?.length || (render.saturation ?? 1) !== 1) return null;
+        // Polygon mask rules do not stop it: they are applied to its output.
+        if (render.type !== "rgb" || style.style.mask?.some((rule) => rule.geometry === undefined) || (render.saturation ?? 1) !== 1) return null;
         if (style.sources.some((s) => !s.band)) return null;
         const sources = style.sources.map((s) => this._bands.get(s.band!)!);
         if (sources.some((s) => s.parts.length !== 1)) return null;
@@ -2258,17 +2291,17 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
 
     // ------------------------------------------------------------------------------------------------- statistics
 
-    private statisticsKey(style: CompiledStyle, sourceKey: string): string {
-        return sourceKey + STATS_KEY_SEPARATOR + JSON.stringify(style.style.mask ?? []);
+    private statisticsKey(style: ModelStyle, sourceKey: string): string {
+        return sourceKey + STATS_KEY_SEPARATOR + style.maskKey;
     }
 
-    private statisticsReady(style: CompiledStyle, always = false): boolean {
+    private statisticsReady(style: ModelStyle, always = false): boolean {
         if (!always && !style.needsStatistics) return true;
         return style.sources.every((s) => this._statistics.has(this.statisticsKey(style, s.key)));
     }
 
     /** Computes the statistics `style` lacks (one computation at a time), in the region of the last computation. */
-    private ensureStatistics(style: CompiledStyle, always = false): Promise<void> {
+    private ensureStatistics(style: ModelStyle, always = false): Promise<void> {
         // A band whose description declares statistics needs no sample of the data (unless they were asked for).
         if (!always) {
             for (const s of style.sources) {
@@ -2292,7 +2325,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
     }
 
     private async computeStatisticsFor(
-        style: CompiledStyle, area: [number, number, number, number], into: Map<string, BandStatistics | null>,
+        style: ModelStyle, area: [number, number, number, number], into: Map<string, BandStatistics | null>,
         reuse: { lattice: Lattice; bands: BandArrays; bounds: [number, number, number, number] } | null,
     ) {
         const [minX, minY, maxX, maxY] = area;
@@ -2306,7 +2339,11 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
         const missing = style.requiredBands.filter((b) => !sample.bands[b]);
         if (missing.length) Object.assign(sample.bands, await this.sampleBands(missing, sample.lattice, null, false, false));
         const values = style.evaluate(sample.bands, n);
-        const hidden = style.mask(sample.bands, n);
+        let hidden = style.mask(sample.bands, n);
+        if (style.hideAt) {
+            hidden ??= new Uint8Array(n);
+            style.hideAt(sample.lattice.xs, sample.lattice.ys, hidden);
+        }
         style.sources.forEach((s, i) => {
             const v = values[i];
             if (hidden) for (let k = 0; k < n; k++) if (hidden[k]) v[k] = Number.NaN;
@@ -2367,6 +2404,13 @@ function checkSource(source: EngineSource, index: number): void {
     if (source.sign !== undefined && typeof source.sign !== "string" && typeof source.sign !== "function") {
         throw new RangeError(`${at}.sign must be the id of a signer or a function (url) => Promise<url>; got ${JSON.stringify(source.sign)}`);
     }
+}
+
+/** A tile with the pixels `hidden` marks made transparent. */
+function withHidden(tile: TileData, hidden: Uint8Array): TileData {
+    const bytes = new Uint8Array(tile.data as ArrayBuffer);
+    for (let i = 0; i < hidden.length; i++) if (hidden[i]) bytes.fill(0, 4 * i, 4 * i + 4);
+    return tile;
 }
 
 /** Pixel centres of an nx x ny raster over the extent. */
@@ -2455,18 +2499,79 @@ function periodsOf(entries: BandEntry[]): string[] {
     return [...new Set(entries.flatMap((e) => (e.period !== undefined ? [e.period] : [])))].sort();
 }
 
+/** What compiling a style for a model needs: where the model is, and the polygons prepared for it. */
+type StyleContext = Pick<ModelInit, "reference" | "extent" | "finest" | "options" | "shared">;
+
+/** Thrown by a style preparation that a newer call made useless. @internal */
+const SUPERSEDED: unique symbol = Symbol("superseded");
+
+/** The result of a style compilation, or {@link SUPERSEDED} when a newer call made it useless. */
+async function superseded<T>(work: Promise<T>): Promise<T | typeof SUPERSEDED> {
+    try {
+        return await work;
+    } catch (e) {
+        if (e === SUPERSEDED) return SUPERSEDED;
+        throw e;
+    }
+}
+
 /**
  * Compiles a style written with names, aliases and roles: each is replaced by the key of the band it means in
- * `period`, and the result is compiled against the keys.
+ * `period`, and every mask rule is compiled, polygon rules included (their polygons prepared for the model). The
+ * rules are checked first, so a wrong band is said before a polygon is prepared.
  */
-function compileFor(style: BandStyle, entries: BandEntry[], period: string | null, keys: string[]): CompiledStyle {
+async function compileModelStyle(context: StyleContext, style: BandStyle, entries: BandEntry[], period: string | null, keys: string[],
+    stillWanted?: () => boolean): Promise<ModelStyle> {
     if (!style || typeof style !== "object") throw new StyleError("a style is required", "");
     const resolved = mapStyleBands(style, (name, path) => {
         const found = findBand(name, entries, period);
         if (!found) throw new StyleError(`unknown band "${name}". Available: ${usableNames(entries, period).join(", ")}`, path);
         return found.key;
     });
-    return compileStyle(resolved, keys);
+    const areas = new Map<number, PositionMask>();
+    const compiled = compileStyleForModel(resolved, keys, areas);
+    const rules = style.mask ?? [];
+    for (let i = 0; i < rules.length; i++) {
+        const rule = rules[i];
+        if (rule.geometry === undefined) continue;
+        const entry = await preparedArea(context, rule.geometry, `mask[${i}].geometry`, stillWanted);
+        const invert = !!rule.invert;
+        areas.set(i, {hideAt: (xs, ys, hidden) => hideByArea(entry.prepared, xs, ys, hidden, invert), key: {geometry: entry.rings.hash, invert}});
+    }
+    return compiled;
+}
+
+/**
+ * A polygon mask rule's area, prepared for the model: validated and hashed (in slices), then found among those
+ * prepared before by its content (an edited polygon is a new one; an equal copy is found), else clipped to the
+ * image, transformed and indexed.
+ */
+async function preparedArea(context: StyleContext, geometry: unknown, path: string, stillWanted?: () => boolean): Promise<PreparedEntry> {
+    const cache = context.shared.areas;
+    const check = stillWanted ? () => { if (!stillWanted()) throw SUPERSEDED; } : undefined;
+    const keep = (entry: PreparedEntry) => {
+        cache.delete(entry.rings.hash);
+        cache.set(entry.rings.hash, entry);
+        while (cache.size > AREAS_KEPT) cache.delete(cache.keys().next().value!);
+        return entry;
+    };
+    const rings = await ringsOfArea(geometry, path, check);
+    const equal = cache.get(rings.hash);
+    if (equal && sameRings(equal.rings, rings)) return keep(equal);
+    let from: CoordinateReference;
+    try {
+        from = await referenceFor(rings.referenceId, context.options.resolveReference);
+    } catch (e) {
+        throw new StyleError(`unknown coordinate reference ${rings.referenceId}${context.options.resolveReference ? "" : ": give resolveReference in the runtime, or register it"}`,
+            `${path}${rings.referencePath}`, e, {code: "geojson.crs-unknown", params: {identifier: rings.referenceId}});
+    }
+    const [fx, fy] = context.finest;
+    const prepared = await prepareArea(rings, from, context.reference, context.extent, Math.min(fx, fy) / 4, path, undefined, check);
+    if (!prepared.touches) {
+        console.warn(`ria-geotiff: the polygon at ${path} is outside the image: it hides everything${prepared.polygonCount ? "" : " (it is empty)"}; `
+            + "check the order of longitude and latitude, and its reference");
+    }
+    return keep({rings, prepared});
 }
 
 /** The reference identifier of each file: its GeoKeys, else a `.prj` file next to it. */

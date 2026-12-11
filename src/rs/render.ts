@@ -100,10 +100,52 @@ function sourceEvaluator(source: ChannelSource, bandNames: string[], path: strin
     }
 }
 
-interface CompiledMask { test: (bands: BandArrays, n: number, hidden: Uint8Array) => void }
+/**
+ * A compiled mask rule. Value rules test band values (`test`); polygon rules test the positions of the pixels
+ * (`hideAt`), which only the model knows.
+ */
+type CompiledMask =
+    | { test: (bands: BandArrays, n: number, hidden: Uint8Array) => void; hideAt?: undefined }
+    | { hideAt: PositionMask["hideAt"]; test?: undefined };
 
-function compileMask(rule: MaskRule, bandNames: string[], path: string): CompiledMask {
+/**
+ * A polygon mask rule prepared by the model (its polygon in the model's reference, indexed): hides the pixels at
+ * the given positions that the rule hides (sets `hidden[i]` to 1; never clears it). `key` says what it hides, for
+ * the model's statistics cache.
+ *
+ * @internal
+ */
+export interface PositionMask {
+    hideAt(xs: Float64Array, ys: Float64Array, hidden: Uint8Array): void;
+    key: unknown;
+}
+
+/**
+ * A style compiled for the model: {@link CompiledStyle}, with the polygon mask rules compiled as masks that test
+ * positions.
+ *
+ * @internal
+ */
+export interface ModelStyle extends CompiledStyle {
+    /** Hides the pixels at the positions (a lattice: `xs` × `ys`) that the polygon rules hide; null without them. */
+    readonly hideAt: ((xs: Float64Array, ys: Float64Array, hidden: Uint8Array) => void) | null;
+    /** What the mask rules hide, as a key for statistics (a polygon by its prepared content, not its JSON). */
+    readonly maskKey: string;
+}
+
+function compileMask(rule: MaskRule, bandNames: string[], path: string, areas: ReadonlyMap<number, PositionMask> | null, index: number): CompiledMask {
     const invert = !!rule.invert;
+    if (rule.geometry !== undefined) {
+        const other = (["band", "values", "bits", "range", "expression"] as const).find((k) => rule[k] !== undefined);
+        if (other) throw new StyleError(`a mask rule with a geometry has no ${other}: write it as a rule of its own`, `${path}.${other}`);
+        // Applied where the positions of the pixels are known: by the model; compileStyle alone cannot.
+        if (!areas) {
+            throw new StyleError("a polygon mask rule is applied by GeoTiffTileSetModel; compileStyle alone cannot apply it", `${path}.geometry`,
+                undefined, {code: "style.unsupported"});
+        }
+        // The model prepares the polygon (asynchronously) once the style compiles, before the style is used.
+        return {hideAt: (xs, ys, hidden) => areas.get(index)!.hideAt(xs, ys, hidden)};
+    }
     if (rule.expression !== undefined) {
         let expr: CompiledExpression;
         try {
@@ -127,7 +169,7 @@ function compileMask(rule: MaskRule, bandNames: string[], path: string): Compile
         };
     }
     const band = rule.band;
-    if (!band) throw new StyleError("a mask rule needs a band or an expression", path);
+    if (!band) throw new StyleError("a mask rule needs a band, an expression or a geometry", path);
     if (!bandNames.includes(band)) throw new StyleError(`unknown band "${band}". Available: ${bandNames.join(", ")}`, `${path}.band`);
     // As stored: the band holds 32-bit values, so 0.1 in the rule is compared as the 0.1 of the band.
     const values = rule.values ? new Set(rule.values.map(Math.fround)) : null;
@@ -207,11 +249,27 @@ const TRANSPARENT = 0;
  * @category Styles
  */
 export function compileStyle(style: BandStyle, bandNames: string[]): CompiledStyle {
+    return compileStyleWith(style, bandNames, null);
+}
+
+/**
+ * {@link compileStyle}, for the model: polygon mask rules (`geometry`) compile into masks that test positions,
+ * with the polygons the model prepares into `areas` (by rule index) before the style is used.
+ *
+ * @internal
+ */
+export function compileStyleForModel(style: BandStyle, bandNames: string[], areas: ReadonlyMap<number, PositionMask>): ModelStyle {
+    return compileStyleWith(style, bandNames, areas);
+}
+
+function compileStyleWith(style: BandStyle, bandNames: string[], areas: ReadonlyMap<number, PositionMask> | null): ModelStyle {
     if (!style || typeof style !== "object") throw new StyleError("a style object is required", "");
     const render = style.render;
     const sources = renderSources(render);
     const evaluators = sources.map((s, i) => sourceEvaluator(s, bandNames, render.type === "rgb" ? `render.${["red", "green", "blue"][i]}` : render.type === "custom" ? `render.sources[${i}]` : "render"));
-    const masks = (style.mask ?? []).map((rule, i) => compileMask(rule, bandNames, `mask[${i}]`));
+    const compiledMasks = (style.mask ?? []).map((rule, i) => compileMask(rule, bandNames, `mask[${i}]`, areas, i));
+    const masks = compiledMasks.filter((m) => m.test !== undefined);
+    const positions = compiledMasks.filter((m) => m.hideAt !== undefined);
 
     const required = new Set<string>();
     const addBands = (band?: string, expression?: string | ExpressionArray) => {
@@ -233,9 +291,14 @@ export function compileStyle(style: BandStyle, bandNames: string[]): CompiledSty
     const applyMasks = (bands: BandArrays, n: number): Uint8Array | null => {
         if (masks.length === 0) return null;
         const hidden = new Uint8Array(n);
-        for (const m of masks) m.test(bands, n, hidden);
+        for (const m of masks) m.test!(bands, n, hidden);
         return hidden;
     };
+    const hideAt = positions.length === 0 ? null : (xs: Float64Array, ys: Float64Array, hidden: Uint8Array) => {
+        for (const m of positions) m.hideAt!(xs, ys, hidden);
+    };
+    // Read when the style is used, after the model prepared its polygons.
+    const maskKey = () => JSON.stringify((style.mask ?? []).map((rule, i) => (rule.geometry !== undefined ? areas?.get(i)?.key ?? null : rule)));
 
     let renderPixels: (values: Float32Array[], n: number, ranges: ResolvedStretch[], px: Uint32Array, hidden: Uint8Array | null) => void;
 
@@ -279,7 +342,8 @@ export function compileStyle(style: BandStyle, bandNames: string[]): CompiledSty
         && !(render.type === "pseudocolor" && i === 0 && render.colorMap && typeof render.colorMap === "object" && isColorTable(render.colorMap)));
 
     return {
-        style, sources, requiredBands: [...required], needsStatistics, evaluate, resolveStretches, mask: applyMasks,
+        style, sources, requiredBands: [...required], needsStatistics, evaluate, resolveStretches, mask: applyMasks, hideAt,
+        get maskKey() { return maskKey(); },
         render(bands, n, stats, out) {
             const target = out ?? new Uint8ClampedArray(n * 4);
             // A Uint32Array view needs a byte offset that is a multiple of 4: otherwise render aside and copy.

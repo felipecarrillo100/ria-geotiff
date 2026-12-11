@@ -194,6 +194,7 @@
         },
         "mask": {
           "type": "array",
+          "description": "Mask rules: {band, values}, {band, bits}, {band, range}, {expression}, or {geometry} (a GeoJSON Polygon, MultiPolygon, Feature or FeatureCollection: pixels outside it hidden; since 1.3.0), each with an optional invert.",
           "items": {
             "type": "object"
           }

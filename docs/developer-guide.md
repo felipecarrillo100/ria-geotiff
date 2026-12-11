@@ -670,9 +670,59 @@ table** (`{type: "table", entries: [{value, color, label}]}`, values matched in 
 matches a stored float32 0.1) or a function `(t, value) => [r, g, b, a?]` (`t` is the position after `gamma`,
 `value` the data value drawn there).
 
-**Masks** hide pixels: `{band, values}`, `{band, bits}`, `{band, range}`, `{expression}`, optionally `invert`ed.
-Missing data (no-data values, NaN, outside every source) is transparent. A mask rule without data at a pixel (NaN in
-its band, or in a band its expression reads) hides it too, inverted or not: NaN is no data, and no data is hidden.
+**Masks** hide pixels: `{band, values}`, `{band, bits}`, `{band, range}`, `{expression}`, `{geometry}` (a
+polygon, below), optionally `invert`ed. A pixel is hidden when any rule hides it. Missing data (no-data values,
+NaN, outside every source) is transparent. A mask rule without data at a pixel (NaN in its band, or in a band its
+expression reads) hides it too, inverted or not: NaN is no data, and no data is hidden.
+
+**Polygon masks** (since 1.3.0). `{geometry}` takes a GeoJSON area and hides the pixels outside it; with `invert`,
+those inside it: show only a field, a municipality, a project area, or cut a restricted area out.
+
+```ts
+import type {GeoJsonArea} from "ria-geotiff";
+
+const field: GeoJsonArea = ...;        // GeoJSON polygons, in CRS84
+const restricted: GeoJsonArea = ...;
+await model.setStyle({
+    render: {type: "rgb", red: "red", green: "green", blue: "blue"},
+    mask: [
+        {geometry: field},                          // only the field is shown
+        {geometry: restricted, invert: true},       // and this area of it is not
+        {band: "scl", values: [3, 8, 9, 10]},       // nor its clouds
+    ],
+});
+```
+
+- **What it takes**: a GeoJSON `Polygon`, `MultiPolygon`, or a `Feature` or `FeatureCollection` of those, as plain
+  JSON (a style with it is saved and reopened as any style, manifests included). A rule with `geometry` has no
+  `band`, `values`, `bits`, `range` or `expression`.
+- **Its reference**: CRS84 (longitude, latitude), as GeoJSON says, unless a legacy `crs` member names another one
+  (`"EPSG:32633"`, `"urn:ogc:def:crs:EPSG::32633"`), as LuciadRIA's `GeoJsonCodec` reads it. One reference per rule,
+  named on the outer object; a `crs` inside it (on a feature or its geometry) may only repeat it
+  (`geojson.crs-conflict`). The image may be in any reference: the polygon is brought to it. A reference LuciadRIA
+  does not know goes through `resolveReference`, as a file's does; still unknown: `geojson.crs-unknown` at the
+  rule's `crs`. In CRS84 a latitude beyond ±90° is refused (`geojson.invalid`): GeoJSON gives the longitude first. WKT, or a LuciadRIA shape the user drew, is converted to GeoJSON by the application (for a shape,
+  with LuciadRIA's `GeoJsonCodec`).
+- **Which pixels**: a pixel is in or out by its **centre**, with no soft edge: nothing is blended or invented.
+  Holes cut out; the parts of a MultiPolygon (islands) and the features of a collection add up, and parts that
+  overlap do not cut holes in each other. Hidden pixels are no data: transparent, and left out of the statistics,
+  so an automatic stretch follows the polygon.
+- **How**: when the style is applied, the polygon is clipped to the image's footprint in its own reference, its
+  vertices transformed once to the image's reference, and indexed. Edges are straight in longitude and latitude, as
+  GeoJSON says (long edges are given extra vertices so they stay within a quarter of the finest pixel), not
+  geodesics. A polygon is prepared once: re-applying a style with an equal polygon (the same coordinates, in the same
+  object, an edited one put back, or a copy) reuses it; a polygon edited in place is seen as the new one it is.
+  Large polygons are prepared in slices, without freezing the page.
+- **Outside the image, or empty**: everything is hidden (with `invert`, nothing), as "outside the polygon" says;
+  the console says so once ("the polygon … is outside the image"). Swapped longitude and latitude, or a polygon in
+  another reference without its `crs`, are the usual causes.
+- **The antimeridian**: a ring that crosses ±180° must be split there, as RFC 7946 asks; one with a longitude beyond
+  ±180° or an edge jumping more than 180° is refused (`geojson.antimeridian`). An edge along ±180° (a world or
+  polar polygon) does not cross it, and is taken.
+- **Not for terrain**: a terrain model has no style, so no mask. `compileStyle` of the toolkit, alone, refuses a
+  polygon rule with `style.unsupported` (the style is valid; only the model knows where each pixel is).
+- **Saved in full**: a manifest holds the polygon in each style that has it (named `styles` included), so a large
+  polygon in several styles makes a large manifest. `getValuesAt` ignores masks, polygon rules as the others.
 
 **Ready-made styles by id.** Wherever a style is taken (the spec's `style`, `setStyle`, `withStyle`,
 `toImagery`), the id of a preset is taken too: `"true-color"`, `"ndvi"`, and the others that `STYLE_PRESETS` of
@@ -1106,6 +1156,37 @@ await model.computeStatistics();   // back to the whole data extent
 `getValuesAt` reads the full-resolution image of each source, so each call costs range requests unless the blocks
 are still among the fetched bytes in memory. Throttle it (for example to one call per 100 ms) on `mousemove`.
 
+### Show an area only, or cut one out
+
+A field the user drew, an administrative boundary, a project area: a polygon mask rule ([4.5](#45-styles)).
+
+```ts
+import type {GeoJsonPolygon} from "ria-geotiff";
+
+const field: GeoJsonPolygon = {type: "Polygon", coordinates: [[[15.0, 59.5], [15.006, 59.5005], [15.0051, 59.5028], [15.0007, 59.5025], [15.0, 59.5]]]};
+const style = model.getStyle()!;
+
+// Only the field
+await model.setStyle({...style, mask: [...(style.mask ?? []), {geometry: field}]});
+// Everything but the field
+await model.setStyle({...style, mask: [{geometry: field, invert: true}]});
+// Back to the whole image: the rule removed
+await model.setStyle({...style, mask: (style.mask ?? []).filter((rule) => rule.geometry === undefined)});
+```
+
+- **Another polygon**, or the same one edited: `setStyle` with it; the last call wins, as for any style, and a call
+  overtaken by a newer one stops preparing its polygon at once (it resolves `"superseded"`). Only a new polygon is
+  prepared again (16–60 ms for a field or a country); changing `invert`, another rule or the render reuses it. While
+  the user drags a vertex, apply it on release or every 100–200 ms rather than on every move.
+- **Statistics inside the polygon**: they follow the mask, so a percentile stretch is computed from the field's
+  pixels only; `getStatistics()` gives them.
+- **Faster, not slower**: the tiles a polygon hides entirely are not read at all.
+- **A polygon from a drawing on the map** (a LuciadRIA shape): encode it with LuciadRIA's `GeoJsonCodec`. **WKT**: the
+  application converts it to GeoJSON; the library takes GeoJSON only.
+- **Very large polygons** (hundreds of thousands of vertices on the image, after the clip): they work, but each
+  tile their boundary crosses costs more, and the library warns on the console. Simplify them to the image's
+  resolution first.
+
 ### Save and reopen a session
 
 ```ts
@@ -1363,7 +1444,7 @@ at all: they go to read error listeners.
 |---|---|---|
 | `GeoTiffModelError` | `GeoTiffTileSetModel.create`, `toTerrain`, `infoFromURL`, and `setStyle` or `setPeriod` when a file they need cannot be opened | `code` (below), `identifier` (for `"reference.unknown"`), `pixelFormat` (for `"elevation.invalid-band"`), `cause` (the network or geotiff.js error) |
 | `GeoTiffReadError` | Tile, statistics and `getValuesAt` reads, reported to `onReadError` / `addReadErrorListener` once per file and image (an outage: once each time it happens), never thrown | `url` (without added parameters), `fileIndex` (0-based), `image` (0 = full resolution), `recovery` (`retry` / `finerImage` / `nodata`), `cause` |
-| `StyleError` | `GeoTiffTileSetModel.create`, `setStyle`, `withStyle`, `toImagery`, `toTerrain` (for the height), `compileStyle` | `path` (`render.red`, `mask[0].band`, `render.colorMap.stops[2].color`, `terrain.height`, …) |
+| `StyleError` | `GeoTiffTileSetModel.create`, `setStyle`, `withStyle`, `toImagery`, `toTerrain` (for the height), `compileStyle` | `path` (`render.red`, `mask[0].band`, `render.colorMap.stops[2].color`, `terrain.height`, `mask[1].geometry.coordinates[0][3]`, …); `code` `style.invalid`, or for a polygon mask rule `geometry.invalid`, `geometry.antimeridian`, `geometry.not-transformable` |
 | `ExpressionError` | `parseExpression`, `compileExpression` (inside a style it becomes a `StyleError`) | `position`: 0-based index of the offending character, when known |
 | `ColorMapError` | The colour map functions of the toolkit (`resolveRamp`, `rampFromValues`, …); inside a style it becomes a `StyleError` | `path` inside the colour map, `reason` |
 | `ManifestError` | `GeoTiffTileSetModel.create({manifest})`, `readManifest` | `code` (below); for `"manifest.invalid"`, `problems`: `[{path, severity: "error", message}]`, `path` a JSON path such as `sources[0].url` |
@@ -1384,6 +1465,12 @@ at all: they go to read error listeners.
 | `view.zoomed-in-only` | A problem (`warning`) in `view.problems` of the info | The file has no overview coarse enough: zoomed out further than `resolution`, its tiles are no data | `resolution` (file units per pixel) | It opens; to see all of it at any scale, convert it to a COG ([recipe](#before-opening-a-file-what-it-is-and-whether-it-can-be-shown)) |
 | `view.too-large` | A problem (`error`) in `view.problems` of the info | Even at full resolution one tile's read is over `limits.readSize` (strips of thousands of rows) | `bytes`, `limit` | Convert it to a COG; nothing of it can be shown as it is |
 | `style.invalid` | `StyleError` | A style does not fit the bands, or is malformed | `path` | |
+| `geojson.invalid` | `StyleError` | The GeoJSON of a polygon mask rule is not an area: another type, a position that is not numbers, a ring of fewer than 3 distinct positions, a latitude beyond ±90° in CRS84 (longitude and latitude swapped) | `path` (`mask[0].geometry.coordinates[0][3]`) | Correct the GeoJSON at `path` |
+| `geojson.antimeridian` | `StyleError` | A ring of a polygon in CRS84 crosses ±180° without being split there | `path` | Split the ring at the antimeridian (RFC 7946) |
+| `geojson.position-not-transformable` | `StyleError` | A vertex of a polygon cannot be brought to the image's reference (far outside the projection's area) | `path`, `position`, `reference` | Clip the polygon to the area of the image first |
+| `geojson.crs-unknown` | `StyleError` | The `crs` of a polygon names a reference LuciadRIA does not know, and `resolveReference` gave none | `path` (`mask[0].geometry.crs`), `identifier` | Give `resolveReference` in the runtime, or register the reference |
+| `geojson.crs-conflict` | `StyleError` | A `crs` inside a polygon rule's area (a feature, its geometry) names another reference than the outer one | `path` | One `crs`, on the outer object |
+| `style.unsupported` | `StyleError` | `compileStyle` of the toolkit was given a polygon mask rule: the style is valid, but only the model can apply it | `path` | Apply the style to a model |
 | `expression.invalid` | `ExpressionError` | An expression is not in the grammar | `position` | |
 | `colormap.invalid` | `ColorMapError` | A colour map is malformed | `path` | |
 | `manifest.fetch-failed` | `ManifestError` | The manifest URL answers with an HTTP error status, or does not answer at all (then `cause` holds the network error) | `status`, for an answer | |
@@ -1442,6 +1529,7 @@ groups of the runtime, the second argument of `create`.
 | `setStyle` reading new bands | Their statistics grid and the tiles in view |
 | `getValuesAt` | One full-resolution read per source of the requested bands |
 | `computeStatistics(bounds)` | The statistics grid over `bounds`, at a finer overview when the region is small |
+| A polygon mask rule | None for the polygon; the tiles it hides entirely are not read (on the demo's COG, a field a tenth of its width: 4 requests instead of 90 for a level of 1,024 tiles) |
 
 **Mosaics of many files.** Every file is opened when the model is created: one request each (measured on 1 km
 terrain tiles: about 60 KB per file, 8 at a time, the default of `limits.concurrentOpens`), reported through
@@ -1456,6 +1544,15 @@ times follow the network, not `limits.concurrentReads`.
 (`cache.blocks`). Rendering a 256 × 256 tile from cached bands takes about 0.5–1 ms. 8-bit RGB files with fixed or
 statistics stretches take the fast path (about as fast as a plain copy). `model.getPerformance()` reports tile
 counts, cache hits and average read and render times.
+
+**Polygon masks.** Preparing a polygon when the style is applied: a few milliseconds for a field or a country
+(Switzerland at 1:10m, 749 vertices); large ones in slices (300,000 vertices, about a second spread over many
+short tasks). Per 256 × 256 tile: 0.05–0.25 ms where the boundary crosses the tile (real borders of 2,000–36,000
+vertices), less elsewhere; a tile outside the polygon's box costs nothing and is not read. The RGB fast path is
+kept when polygons are the only mask rules. Above 200,000 vertices left on the image, each tile the boundary
+crosses costs several milliseconds and the library warns on the console: simplify such polygons first. Measured on
+an Apple M1 Max in Chromium; emulated slower devices (CPU 4× and 10× slower) keep these proportions
+(`spikes/polygon-mask/ROUND-2.md`).
 
 **Tuning.**
 
@@ -1580,6 +1677,9 @@ Code written against 0.1.0 or 0.0.x: see [migration-0.x.md](migration-0.x.md).
 | Terrain is flat | Another elevation layer is shown | Only one is shown; switch the other off |
 | Washed-out or white image | Stretch from statistics of a much larger area | `computeStatistics(bounds)` for the area of interest |
 | `StyleError: render.red: unknown band "nir"` | The model has no band of that name | `describeBands()` lists names, aliases and roles; name the bands at creation, or give them roles |
+| A polygon mask hides everything (the console says the polygon is outside the image) | The polygon is not where the image is: coordinates in another reference without a `crs` member, or latitude and longitude swapped | GeoJSON is longitude first, CRS84 unless `crs` says otherwise |
+| Code `geojson.antimeridian` | A ring crosses ±180° unsplit | Split it at the antimeridian (RFC 7946) |
+| `ria-geotiff: the polygon at mask[0].geometry keeps … vertices` on the console | A very large polygon on this image | Simplify it to the image's resolution first; it works meanwhile |
 | The storage returns 403 / 409 for a URL that needs a token | Unsigned or expired URL | Pass the signer in `signers` ([recipe](#signed-urls)); for the Planetary Computer, `DEFAULT_SIGNERS` of stac-finder |
 | `… is to be signed by "x", but signers has …` | A source names a signer the model was not given | Pass that signer in `signers` |
 | `… is to be signed by "x", but that signer does not sign URLs of …` | The source names a signer whose `signs(url)` (else `matches(url)`) refuses its URL | Remove `sign` from the source, or make the signer cover that host if it is yours |

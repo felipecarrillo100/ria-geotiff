@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.3.0 (unreleased)
+
+Additions only: code written for 1.2 works unchanged.
+
+- **Polygon masks: `{geometry}` in a style's `mask`.** A GeoJSON Polygon, MultiPolygon, or a Feature or
+  FeatureCollection of those: the pixels outside it are hidden; with `invert`, those inside it. It combines with the
+  other mask rules, is plain JSON (saved with the style, manifests included), and is added, changed or removed with
+  `setStyle` like any mask rule (an edited polygon is seen; a call overtaken by a newer one stops preparing). CRS84
+  unless a legacy `crs` member on the outer object names another reference, as LuciadRIA's `GeoJsonCodec` reads it;
+  the image may be in any reference. A pixel is in or out by its centre; holes cut out, islands and overlapping
+  parts add up; world and polar polygons are taken. Hidden pixels are left out of the statistics, so an automatic
+  stretch follows the polygon; tiles a polygon hides entirely are not read; the RGB fast path is kept. Large
+  polygons are prepared in slices, without freezing the page; a polygon outside the image is said on the console.
+  New types `GeoJsonArea` (and its parts); new error codes, named as MapEvolution names them: `geojson.invalid`,
+  `geojson.antimeridian`, `geojson.position-not-transformable`, `geojson.crs-unknown` and `geojson.crs-conflict`
+  (on a `StyleError`, whose constructor takes an optional code), and `style.unsupported` when the toolkit's
+  `compileStyle` is given a polygon rule. Studied in `spikes/polygon-mask/`.
+
 ## 1.2.0 (2026-12-08)
 
 Additions only: code written for 1.1 works unchanged.

@@ -1,7 +1,9 @@
 import {readFileSync} from "node:fs";
 import {join} from "node:path";
 import {afterAll, beforeAll, describe, expect, it} from "vitest";
-import {addReference, parseWellKnownText} from "@luciad/ria/reference/ReferenceProvider.js";
+import {addReference, getReference, parseWellKnownText} from "@luciad/ria/reference/ReferenceProvider.js";
+import {createPoint} from "@luciad/ria/shape/ShapeFactory.js";
+import {createTransformation} from "@luciad/ria/transformation/TransformationFactory.js";
 import {GeoTiffTileSetModel, toManifest, validateManifest, type StackManifest} from "../src/index.js";
 import {FIXTURES, startRangeServer, tileData, tileHeights} from "./helpers.js";
 
@@ -33,6 +35,14 @@ async function fingerprint(m: GeoTiffTileSetModel): Promise<Json> {
     }
     return {full: toManifest(m), bands: m.getBands(), periods: m.getPeriods(), period: m.period,
         terrain: m.isTerrain ? m.getTerrain() : null, style: m.isTerrain ? null : m.getStyle(), levels: m.levelCount, pixels};
+}
+
+/** A GeoJSON polygon (CRS84) from corners in a reference: the left half of the RGB fixture (128 x 96 pixels of 10 m). */
+function leftHalf(): Json {
+    const from = getReference("EPSG:3857"), t = createTransformation(from, getReference("CRS:84"));
+    const ring = [[1000000, 6000000], [1000640, 6000000], [1000640, 5999040], [1000000, 5999040]]
+        .map(([x, y]) => { const p = t.transform(createPoint(from, [x, y])); return [p.x, p.y]; });
+    return {type: "Polygon", coordinates: [[...ring, ring[0]]]};
 }
 
 const two = () => [{url: u("s2-red-10m.tif"), bands: ["red"]}, {url: u("s2-nir-10m.tif"), bands: ["nir"]}];
@@ -93,6 +103,16 @@ const cases: [string, () => Promise<GeoTiffTileSetModel>][] = [
         const s = clone(m.getStyle()!) as Json;
         s.render.gamma = 2;
         await m.setStyle(s);
+        return m;
+    }],
+    ["a polygon mask (1.3.0)", async () => {
+        const m = await create({url: u("rgb-3857-uint8.tif")});
+        await m.setStyle({...clone(m.getStyle()!), mask: [{geometry: leftHalf()}]});
+        return m;
+    }],
+    ["a polygon mask, inverted, with another rule", async () => {
+        const m = await create({url: u("rgb-3857-uint8.tif")});
+        await m.setStyle({...clone(m.getStyle()!), mask: [{geometry: leftHalf(), invert: true}, {band: "red", range: [0, 10]}]});
         return m;
     }],
     ["withStyle twin", async () => (await create({url: u("rgb-3857-uint8.tif")})).withStyle({render: {type: "pseudocolor", band: "green", colorMap: "viridis"}})],
