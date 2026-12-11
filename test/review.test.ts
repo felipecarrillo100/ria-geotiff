@@ -50,8 +50,13 @@ describe("model options", () => {
         const rewriteUrl = (url: string) => url.replace("https://data.test", server.url);
         const model = await GeoTiffTileSetModel.create({sources: [{file: await withoutGeoKeys("s2-red-10m.tif"), url: "https://data.test/scene.tif"}], style: {render: {type: "pseudocolor", band: "b1", stretch: [0, 1]}}}, {rewriteUrl, pool: null});
         expect(model.reference.identifier).toBe("EPSG:32633");
+        // Without rewriteUrl the .prj is asked of data.test itself: answered here, never by the network (a real lookup
+        // of the name can hang behind a proxy or VPN).
+        const fetchSpy = vi.fn(async (_input: string | URL) => new Response("not found", {status: 404}));
+        vi.stubGlobal("fetch", fetchSpy);
         await expect(GeoTiffTileSetModel.create({sources: [{file: await withoutGeoKeys("s2-red-10m.tif"), url: "https://data.test/scene.tif"}]}, {pool: null}))
             .rejects.toMatchObject({code: "file.bounds-missing"});
+        expect(fetchSpy.mock.calls.map(([input]) => String(input))).toEqual(["https://data.test/scene.prj"]);
     });
 
     it("uses the input's crsName when the file declares no EPSG reference (user-defined GeoKeys)", async () => {

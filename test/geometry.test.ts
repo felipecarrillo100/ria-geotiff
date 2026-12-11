@@ -111,11 +111,15 @@ describe("the flags of a polygon rule", () => {
                     const hidden = new Uint8Array(xs.length * ys.length), inverted = new Uint8Array(xs.length * ys.length);
                     hideByArea(area, xs, ys, hidden, false);
                     hideByArea(area, xs, ys, inverted, true);
-                    for (let j = 0; j < ys.length; j++) for (let i = 0; i < xs.length; i++) {
+                    // One expect per tile (not per pixel, which is slow): the first wrong pixel, if any.
+                    let wrong: string | null = null;
+                    for (let j = 0; j < ys.length && !wrong; j++) for (let i = 0; i < xs.length && !wrong; i++) {
                         const inside = insideTruth(polygons, xs[i], ys[j]);
-                        expect(hidden[j * xs.length + i], `${name} #${k} (${xs[i]}, ${ys[j]})`).toBe(inside ? 0 : 1);
-                        expect(inverted[j * xs.length + i]).toBe(inside ? 1 : 0);
+                        if (hidden[j * xs.length + i] !== (inside ? 0 : 1) || inverted[j * xs.length + i] !== (inside ? 1 : 0)) {
+                            wrong = `${name} #${k} (${xs[i]}, ${ys[j]}): inside ${inside}, hidden ${hidden[j * xs.length + i]}, inverted ${inverted[j * xs.length + i]}`;
+                        }
                     }
+                    expect(wrong).toBeNull();
                     tiles++;
                 }
             }
