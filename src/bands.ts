@@ -214,7 +214,9 @@ export function checkBandEntries(entries: BandEntry[]): void {
 
 /**
  * Finds the band a name in a style means: `name` or `name@period`, where `name` is a band's name, else an alias,
- * else a role. Without `@period`, among the bands of the current period and the bands that have none.
+ * else a role, each exactly; when none answers, the one band whose name, alias or role differs from `name` only in
+ * letter case (none when several do). Without `@period`, among the bands of the current period and the bands that
+ * have none.
  *
  * @internal
  */
@@ -231,7 +233,13 @@ export function findBand(reference: string, entries: BandEntry[], current: strin
     for (const [entry, via] of found) {
         if (entry) return {key: entry.key, name: entry.name, ...(entry.period !== undefined ? {period: entry.period} : {}), via};
     }
-    return undefined;
+    // Last resort: the same name in another case (a catalog's `SCL` for a style's `scl`), when only one band answers to it.
+    const lower = name.toLowerCase();
+    const same = (s: string | undefined) => s !== undefined && s.toLowerCase() === lower;
+    const matches = pool.filter((e) => same(e.name) || e.aliases.some(same) || same(e.role));
+    if (matches.length !== 1) return undefined;
+    const [e] = matches;
+    return {key: e.key, name: e.name, ...(e.period !== undefined ? {period: e.period} : {}), via: same(e.name) ? "name" : e.aliases.some(same) ? "alias" : "role"};
 }
 
 /** Every name a style may use for the bands of the current period: names first, then aliases and roles. @internal */

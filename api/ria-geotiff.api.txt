@@ -482,6 +482,7 @@ const LANDSAT_QA_CLOUD_MASK
 type PresetGroup
 function presetsFor
 function presetStyle
+type PresetSubstitution
 const SCL_CLOUD_MASK
 const STYLE_PRESETS
 type StylePreset

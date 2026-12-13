@@ -4,10 +4,12 @@
  * and edited, or ignored.
  *
  * Presets use the common band names of the STAC electro-optical extension, which Earth Search (Sentinel-2) and
- * Planetary Computer (Landsat) use as asset keys: coastal, blue, green, red, rededge1..3, nir, nir09, swir16,
- * swir22, lwir. A preset finds its bands by name, alias or role: give the bands those roles (`role: "red"`) and
- * the presets work whatever the bands are called. Band values are expected as surface reflectance (0..1): declare
- * the `scale` and `offset` of the data.
+ * Planetary Computer (Landsat) use as asset keys: coastal, blue, green, red, nir, nir09, swir16, swir22, lwir, and
+ * the red-edge roles rededge071, rededge075 and rededge078 (Sentinel-2 B05, B06, B07). A preset finds its bands by
+ * name, alias or role: give the bands those roles (`role: "red"`) and the presets work whatever the bands are
+ * called. A few names are taken as the same band (see {@link presetsFor}): Earth Search's red-edge asset keys
+ * `rededge1..3`, a catalog's single `rededge` band, and a name in another letter case. Band values are expected as
+ * surface reflectance (0..1): declare the `scale` and `offset` of the data.
  *
  * ```ts
  * import {presetsFor, presetStyle, SCL_CLOUD_MASK} from "ria-geotiff/presets";
@@ -17,6 +19,7 @@
  *
  * @module ria-geotiff/presets
  */
+import {mapStyleBands} from "../bands.js";
 import {reverseRamp, type ColorMapSpec} from "./colormaps.js";
 import {NDVI_SENTINEL_HUB, ramp, SCL_TABLE, WORLDCOVER_TABLE, type RampName} from "./ramps.js";
 import type {StretchSpec} from "./stats.js";
@@ -57,7 +60,48 @@ export interface StylePreset {
     requires: string[];
     /** The style. Shared: use {@link presetStyle} for a copy to edit. */
     style: BandStyle;
+    /**
+     * Set by {@link presetsFor} when the model has the bands under other names than the preset's: each entry says
+     * which name the preset asks for (`wanted`) and which one of the model it uses (`used`). The style of such a
+     * preset is a copy that already names `used`. Absent when the model has every band by the preset's own names.
+     */
+    substituted?: PresetSubstitution[];
 }
+
+/**
+ * One name of a preset that {@link presetsFor} replaced by a name of the model.
+ *
+ * `kind` is `"case"` when the model's name differs only in letter case (`SCL` for `scl`), and `"equivalent"` when it is
+ * another name for the same kind of band (`rededge` or `rededge1` for `rededge071`). An equivalent is usually the
+ * same band, but a catalog's single `rededge` band may be centred elsewhere than Sentinel-2's B05: an application
+ * may say so to its user.
+ *
+ * @example
+ * ```json
+ * { "wanted": "rededge071", "used": "rededge", "kind": "equivalent" }
+ * ```
+ *
+ * @category Presets
+ */
+export interface PresetSubstitution {
+    /** The name the preset asks for. */
+    wanted: string;
+    /** The name of the model (a band name or a role) the preset's style uses instead. */
+    used: string;
+    /** Why it counts: only the letter case differs, or it is an equivalent name. */
+    kind: "case" | "equivalent";
+}
+
+/**
+ * Names taken as the same band when a preset's own name is not there. The left side is the name a preset uses; the
+ * right side holds other names for it: Earth Search's asset keys for Sentinel-2's red-edge bands, and `rededge`,
+ * what a catalog calls a single red-edge band. A model's own name always comes first.
+ */
+const EQUIVALENT_NAMES: Record<string, string[]> = {
+    rededge071: ["rededge", "rededge1"],
+    rededge075: ["rededge2"],
+    rededge078: ["rededge3"],
+};
 
 /** Reflectance stretch that suits most land scenes for composites. */
 const REFLECTANCE: StretchSpec = {type: "percentile", low: 1, high: 99};
@@ -108,8 +152,8 @@ export const INDICES: StylePreset[] = [
         "Enhanced Vegetation Index: like NDVI without saturating over dense canopies.", "greens", [-0.2, 1]),
     index("savi", "SAVI", "1.5 * (nir - red) / (nir + red + 0.5)", ["nir", "red"],
         "Soil Adjusted Vegetation Index: NDVI corrected for bright soil (arid regions).", "rdylgn", [-0.5, 1]),
-    index("ndre", "NDRE", "(nir - rededge1) / (nir + rededge1)", ["nir", "rededge1"],
-        "Red-edge index: chlorophyll content, sensitive late in the season (Sentinel-2 only).", "viridis", [-0.2, 0.7]),
+    index("ndre", "NDRE", "(nir - rededge071) / (nir + rededge071)", ["nir", "rededge071"],
+        "Red-edge index: chlorophyll content, sensitive late in the season (Sentinel-2 B8/B5).", "viridis", [-0.2, 0.7]),
     index("ndwi", "NDWI", "(green - nir) / (green + nir)", ["green", "nir"],
         "McFeeters' water index: open water > 0.", "rdbu", [-0.8, 0.8]),
     index("mndwi", "MNDWI", "(green - swir16) / (green + swir16)", ["green", "swir16"],
@@ -173,9 +217,14 @@ export const STYLE_PRESETS: StylePreset[] = [...COMPOSITES, ...INDICES, ...CLASS
  * The presets name bands by what they mean (`red`, `nir`, `swir16`): they fit a model whose bands have those roles
  * or those names. Pass the model itself, or a list of names.
  *
+ * A name the model lacks is also looked for in another letter case (`SCL` for `scl`), and, for the red-edge bands,
+ * under the names Earth Search and other catalogs use (`rededge1` or `rededge` for `rededge071`), each only when it
+ * is the one candidate. The preset then comes back as a copy whose style names the model's band, with `substituted`
+ * saying what was replaced; use that preset's `style`.
+ *
  * @param bands - A model (its band names and roles are used), or the names a style may use.
- * @returns The presets of {@link STYLE_PRESETS} whose `requires` are all available, in that order. The presets
- *   are shared, not copied.
+ * @returns The presets of {@link STYLE_PRESETS} whose `requires` are all available, in that order. A preset that
+ *   needed no substitution is the shared one, not a copy.
  *
  * @example
  * ```ts
@@ -187,9 +236,45 @@ export const STYLE_PRESETS: StylePreset[] = [...COMPOSITES, ...INDICES, ...CLASS
  *
  * @category Presets
  */
-export function presetsFor(bands: string[] | { getBandNames(): string[]; getRoles(): string[] }): StylePreset[] {
-    const available = new Set(Array.isArray(bands) ? bands : [...bands.getBandNames(), ...bands.getRoles()]);
-    return STYLE_PRESETS.filter((p) => p.requires.every((b) => available.has(b)));
+export function presetsFor(bands: Bands): StylePreset[] {
+    const available = namesOf(bands);
+    return STYLE_PRESETS.map((p) => fit(p, available)).filter((p): p is StylePreset => p !== undefined);
+}
+
+type Bands = string[] | { getBandNames(): string[]; getRoles(): string[] };
+
+const namesOf = (bands: Bands): Set<string> => new Set(Array.isArray(bands) ? bands : [...bands.getBandNames(), ...bands.getRoles()]);
+
+/** The preset as the bands fit it: itself when they have every name, a copy with their names when some differ, undefined when one is missing. */
+function fit(preset: StylePreset, available: Set<string>): StylePreset | undefined {
+    const substituted: PresetSubstitution[] = [];
+    for (const wanted of preset.requires) {
+        const match = matchName(wanted, available);
+        if (!match) return undefined;
+        if (match.kind) substituted.push({wanted, used: match.used, kind: match.kind});
+    }
+    if (!substituted.length) return preset;
+    const used = new Map(substituted.map((s) => [s.wanted, s.used]));
+    return {...preset, style: mapStyleBands(preset.style, (name) => used.get(name) ?? name), substituted};
+}
+
+/** The one name in `available` that differs from `name` only in letter case, if there is exactly one. */
+function sameIgnoringCase(name: string, available: Set<string>): string | undefined {
+    const lower = name.toLowerCase();
+    const same = [...available].filter((a) => a.toLowerCase() === lower);
+    return same.length === 1 ? same[0] : undefined;
+}
+
+/** How a model has a name a preset asks for: as it is, in another case, or under an equivalent name. */
+function matchName(wanted: string, available: Set<string>): { used: string; kind?: PresetSubstitution["kind"] } | undefined {
+    if (available.has(wanted)) return {used: wanted};
+    const cased = sameIgnoringCase(wanted, available);
+    if (cased) return {used: cased, kind: "case"};
+    for (const other of EQUIVALENT_NAMES[wanted] ?? []) {
+        const used = available.has(other) ? other : sameIgnoringCase(other, available);
+        if (used) return {used, kind: "equivalent"};
+    }
+    return undefined;
 }
 
 /**
@@ -197,6 +282,10 @@ export function presetsFor(bands: string[] | { getBandNames(): string[]; getRole
  *
  * @param id - The preset's {@link StylePreset.id}.
  * @param mask - One mask rule or several, appended to the style's own (no preset has any).
+ * @param bands - The model, or the names it offers, as for {@link presetsFor} (optional, since 1.4.0). With it, a name the
+ *   model has under another name or letter case is replaced in the copy, as `presetsFor` does; a preset the bands
+ *   cannot fit is copied unchanged, so that the model says which band is missing. `setStyle` and `withStyle` pass the model
+ *   when given an id.
  * @returns A deep copy of the preset's style, safe to edit, with `mask` added when given.
  * @throws `RangeError` when no preset has this id; the message lists the ids.
  *
@@ -208,10 +297,10 @@ export function presetsFor(bands: string[] | { getBandNames(): string[]; getRole
  *
  * @category Presets
  */
-export function presetStyle(id: string, mask?: MaskRule | MaskRule[]): BandStyle {
+export function presetStyle(id: string, mask?: MaskRule | MaskRule[], bands?: Bands): BandStyle {
     const preset = STYLE_PRESETS.find((p) => p.id === id);
     if (!preset) throw new RangeError(`Unknown preset "${id}". Available: ${STYLE_PRESETS.map((p) => p.id).join(", ")}`);
-    const style = structuredClone(preset.style);
+    const style = structuredClone((bands ? fit(preset, namesOf(bands)) ?? preset : preset).style);
     if (mask) style.mask = [...(style.mask ?? []), ...(Array.isArray(mask) ? mask : [mask])];
     return style;
 }

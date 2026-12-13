@@ -1205,7 +1205,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      */
     async setStyle(style: BandStyle | string): Promise<"applied" | "superseded"> {
         if (this._elevation) throw new RangeError("A terrain model has no style: make an imagery twin with toImagery(style)");
-        if (typeof style === "string") style = presetStyle(style);
+        if (typeof style === "string") style = presetStyle(style, undefined, this);
         const token = ++this._styleToken;
         const compiled = await superseded(this.compile(style, this._period, () => token === this._styleToken));
         if (compiled === SUPERSEDED) return "superseded";
@@ -1247,7 +1247,7 @@ export class GeoTiffTileSetModel extends RasterTileSetModel {
      * ```
      */
     async withStyle(style: BandStyle | string): Promise<GeoTiffImageryModel> {
-        if (typeof style === "string") style = presetStyle(style);
+        if (typeof style === "string") style = presetStyle(style, undefined, this);
         const compiled = await this.compile(style, this._period);
         const twin = new GeoTiffTileSetModel({...this._init, mode: {kind: "image", style: compiled}, period: this._period, spec: style,
             options: {...this._init.options, dataType: RasterDataType.IMAGE}});

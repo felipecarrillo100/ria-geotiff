@@ -1,0 +1,329 @@
+{
+ "about": "Bands of one real item per catalog, as stac-finder 1.0.0 cogSources describes them (name -> role, wavelength). Items: stac-finder-requests/14-rededge-roles-dropped/repro/items/.",
+ "catalogs": {
+  "eoapi-maxar-tonga": {
+   "notes": [],
+   "bands": {
+    "visual_BAND_R": {
+     "role": "red",
+     "aliases": [
+      "BAND_R"
+     ]
+    },
+    "visual_BAND_G": {
+     "role": "green",
+     "aliases": [
+      "BAND_G"
+     ]
+    },
+    "visual_BAND_B": {
+     "role": "blue",
+     "aliases": [
+      "BAND_B"
+     ]
+    },
+    "ms_analytic_BAND_C": {
+     "role": "coastal",
+     "aliases": [
+      "BAND_C"
+     ]
+    },
+    "ms_analytic_BAND_B": {},
+    "ms_analytic_BAND_G": {},
+    "ms_analytic_BAND_Y": {
+     "role": "yellow",
+     "aliases": [
+      "BAND_Y"
+     ]
+    },
+    "ms_analytic_BAND_R": {},
+    "ms_analytic_BAND_RE": {
+     "role": "rededge",
+     "aliases": [
+      "BAND_RE"
+     ]
+    },
+    "ms_analytic_BAND_N": {
+     "role": "nir",
+     "aliases": [
+      "BAND_N",
+      "nir08"
+     ]
+    },
+    "ms_analytic_BAND_N2": {
+     "role": "nir09",
+     "aliases": [
+      "BAND_N2"
+     ]
+    },
+    "pan_analytic": {
+     "aliases": [
+      "BAND_P"
+     ]
+    },
+    "cloud_mask_raster": {
+     "aliases": [
+      "BAND_CM"
+     ]
+    },
+    "water_mask_raster": {
+     "aliases": [
+      "BAND_WM"
+     ]
+    },
+    "ms_saturation_mask_raster": {
+     "aliases": [
+      "BAND_SM"
+     ]
+    },
+    "terrain_shadow_mask_raster": {
+     "aliases": [
+      "BAND_TSM"
+     ]
+    }
+   }
+  },
+  "es-sentinel-2-l2a": {
+   "notes": [],
+   "bands": {
+    "aot": {},
+    "blue": {
+     "role": "blue",
+     "aliases": [
+      "B02"
+     ],
+     "wavelength": 0.49
+    },
+    "coastal": {
+     "role": "coastal",
+     "aliases": [
+      "B01"
+     ],
+     "wavelength": 0.443
+    },
+    "green": {
+     "role": "green",
+     "aliases": [
+      "B03"
+     ],
+     "wavelength": 0.56
+    },
+    "nir": {
+     "role": "nir",
+     "aliases": [
+      "B08"
+     ],
+     "wavelength": 0.842
+    },
+    "nir08": {
+     "role": "nir08",
+     "aliases": [
+      "B8A"
+     ],
+     "wavelength": 0.865
+    },
+    "nir09": {
+     "role": "nir09",
+     "aliases": [
+      "B09"
+     ],
+     "wavelength": 0.945
+    },
+    "red": {
+     "role": "red",
+     "aliases": [
+      "B04"
+     ],
+     "wavelength": 0.665
+    },
+    "rededge1": {
+     "aliases": [
+      "B05"
+     ],
+     "wavelength": 0.704
+    },
+    "rededge2": {
+     "aliases": [
+      "B06"
+     ],
+     "wavelength": 0.74
+    },
+    "rededge3": {
+     "aliases": [
+      "B07"
+     ],
+     "wavelength": 0.783
+    },
+    "scl": {},
+    "swir16": {
+     "role": "swir16",
+     "aliases": [
+      "B11"
+     ],
+     "wavelength": 1.61
+    },
+    "swir22": {
+     "role": "swir22",
+     "aliases": [
+      "B12"
+     ],
+     "wavelength": 2.19
+    },
+    "wvp": {}
+   }
+  },
+  "pc-hls2-l30": {
+   "notes": [],
+   "bands": {
+    "B01": {
+     "role": "coastal",
+     "wavelength": 0.48
+    },
+    "B02": {
+     "role": "blue",
+     "wavelength": 0.44
+    },
+    "B03": {
+     "role": "green",
+     "wavelength": 0.56
+    },
+    "B04": {
+     "role": "red",
+     "wavelength": 0.65
+    },
+    "B05": {
+     "role": "nir",
+     "wavelength": 0.86
+    },
+    "B06": {
+     "role": "swir16",
+     "wavelength": 1.6
+    },
+    "B07": {
+     "role": "swir22",
+     "wavelength": 2.2
+    },
+    "B09": {
+     "role": "cirrus",
+     "wavelength": 1.37
+    },
+    "B10": {
+     "role": "lwir",
+     "aliases": [
+      "lwir11"
+     ],
+     "wavelength": 10.9
+    },
+    "B11": {
+     "role": "lwir12",
+     "wavelength": 12
+    }
+   }
+  },
+  "pc-hls2-s30": {
+   "notes": [],
+   "bands": {
+    "B01": {
+     "role": "coastal",
+     "wavelength": 0.4439
+    },
+    "B02": {
+     "role": "blue",
+     "wavelength": 0.4966
+    },
+    "B03": {
+     "role": "green",
+     "wavelength": 0.56
+    },
+    "B04": {
+     "role": "red",
+     "wavelength": 0.6645
+    },
+    "B05": {
+     "wavelength": 0.7039
+    },
+    "B06": {
+     "wavelength": 0.7402
+    },
+    "B07": {
+     "wavelength": 0.7825
+    },
+    "B08": {
+     "role": "nir",
+     "wavelength": 0.8351
+    },
+    "B09": {
+     "wavelength": 0.945
+    },
+    "B10": {
+     "role": "cirrus",
+     "wavelength": 1.3735
+    },
+    "B11": {
+     "role": "swir16",
+     "wavelength": 1.6137
+    },
+    "B12": {
+     "role": "swir22",
+     "wavelength": 2.22024
+    },
+    "B8A": {
+     "wavelength": 0.8648
+    }
+   }
+  },
+  "pc-sentinel-2-l2a": {
+   "notes": [],
+   "bands": {
+    "AOT": {},
+    "B01": {
+     "role": "coastal",
+     "wavelength": 0.443
+    },
+    "B02": {
+     "role": "blue",
+     "wavelength": 0.49
+    },
+    "B03": {
+     "role": "green",
+     "wavelength": 0.56
+    },
+    "B04": {
+     "role": "red",
+     "wavelength": 0.665
+    },
+    "B05": {
+     "wavelength": 0.704
+    },
+    "B06": {
+     "wavelength": 0.74
+    },
+    "B07": {
+     "wavelength": 0.783
+    },
+    "B08": {
+     "role": "nir",
+     "wavelength": 0.842
+    },
+    "B09": {
+     "role": "nir09",
+     "wavelength": 0.945
+    },
+    "B11": {
+     "role": "swir16",
+     "wavelength": 1.61
+    },
+    "B12": {
+     "role": "swir22",
+     "wavelength": 2.19
+    },
+    "B8A": {
+     "role": "nir08",
+     "wavelength": 0.865
+    },
+    "SCL": {},
+    "WVP": {}
+   }
+  }
+ }
+}

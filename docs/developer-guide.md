@@ -1058,6 +1058,21 @@ if (choices.length) await model.setStyle(choices[0].id);   // by its id; opens t
 
 Presets name bands by their roles (`red`, `nir`, `swir16`): give your bands those names or those roles.
 
+A band may also be found under another name: Earth Search's `rededge1` (or a catalog's single `rededge` band) for NDRE's
+`rededge071`, and `SCL` for `scl`. `presetsFor` then returns a copy whose `style` names your band, and `substituted` says
+what it replaced (`kind: "equivalent"` or `"case"`), so you can tell your user when a band is only an equivalent:
+
+```ts
+import {presetsFor} from "ria-geotiff/presets";
+
+const model = ...;                                   // a GeoTiffTileSetModel
+const addChoice = (id: string, label: string): void => ...;   // your list of styles
+for (const p of presetsFor(model)) {
+  const note = p.substituted?.some((s) => s.kind === "equivalent") ? " (approximate: a band of another name)" : "";
+  addChoice(p.id, p.name + note);                    // use p.style, or model.setStyle(p.id), which makes the same replacement
+}
+```
+
 ### A time series with a slider
 
 ```ts

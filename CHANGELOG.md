@@ -1,6 +1,28 @@
 # Changelog
 
-## 1.3.0 (unreleased)
+## 1.4.0 (unreleased)
+
+Additions, and one preset that is now offered where it was not: code written for 1.3 works unchanged. From the reports of
+MapEvolution (requests 5, NDRE role names, and the stac-finder request 14).
+
+- **NDRE is offered on the catalogs that have a red-edge band.** The preset asked for a band called `rededge1`, a name
+  no catalog gives as a role, so it was offered only where the asset key happened to be `rededge1` (Earth Search). It
+  now asks for the role `rededge071` (Sentinel-2 B05) and `presetsFor` also accepts `rededge1` and a catalog's single
+  `rededge` band for it (and `rededge2`, `rededge3` for `rededge075`, `rededge078`). A name of the model always comes
+  first. NIR stays `nir` (B08).
+- **`presetsFor` says what it replaced.** A preset whose names the model has under other names comes back as a copy
+  whose `style` already names the model's bands, with `substituted: [{wanted, used, kind}]` (`kind` is `"equivalent"` or
+  `"case"`). A single `rededge` band may be centred elsewhere than B05, and the catalog may not say where: an
+  application can tell its user. Presets that needed no substitution are the same shared objects as before.
+  New exported type `PresetSubstitution`.
+- **`presetStyle(id, mask?, bands?)`** takes the model (or its names) as an optional third argument, and `setStyle`
+  and `withStyle` pass the model when given a preset id, so `setStyle("ndre")` finds Earth Search's `rededge1`.
+- **Letter case is the last resort when a style names a band.** When no band answers to a name exactly (name, alias or
+  role), the one band that differs only in case does: a style's `scl` finds Planetary Computer's `SCL`, and
+  `presetsFor` offers the `scl` preset for it. Nothing is guessed when several bands differ only in case.
+- The presets' module comment no longer calls `rededge1..3` common names (they are Earth Search asset keys).
+
+## 1.3.0 (2026-12-11)
 
 Additions only: code written for 1.2 works unchanged.
 

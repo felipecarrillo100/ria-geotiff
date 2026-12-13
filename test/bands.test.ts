@@ -207,7 +207,7 @@ describe("render", () => {
     });
 
     it("compiles every preset against Sentinel-2 and Landsat band names", () => {
-        const s2 = ["coastal", "blue", "green", "red", "rededge1", "rededge2", "rededge3", "nir", "nir09", "swir16", "swir22", "scl"];
+        const s2 = ["coastal", "blue", "green", "red", "rededge071", "rededge075", "rededge078", "nir", "nir09", "swir16", "swir22", "scl"];
         const landsat = ["coastal", "blue", "green", "red", "nir", "swir16", "swir22", "lwir", "qa_pixel"];
         for (const preset of STYLE_PRESETS) {
             const bands = [s2, landsat, ["landcover"]].find((set) => preset.requires.every((b) => set.includes(b)))!;
