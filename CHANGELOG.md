@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.4.0 (unreleased)
+## 1.4.0 (2026-12-13)
 
 Additions, and one preset that is now offered where it was not: code written for 1.3 works unchanged. From the reports of
 MapEvolution (requests 5, NDRE role names, and the stac-finder request 14).
