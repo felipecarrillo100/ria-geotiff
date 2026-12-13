@@ -663,14 +663,17 @@
             "wavelength": 0.665
           },
           "B05": {
+            "role": "rededge071",
             "title": "Band 5 - Vegetation red edge 1 - 20m",
             "wavelength": 0.704
           },
           "B06": {
+            "role": "rededge075",
             "title": "Band 6 - Vegetation red edge 2 - 20m",
             "wavelength": 0.74
           },
           "B07": {
+            "role": "rededge078",
             "title": "Band 7 - Vegetation red edge 3 - 20m",
             "wavelength": 0.783
           },
@@ -680,6 +683,7 @@
             "wavelength": 0.842
           },
           "B09": {
+            "role": "nir09",
             "title": "Band 9 - Water vapor - 60m",
             "wavelength": 0.945
           },
