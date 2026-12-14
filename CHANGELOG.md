@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.4.1 (2026-12-14)
+
+Tests and a fixture only: nothing under `src/` changed, and the API is the same as in 1.4.0.
+
+- **The band vocabulary is pinned.** `test/fixtures/band-vocabulary.json` is written by the tests of stac-finder (the band
+  roles it can emit: the EO common names, and the roles it infers from a centre wavelength) and only read here. A new test
+  checks that `BAND_ROLES` lists every role in it; stac-finder's own test checks the other direction, that it emits no
+  role missing from the file. A role added on either side now fails a build, not a user's map (once stac-finder wrote
+  `SCL` where a style said `scl`). The file is refreshed by copying it from stac-finder.
+
 ## 1.4.0 (2026-12-13)
 
 Additions, and one preset that is now offered where it was not: code written for 1.3 works unchanged. From the reports of

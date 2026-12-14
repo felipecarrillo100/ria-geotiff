@@ -8,7 +8,7 @@ import {fileURLToPath} from "node:url";
 import {afterEach, describe, expect, it} from "vitest";
 import {RasterDataType} from "@luciad/ria/model/tileset/RasterDataType.js";
 import {addReference, parseWellKnownText} from "@luciad/ria/reference/ReferenceProvider.js";
-import {GeoTiffTileSetModel, toManifest, validateManifest, type GeoTiffSource, type SourcesSpec, type UrlSigner} from "../src/index.js";
+import {BAND_ROLES, GeoTiffTileSetModel, toManifest, validateManifest, type GeoTiffSource, type SourcesSpec, type UrlSigner} from "../src/index.js";
 import {startRangeServer, tileData, tileHeights, type RecordedRequest} from "./helpers.js";
 
 addReference(parseWellKnownText(`PROJCS["WGS 84 / UTM zone 33N",GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563]],
@@ -227,5 +227,21 @@ describe("the specs stac-finder writes are specs this model accepts", () => {
     it("reads a no-data value written as \"nan\"", () => {
         const {spec} = specs.find((x) => JSON.stringify(x.spec).includes('"nan"'))!;
         expect(spec.defaults?.nodata ?? spec.sources[0].nodata).toBe("nan");
+    });
+});
+
+// The band vocabulary, pinned: test/fixtures/band-vocabulary.json is written by stac-finder's test/vocabulary.test.ts
+// (with UPDATE_FIXTURES=1) and only READ here. It lists every band role stac-finder can emit (the EO common names, and
+// the roles it infers from a centre wavelength). Refresh it by copying the file from stac-finder, byte for byte.
+// stac-finder checks that it emits no role missing from the file; this checks that BAND_ROLES lists every role in it.
+// A role added on either side fails a build instead of a user's map (once stac-finder wrote `SCL` where a style said `scl`).
+describe("the band roles stac-finder emits are roles this library lists", () => {
+    const {roles} = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "fixtures/band-vocabulary.json"), "utf8")) as
+        { roles: string[] };
+
+    it("lists every role of the pinned vocabulary in BAND_ROLES", () => {
+        expect(roles.length).toBeGreaterThan(0);
+        const known: readonly string[] = BAND_ROLES;
+        expect(roles.filter((r) => !known.includes(r)), "roles stac-finder emits that BAND_ROLES lacks").toEqual([]);
     });
 });

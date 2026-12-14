@@ -1,0 +1,24 @@
+{
+  "about": "Band roles written by stac-finder (the common names of the STAC EO extension, and the roles it gives from a centre wavelength), read by the tests of ria-geotiff, whose BAND_ROLES must list every one. Written by stac-finder's test/vocabulary.test.ts (UPDATE_FIXTURES=1).",
+  "roles": [
+    "blue",
+    "cirrus",
+    "coastal",
+    "green",
+    "lwir",
+    "lwir11",
+    "lwir12",
+    "nir",
+    "nir08",
+    "nir09",
+    "pan",
+    "red",
+    "rededge",
+    "rededge071",
+    "rededge075",
+    "rededge078",
+    "swir16",
+    "swir22",
+    "yellow"
+  ]
+}
